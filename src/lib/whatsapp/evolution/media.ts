@@ -4,7 +4,7 @@
 import { evolutionClientFromEnv, type EvolutionClient } from './client';
 import { parseEvolutionMediaId } from './webhook';
 
-const DATA_URL = /^data:([^;,]+)?(?:;[^,]*)?;base64,(.*)$/s;
+const DATA_URL = /^data:([^;,]+)?(?:;[^,]*)?;base64,([\s\S]*)$/;
 
 /**
  * Same contract as meta-api's getMediaUrl. The "download URL" is a data
