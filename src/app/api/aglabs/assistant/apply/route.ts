@@ -1,8 +1,9 @@
 // AG LABS: applies one card the assistant proposed (#38), exactly once.
-// The card's id is claimed in aglabs_assistant_actions before anything
-// is created, so repeats return the first result. Creation itself goes
-// through the app's own routes, with their validation and permissions.
-// Message templates are never applied here: they open the editor.
+// Validation runs here; the database function aglabs_apply_assistant_action
+// (migration 9006) then creates the item and records the card in one
+// transaction, so a failure saves nothing and a repeat returns the first
+// result. Message templates are never applied here: they open the editor.
+import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import {
   ForbiddenError,
@@ -11,8 +12,8 @@ import {
   toErrorResponse,
 } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
-import { POST as createQuickReply } from '@/app/api/quick-replies/route'
-import { POST as createAutomation } from '@/app/api/automations/route'
+import { flattenSteps } from '@/lib/automations/steps-tree'
+import type { BuilderStepInput } from '@/lib/automations/steps-tree'
 import {
   automationRequest,
   parseAction,
@@ -22,6 +23,10 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const headers = { 'Cache-Control': 'no-store' }
 
+function invalid() {
+  return NextResponse.json({ error: 'invalid_action' }, { status: 400, headers })
+}
+
 export async function POST(request: Request) {
   try {
     const { accountId, userId } = await requireRole('agent')
@@ -29,63 +34,47 @@ export async function POST(request: Request) {
     const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id : null
     const action = parseAction(body?.action)
     if (!id || !action || (action.kind !== 'quick_reply' && action.kind !== 'automation')) {
-      return NextResponse.json({ error: 'invalid_action' }, { status: 400, headers })
+      return invalid()
     }
 
-    const db = supabaseAdmin()
-    const { data: claimed, error: claimError } = await db
-      .from('aglabs_assistant_actions')
-      .upsert(
-        { id, account_id: accountId, user_id: userId, kind: action.kind },
-        { onConflict: 'id', ignoreDuplicates: true },
-      )
-      .select('id')
-    if (claimError) throw claimError
-
-    if (!claimed?.length) {
-      // Already claimed: by this card before, or another account guessing ids.
-      const { data: prior } = await db
-        .from('aglabs_assistant_actions')
-        .select('account_id, status, href')
-        .eq('id', id)
-        .maybeSingle()
-      if (!prior || prior.account_id !== accountId) {
-        return NextResponse.json({ error: 'invalid_action' }, { status: 400, headers })
+    let item: Record<string, unknown>
+    let steps: unknown[] = []
+    if (action.kind === 'quick_reply') {
+      const req = quickReplyRequest(action)
+      if (!req.title.trim() || !req.content_text.trim()) return invalid()
+      item = { title: req.title.trim(), content_text: req.content_text }
+    } else {
+      const req = automationRequest(action)
+      if (!req.name.trim() || !req.trigger_type) return invalid()
+      item = {
+        name: req.name.trim(),
+        description: req.description,
+        trigger_type: req.trigger_type,
+        trigger_config: req.trigger_config,
       }
-      if (prior.status === 'done') {
-        return NextResponse.json({ href: prior.href, repeated: true }, { headers })
-      }
-      return NextResponse.json({ error: 'in_progress' }, { status: 409, headers })
+      // Step ids are generated here; the function sets the automation id.
+      steps = flattenSteps(randomUUID(), req.steps as BuilderStepInput[]).map((row) => {
+        const { automation_id, ...rest } = row
+        void automation_id
+        return rest
+      })
     }
 
-    const forward = new Request(request.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(
-        action.kind === 'quick_reply' ? quickReplyRequest(action) : automationRequest(action),
-      ),
+    const { data, error } = await supabaseAdmin().rpc('aglabs_apply_assistant_action', {
+      p_id: id,
+      p_account_id: accountId,
+      p_user_id: userId,
+      p_kind: action.kind,
+      p_item: item,
+      p_steps: steps,
     })
-    const res = action.kind === 'quick_reply' ? await createQuickReply(forward) : await createAutomation(forward)
-    const data = (await res.json().catch(() => ({}))) as { error?: unknown; automation?: { id?: string } }
-
-    if (!res.ok) {
-      // Nothing was created: release the id so the card can be tried again.
-      await db.from('aglabs_assistant_actions').delete().eq('id', id)
-      const message = typeof data.error === 'string' ? data.error : 'apply_failed'
-      return NextResponse.json({ error: message }, { status: res.status, headers })
-    }
-
-    const href =
-      action.kind === 'quick_reply'
-        ? '/settings?tab=quick-replies'
-        : data.automation?.id
-          ? `/automations/${data.automation.id}/edit`
-          : '/automations'
-    await db
-      .from('aglabs_assistant_actions')
-      .update({ status: 'done', href, updated_at: new Date().toISOString() })
-      .eq('id', id)
-    return NextResponse.json({ href }, { headers })
+    if (error) throw error
+    const result = (data ?? {}) as { href?: string; repeated?: boolean; error?: string }
+    if (result.error) return invalid()
+    return NextResponse.json(
+      result.repeated ? { href: result.href, repeated: true } : { href: result.href },
+      { headers },
+    )
   } catch (err) {
     if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
       return toErrorResponse(err)
