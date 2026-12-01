@@ -16,18 +16,13 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
-import { createClient } from "@/lib/supabase/client";
-import {
-  automationRequest,
-  quickReplyRequest,
-  templateRequest,
-  type AssistantAction,
-  type ChatTurn,
-} from "./protocol";
+import { parseAction, type AssistantAction, type ChatTurn } from "./protocol";
 
 export type ActionStatus = "pending" | "running" | "done" | "dismissed";
 
 export interface ChatAction {
+  /** Stable id: applying the same card twice creates the item once. */
+  id: string;
   action: AssistantAction;
   status: ActionStatus;
   /** When the card was proposed; repeats only look for items after it. */
@@ -82,14 +77,23 @@ function turnText(m: ChatMessage): string {
   return `${m.content}\n${notes.join("\n")}`;
 }
 
-const KINDS = new Set(["quick_reply", "template", "automation", "open"]);
 const STATUSES = new Set<ActionStatus>(["pending", "running", "done", "dismissed"]);
 
+function newActionId(): string {
+  return crypto.randomUUID();
+}
+
+/** New cards from an answer of the assistant. */
+export function newActions(actions: AssistantAction[]): ChatAction[] {
+  const now = new Date().toISOString();
+  return actions.map((action) => ({ id: newActionId(), action, status: "pending", proposedAt: now }));
+}
+
 /**
- * The conversation saved in this browser, validated. Anything that is not
- * a list of well-formed messages is dropped instead of breaking the panel.
- * A card left "running" by a closed tab goes back to pending; confirming
- * it again first checks whether the item was already created.
+ * The conversation saved in this browser, validated with the same rules
+ * as a fresh answer. Anything malformed is dropped instead of breaking
+ * the panel. A card left "running" by a closed tab goes back to pending;
+ * applying it again returns the item if it was already created.
  */
 export function restoreMessages(raw: unknown): ChatMessage[] {
   if (!Array.isArray(raw)) return [];
@@ -102,15 +106,17 @@ export function restoreMessages(raw: unknown): ChatMessage[] {
     const actions = Array.isArray(r.actions)
       ? (r.actions as unknown[]).flatMap((a): ChatAction[] => {
           const x = a as Record<string, unknown> | null;
-          const action = x?.action as Record<string, unknown> | undefined;
-          if (!x || !action || !KINDS.has(String(action.kind))) return [];
+          const action = parseAction(x?.action);
+          if (!x || !action) return [];
           const status = STATUSES.has(x.status as ActionStatus) ? (x.status as ActionStatus) : "pending";
+          const href = typeof x.href === "string" && x.href.startsWith("/") && !x.href.startsWith("//") ? x.href : undefined;
           return [
             {
-              action: action as unknown as AssistantAction,
+              id: typeof x.id === "string" && x.id ? x.id : newActionId(),
+              action,
               status: status === "running" ? "pending" : status,
               proposedAt: typeof x.proposedAt === "string" ? x.proposedAt : new Date(0).toISOString(),
-              href: typeof x.href === "string" ? x.href : undefined,
+              href,
             },
           ];
         })
@@ -120,80 +126,37 @@ export function restoreMessages(raw: unknown): ChatMessage[] {
   return out;
 }
 
-const SKEW_MS = 2 * 60_000;
-
-/** The item a confirmation already created, if any (guards repeats). */
-async function findExisting(action: AssistantAction, proposedAt: string): Promise<string | null> {
-  const since = new Date(new Date(proposedAt).getTime() - SKEW_MS).toISOString();
-  const db = createClient();
-  switch (action.kind) {
-    case "quick_reply": {
-      const { data } = await db
-        .from("quick_replies")
-        .select("id")
-        .eq("title", action.title)
-        .gte("created_at", since)
-        .limit(1);
-      return data?.length ? "/settings?tab=quick-replies" : null;
-    }
-    case "template": {
-      const { data } = await db
-        .from("message_templates")
-        .select("id")
-        .eq("name", action.name)
-        .gte("created_at", since)
-        .limit(1);
-      return data?.length ? "/settings?tab=templates" : null;
-    }
-    case "automation": {
-      const { data } = await db
-        .from("automations")
-        .select("id")
-        .eq("name", action.name)
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      const id = data?.[0]?.id as string | undefined;
-      return id ? `/automations/${id}/edit` : null;
-    }
-    case "open":
-      return null;
+class ApplyError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean
+  ) {
+    super(message);
   }
 }
 
-async function runAction(action: AssistantAction): Promise<string | undefined> {
-  const post = async (url: string, body: unknown) => {
-    const res = await fetch(url, {
+/** Creates the item of a card through the server, once per card id. */
+async function applyAction(item: ChatAction): Promise<string | undefined> {
+  if (item.action.kind === "open") return item.action.href;
+  let res: Response;
+  try {
+    res = await fetch("/api/aglabs/assistant/apply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ id: item.id, action: item.action }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(typeof data?.error === "string" ? data.error : "Falhou");
-    return data;
-  };
-  switch (action.kind) {
-    case "quick_reply":
-      await post("/api/quick-replies", quickReplyRequest(action));
-      return "/settings?tab=quick-replies";
-    case "template":
-      // Only offered for WhatsApp by QR code, where saving has no effect
-      // outside the CRM. With the official API the card opens the editor.
-      await post("/api/whatsapp/templates/submit", templateRequest(action));
-      return "/settings?tab=templates";
-    case "automation": {
-      const data = await post("/api/automations", automationRequest(action));
-      const id = data?.automation?.id;
-      return id ? `/automations/${id}/edit` : "/automations";
-    }
-    case "open":
-      return action.href;
+  } catch {
+    throw new ApplyError("Sem conexão. Tente de novo.", true);
   }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 409) throw new ApplyError("Ainda estou criando isso. Tente de novo em instantes.", true);
+  if (!res.ok) throw new ApplyError(typeof data?.error === "string" ? data.error : "Falhou", true);
+  return typeof data?.href === "string" ? data.href : undefined;
 }
 
 const DONE_TOAST: Record<AssistantAction["kind"], string | null> = {
   quick_reply: "Resposta rápida salva para a equipe.",
-  template: "Modelo salvo e pronto para usar.",
+  template: null,
   automation: "Automação criada desligada. Revise e ative no editor.",
   open: null,
 };
@@ -267,13 +230,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
               error: true,
               content:
                 "Para eu funcionar, preciso de uma IA conectada. Um administrador configura isso em Agentes de IA → Configuração, com a chave da OpenAI, da Anthropic ou de um provedor compatível (como o OpenRouter).",
-              actions: [
-                {
-                  action: { kind: "open", href: "/agents", label: "Abrir Agentes de IA" },
-                  status: "pending",
-                  proposedAt: new Date().toISOString(),
-                },
-              ],
+              actions: newActions([{ kind: "open", href: "/agents", label: "Abrir Agentes de IA" }]),
             },
           ]);
           return;
@@ -286,11 +243,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
             role: "assistant",
             content: String(data.reply ?? ""),
             actions: Array.isArray(data.actions)
-              ? (data.actions as AssistantAction[]).map((action) => ({
-                  action,
-                  status: "pending" as const,
-                  proposedAt: new Date().toISOString(),
-                }))
+              ? newActions(data.actions as AssistantAction[])
               : [],
           },
         ]);
@@ -330,18 +283,11 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
       if (!item || item.status !== "pending") return;
       setActionStatus(messageId, index, { status: "running" });
       try {
-        // A repeat (lost response, reopened tab) finds the first save.
-        const existing = await findExisting(item.action, item.proposedAt).catch(() => null);
-        const href = existing ?? (await runAction(item.action));
+        const href = await applyAction(item);
         setActionStatus(messageId, index, { status: "done", href });
         const msg = DONE_TOAST[item.action.kind];
         if (msg) toast.success(msg);
       } catch (err) {
-        const existing = await findExisting(item.action, item.proposedAt).catch(() => null);
-        if (existing) {
-          setActionStatus(messageId, index, { status: "done", href: existing });
-          return;
-        }
         setActionStatus(messageId, index, { status: "pending" });
         toast.error(`Não deu certo: ${err instanceof Error ? err.message : "erro desconhecido"}`);
       }

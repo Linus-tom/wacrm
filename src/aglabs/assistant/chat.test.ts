@@ -32,9 +32,38 @@ describe("restoreMessages", () => {
         id: "c",
         role: "assistant",
         content: "",
-        actions: [{ action: { kind: "automation" }, status: "running", proposedAt: "2026-12-01T10:00:00Z" }],
+        actions: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            action: { kind: "quick_reply", title: "Oi", text: "Olá!" },
+            status: "running",
+            proposedAt: "2026-12-01T10:00:00Z",
+          },
+        ],
       },
     ]);
-    expect(out[0].actions?.[0]).toMatchObject({ status: "pending", proposedAt: "2026-12-01T10:00:00Z" });
+    expect(out[0].actions?.[0]).toMatchObject({
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "pending",
+      proposedAt: "2026-12-01T10:00:00Z",
+    });
+  });
+
+  it("validates old cards like a fresh answer", () => {
+    const out = restoreMessages([
+      {
+        id: "c",
+        role: "assistant",
+        content: "",
+        actions: [
+          { action: { kind: "template", name: "oi", category: "Utility", body: "Oi {{1}}" }, status: "pending" },
+          { action: { kind: "open", href: "https://evil.example" } },
+          { action: { kind: "open", href: "/inbox", label: "Ver" }, href: "//evil.example" },
+        ],
+      },
+    ]);
+    expect(out[0].actions).toHaveLength(1);
+    expect(out[0].actions?.[0].href).toBeUndefined();
+    expect(out[0].actions?.[0].id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

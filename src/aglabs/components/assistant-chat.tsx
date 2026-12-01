@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useWhatsAppProvider } from "@/hooks/use-whatsapp-provider";
 import Link from "next/link";
 import { ArrowUp, Check, ExternalLink, Loader2, MessageSquareText, Plus, Workflow, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -198,7 +197,6 @@ function ActionCard({
   onNavigate?: () => void;
 }) {
   const { confirm, dismiss } = useAssistantChat();
-  const provider = useWhatsAppProvider();
   const router = useRouter();
   const { action, status } = item;
 
@@ -214,31 +212,27 @@ function ActionCard({
     );
   }
 
-  // With the official API a template goes to Meta for approval: the chat
-  // never does that, the existing editor does, and says so.
-  const viaEditor = action.kind === "template" && provider !== "evolution";
+  // Templates are saved only in the existing editor, which says when the
+  // template goes to Meta for approval. The chat never does that.
+  const viaEditor = action.kind === "template";
   const label =
     action.kind === "quick_reply"
       ? "Salvar resposta rápida"
       : action.kind === "automation"
         ? "Criar desligada"
-        : viaEditor
-          ? "Abrir no editor"
-          : "Salvar modelo";
+        : "Copiar e abrir Modelos";
   const note =
     action.kind === "quick_reply"
       ? "Fica disponível para toda a equipe."
       : action.kind === "automation"
         ? "Não roda até você ativar no editor."
-        : viaEditor
-          ? "Na API oficial o modelo vai para aprovação da Meta pelo editor. Copio o texto para você colar."
-          : "Fica pronto para usar no WhatsApp por QR Code.";
+        : "Modelos são salvos no editor. Copio o texto; lá você clica em Novo modelo, cola e confere nome, categoria e exemplos.";
 
   const openEditor = async () => {
     if (action.kind !== "template") return;
     try {
       await navigator.clipboard.writeText(action.body);
-      toast.success("Texto copiado. Cole no editor de modelos.");
+      toast.success("Texto copiado. Clique em Novo modelo e cole.");
     } catch {
       toast("Abra o editor e use o texto da proposta.");
     }
