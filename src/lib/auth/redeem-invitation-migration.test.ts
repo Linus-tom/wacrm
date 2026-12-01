@@ -14,7 +14,8 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
-  // AG LABS: assistant look and onboarding answers; cascades with the account.
+  // AG LABS: a default aglabs_assistant row is disposable; one with data
+  // blocks the delete through the trigger in migration 9004.
   "aglabs_assistant",
 ]);
 
