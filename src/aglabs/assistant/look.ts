@@ -95,7 +95,9 @@ function star(tips: number, outer: number, inner: number): Point[] {
 }
 
 function circle(cx: number, cy: number, r: number): string {
-  return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
+  // Clockwise, like roundedRect: overlapping subpaths must wind the same
+  // way or the nonzero fill leaves holes where they cross (the cloud).
+  return `M${cx - r} ${cy}a${r} ${r} 0 1 1 ${r * 2} 0a${r} ${r} 0 1 1 ${-r * 2} 0Z`;
 }
 
 function roundedRect(x: number, y: number, w: number, h: number, r: number): string {
