@@ -20,7 +20,14 @@ const SUGGESTIONS = [
   "Como faço uma campanha?",
 ];
 
-export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
+export function AssistantChat({
+  onNavigate,
+  variant = "panel",
+}: {
+  onNavigate?: () => void;
+  /** "page": the full assistant screen, with a larger welcome. */
+  variant?: "panel" | "page";
+}) {
   const { profile } = useAssistant();
   const { messages, busy, send, reset } = useAssistantChat();
   const [text, setText] = useState("");
@@ -40,7 +47,30 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2">
-        {messages.length === 0 && (
+        {messages.length === 0 && variant === "page" && (
+          <div className="flex flex-col items-center gap-4 pt-[12vh] text-center">
+            <AssistantAvatar size={72} decorative />
+            <div className="space-y-1">
+              <p className="text-xl font-semibold text-foreground">Oi, eu sou {profile.name}.</p>
+              <p className="text-sm text-muted-foreground">
+                Tiro dúvidas do CRM, olho seus números e preparo respostas, modelos e automações.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => void send(s)}
+                  className="rounded-full border border-border px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.length === 0 && variant === "panel" && (
           <div className="flex flex-col gap-3 py-4 text-sm text-muted-foreground">
             <p>
               Oi! Posso tirar dúvidas sobre o CRM, olhar seus números e preparar respostas rápidas, modelos e

@@ -5,6 +5,7 @@
 // link to the full overview (the upstream dashboard).
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowUp, ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
@@ -30,6 +31,7 @@ export function AssistenteHome() {
   const { account, profile } = useAuth();
   const { profile: assistant } = useAssistant();
   const chat = useAssistantChat();
+  const router = useRouter();
   const [request, setRequest] = useState("");
   const onboarding = useOnboardingStatus();
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
@@ -47,6 +49,8 @@ export function AssistenteHome() {
     e.preventDefault();
     if (!request.trim() || chat.busy) return;
     void chat.send(request);
+    // The conversation continues on the assistant's own screen.
+    router.push("/assistente");
     setRequest("");
   };
 

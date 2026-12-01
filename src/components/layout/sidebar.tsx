@@ -116,6 +116,7 @@ import { useTranslations } from "next-intl";
 import { useUiMode } from "@/aglabs/ui-mode";
 import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { ASSISTENTE_NAV, ASSISTENTE_BOTTOM_NAV } from "@/aglabs/nav";
+import { AssistantNavIcon, AssistantNavName } from "@/aglabs/components/assistant-nav";
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
@@ -125,7 +126,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   // AG LABS: lean nav in Modo Assistente.
   const { uiMode } = useUiMode();
   const assistente = uiMode === "assistente";
-  const shownNav: Array<NavItem & { label?: string; also?: string[] }> = assistente
+  const shownNav: Array<NavItem & { label?: string; also?: string[]; assistant?: boolean }> = assistente
     ? ASSISTENTE_NAV.map((i) => ({ ...i, labelKey: i.href }))
     : navItems;
   const shownBottomNav: Array<{ href: string; labelKey: string; icon: NavItem["icon"]; label?: string }> = assistente
@@ -249,8 +250,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    <item.icon className="h-4 w-4" />
-                    <span className="flex-1">{item.label ?? t(item.labelKey as string)}</span>
+                    {item.assistant ? <AssistantNavIcon /> : <item.icon className="h-4 w-4" /> /* AG LABS */}
+                    <span className="flex-1">
+                      {item.assistant ? <AssistantNavName /> : (item.label ?? t(item.labelKey as string))}
+                    </span>
                     {item.beta && (
                       <span
                         aria-label={t("beta")}
@@ -315,7 +318,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               match, so we hide it to avoid duplicating the user name
               below; for renamed or shared accounts it tells the user
               which account they're acting in. */}
-          {showAccountStrip && account?.name ? (
+          {showAccountStrip && account?.name && !assistente /* AG LABS */ ? (
             <div className="mb-2 flex items-center gap-2 px-3 text-xs text-muted-foreground">
               <UsersRound className="size-3.5 shrink-0" />
               {/* `title=` exposes the full name on hover when it
@@ -363,9 +366,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <p className="truncate text-sm font-medium text-foreground">
                   {profile?.full_name ?? t("defaultUser")}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {profile?.email ?? ""}
-                </p>
+                {!assistente && ( // AG LABS: lean footer in Modo Assistente
+                  <p className="truncate text-xs text-muted-foreground">
+                    {profile?.email ?? ""}
+                  </p>
+                )}
               </div>
             </DropdownMenuTrigger>
             <DropdownMenuContent

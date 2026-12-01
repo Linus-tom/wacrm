@@ -3,12 +3,12 @@ import { DEFAULT_LOOK, SHAPES, normalizeLook, roundedPolygon, shapeDef } from ".
 
 describe("normalizeLook", () => {
   it("keeps a valid look", () => {
-    const look = { name: "Lia", shape: "cloud", eyes: "happy", color: "#EC4899" };
+    const look = { name: "Lia", shape: "cloud", eyes: "happy", color: "#EC4899", finish: "flat" } as const;
     expect(normalizeLook(look)).toEqual(look);
   });
 
   it("resets anything invalid to the default", () => {
-    expect(normalizeLook({ name: "  ", shape: "blob", eyes: "x", color: "red" })).toEqual(DEFAULT_LOOK);
+    expect(normalizeLook({ name: "  ", shape: "blob", eyes: "x", color: "red", finish: "fur" })).toEqual(DEFAULT_LOOK);
     expect(normalizeLook(null)).toEqual(DEFAULT_LOOK);
   });
 

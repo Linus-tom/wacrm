@@ -15,13 +15,26 @@ export type ShapeId =
   | "cloud"
   | "ghost";
 
-export type EyesId = "oval" | "round" | "happy" | "sleepy" | "wide";
+export type EyesId =
+  | "oval"
+  | "round"
+  | "happy"
+  | "sleepy"
+  | "wide"
+  | "dots"
+  | "tall"
+  | "focused"
+  | "curious";
+
+/** Pelúcia (soft fur texture) or Plano (solid color). */
+export type FinishId = "plush" | "flat";
 
 export interface AssistantLook {
   name: string;
   shape: ShapeId;
   eyes: EyesId;
   color: string;
+  finish: FinishId;
 }
 
 export const DEFAULT_LOOK: AssistantLook = {
@@ -29,7 +42,13 @@ export const DEFAULT_LOOK: AssistantLook = {
   shape: "squircle",
   eyes: "oval",
   color: "#2F6FED",
+  finish: "plush",
 };
+
+export const FINISHES: { id: FinishId; label: string }[] = [
+  { id: "plush", label: "Pelúcia" },
+  { id: "flat", label: "Plano" },
+];
 
 export const NAME_MAX = 24;
 
@@ -47,6 +66,9 @@ export const COLORS: { value: string; label: string }[] = [
   { value: "#6366F1", label: "Índigo" },
   { value: "#8D6E63", label: "Marrom" },
   { value: "#64748B", label: "Grafite" },
+  { value: "#FACC15", label: "Amarelo" },
+  { value: "#9F1239", label: "Vinho" },
+  { value: "#D6B98C", label: "Bege" },
 ];
 
 type Point = [number, number];
@@ -158,6 +180,10 @@ export const EYES: { id: EyesId; label: string }[] = [
   { id: "wide", label: "Atentos" },
   { id: "happy", label: "Felizes" },
   { id: "sleepy", label: "Tranquilos" },
+  { id: "dots", label: "Pontinhos" },
+  { id: "tall", label: "Grandes" },
+  { id: "focused", label: "Focados" },
+  { id: "curious", label: "Curiosos" },
 ];
 
 const SHAPE_IDS = new Set<string>(SHAPES.map((s) => s.id));
@@ -176,5 +202,6 @@ export function normalizeLook(raw: Partial<Record<keyof AssistantLook, unknown>>
     shape: typeof raw?.shape === "string" && SHAPE_IDS.has(raw.shape) ? (raw.shape as ShapeId) : DEFAULT_LOOK.shape,
     eyes: typeof raw?.eyes === "string" && EYES_IDS.has(raw.eyes) ? (raw.eyes as EyesId) : DEFAULT_LOOK.eyes,
     color,
+    finish: raw?.finish === "flat" ? "flat" : "plush",
   };
 }

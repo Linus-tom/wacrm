@@ -7,6 +7,7 @@ import {
   Zap,
   Radio,
   Settings,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,10 +17,13 @@ export interface AssistenteNavItem {
   icon: LucideIcon;
   /** Other routes that light up this item. */
   also?: string[];
+  /** The assistant's own entry: shows its avatar and name. */
+  assistant?: boolean;
 }
 
 export const ASSISTENTE_NAV: AssistenteNavItem[] = [
   { href: "/inicio", label: "Início", icon: Home },
+  { href: "/assistente", label: "Assistente", icon: Sparkles, assistant: true },
   { href: "/inbox", label: "Conversas", icon: MessageSquare },
   { href: "/contacts", label: "Contatos", icon: Users },
   { href: "/pipelines", label: "Funil", icon: GitBranch },
@@ -38,5 +42,6 @@ export const ASSISTENTE_BOTTOM_NAV: AssistenteNavItem[] = [
 
 export const ASSISTENTE_TITLES: Record<string, string> = {
   "/inicio": "Início",
+  "/assistente": "Assistente",
   "/automacoes": "Automações",
 };

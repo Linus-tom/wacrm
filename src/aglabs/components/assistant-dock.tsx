@@ -22,7 +22,7 @@ export function AssistantDock() {
   const { open, setOpen, busy } = useAssistantChat();
   const [studio, setStudio] = useState(false);
 
-  if (uiMode !== "assistente" || pathname === ONBOARDING_PATH) return null;
+  if (uiMode !== "assistente" || pathname === ONBOARDING_PATH || pathname === "/assistente") return null;
   const onHome = pathname === "/inicio";
 
   return (

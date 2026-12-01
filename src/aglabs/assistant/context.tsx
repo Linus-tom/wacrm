@@ -51,6 +51,7 @@ interface Row {
   shape: string;
   eyes: string;
   color: string;
+  finish: string | null;
   business_summary: string | null;
   goals: string[] | null;
   onboarding_completed_at: string | null;
@@ -71,6 +72,7 @@ function toRow(patch: Partial<AssistantProfile>): Record<string, unknown> {
   if (patch.shape !== undefined) row.shape = patch.shape;
   if (patch.eyes !== undefined) row.eyes = patch.eyes;
   if (patch.color !== undefined) row.color = patch.color;
+  if (patch.finish !== undefined) row.finish = patch.finish;
   if (patch.businessSummary !== undefined) row.business_summary = patch.businessSummary || null;
   if (patch.goals !== undefined) row.goals = patch.goals;
   if (patch.onboardingCompletedAt !== undefined) row.onboarding_completed_at = patch.onboardingCompletedAt;
@@ -91,7 +93,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     void (async () => {
       const { data, error } = await createClient()
         .from("aglabs_assistant")
-        .select("name, shape, eyes, color, business_summary, goals, onboarding_completed_at")
+        .select("name, shape, eyes, color, finish, business_summary, goals, onboarding_completed_at")
         .eq("account_id", accountId)
         .maybeSingle();
       if (cancelled) return;
@@ -123,7 +125,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const { data, error } = await createClient()
         .from("aglabs_assistant")
         .upsert({ account_id: accountId, ...toRow(patch) }, { onConflict: "account_id" })
-        .select("name, shape, eyes, color, business_summary, goals, onboarding_completed_at")
+        .select("name, shape, eyes, color, finish, business_summary, goals, onboarding_completed_at")
         .single();
       if (error) throw error;
       setState({ accountId, profile: fromRow(data as Row), exists: true });
