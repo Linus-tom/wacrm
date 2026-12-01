@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUp,
   ContactRound,
+  ListChecks,
   MessageSquareText,
   Radio,
   Smartphone,
@@ -23,6 +24,7 @@ import {
   type DashboardOverview,
 } from '@/lib/dashboard/overview';
 import { AssistantAvatar } from './assistant-avatar';
+import { ONBOARDING_PATH, useOnboardingStatus } from './onboarding-gate';
 
 type OverviewState =
   | { status: 'loading' }
@@ -97,6 +99,7 @@ export function AssistenteHome() {
 function HomeActivity({ accountId }: { accountId: string | null }) {
   const canSend = useCan('send-messages');
   const canConnect = useCan('edit-settings');
+  const { pending: onboardingPending } = useOnboardingStatus();
   const [overview, setOverview] = useState<OverviewState>({
     status: 'loading',
   });
@@ -136,7 +139,14 @@ function HomeActivity({ accountId }: { accountId: string | null }) {
     },
   ];
 
-  if (data && !data.setup.whatsappConnected && canConnect) {
+  if (onboardingPending) {
+    shortcuts.unshift({
+      href: ONBOARDING_PATH,
+      title: 'Terminar a configuração',
+      detail: 'Revise os dados da empresa e personalize seu assistente',
+      icon: ListChecks,
+    });
+  } else if (data && !data.setup.whatsappConnected && canConnect) {
     shortcuts.unshift({
       href: '/settings?tab=whatsapp',
       title: 'Conectar WhatsApp',
