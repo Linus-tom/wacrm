@@ -128,7 +128,7 @@ export function SalesBriefing({ className, quiet }: { className?: string; quiet?
         <div>
           <h2 className="text-sm font-semibold text-foreground">Briefing do dia</h2>
           <p className="text-xs text-muted-foreground">
-            {stats.openDeals} negócios abertos · {money(stats.openValue, stats.currency)}
+            {stats.openDeals === 1 ? "1 negócio aberto" : `${stats.openDeals} negócios abertos`} · {money(stats.openValue, stats.currency)}
             {stats.winRate !== null && ` · conversão ${stats.winRate}% em ${stats.windowDays} dias`}
             {stats.bottleneck && ` · gargalo em ${stats.bottleneck.stage}`}
           </p>

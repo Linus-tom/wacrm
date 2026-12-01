@@ -89,3 +89,19 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
     intentConversationIds: [...new Set((intent.data ?? []).map((m) => m.conversation_id as string))],
   });
 }
+
+// Each assistant message reads the facts again; a short cache per account
+// keeps a conversation from repeating the same queries every few seconds.
+const TTL_MS = 60_000;
+const MAX_CACHED = 200;
+const cache = new Map<string, { at: number; value: Promise<Insights> }>();
+
+export function loadInsightsCached(db: SupabaseClient, accountId: string): Promise<Insights> {
+  const hit = cache.get(accountId);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
+  const value = loadInsights(db, accountId);
+  value.catch(() => cache.delete(accountId));
+  cache.set(accountId, { at: Date.now(), value });
+  if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value as string);
+  return value;
+}

@@ -22,7 +22,7 @@ import { CRM_GUIDE } from '@/aglabs/assistant/guide'
 import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
 import { normalizeLook } from '@/aglabs/assistant/look'
 import { insightTargets, insightsForPrompt } from '@/aglabs/sales/insights'
-import { loadInsights } from '@/aglabs/sales/load'
+import { loadInsightsCached } from '@/aglabs/sales/load'
 import { loadFocus, type Focus } from '@/aglabs/sales/focus'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -167,7 +167,7 @@ export async function POST(request: Request) {
     const focusId = parseFocus(body)
     const [snapshot, insights, focus] = await Promise.all([
       accountSnapshot(supabase, accountId),
-      loadInsights(supabase, accountId).catch((err) => {
+      loadInsightsCached(supabase, accountId).catch((err) => {
         console.error('[aglabs/assistant] insights failed', err)
         return null
       }),
