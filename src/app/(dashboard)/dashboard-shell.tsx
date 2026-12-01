@@ -11,7 +11,6 @@ import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 // AG LABS: Assistente / Avançado mode (src/aglabs).
 import { UiModeProvider } from "@/aglabs/ui-mode";
-import { AssistantDock } from "@/aglabs/components/assistant-dock";
 import { EvolutionConnectionHealthAlert } from "@/components/settings/evolution/connection-health-alert"; // AG LABS
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
@@ -57,7 +56,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <BrowserNotificationsListener />
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       <div className="flex flex-1 flex-col overflow-hidden">
-        <Header onOpenSidebar={() => setSidebarOpen(true)} />
+        <Header onOpenSidebar={() => setSidebarOpen(true)} sidebarOpen={sidebarOpen} />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           {/* Above every page: writes are being rejected and here's why.
@@ -77,7 +76,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <Suspense>
         <UiModeProvider>
           <DashboardShellInner>{children}</DashboardShellInner>
-          <AssistantDock />
         </UiModeProvider>
       </Suspense>
     </AuthProvider>

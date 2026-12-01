@@ -1,68 +1,86 @@
-"use client";
+'use client';
 
-// AG LABS: the assistant follows the user across screens as a floating
-// button that opens a side panel. The conversation itself lands in #38;
-// for now the panel offers shortcuts to the most common tasks.
-import { useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { X } from "lucide-react";
-import { useUiMode } from "@/aglabs/ui-mode";
-import { AssistantAvatar, ASSISTANT_DEFAULTS } from "./assistant-avatar";
-import { TASKS } from "@/aglabs/tasks";
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { ArrowRight } from 'lucide-react';
+import { useUiMode } from '@/aglabs/ui-mode';
+import { TASKS } from '@/aglabs/tasks';
+import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { useCan } from '@/hooks/use-can';
+import { AssistantAvatar, ASSISTANT_DEFAULTS } from './assistant-avatar';
 
 export function AssistantDock() {
   const { uiMode } = useUiMode();
   const pathname = usePathname();
+  if (uiMode !== 'assistente' || pathname === '/inicio') return null;
+  return <AssistantPanel />;
+}
+
+function AssistantPanel() {
   const [open, setOpen] = useState(false);
-  if (uiMode !== "assistente" || pathname === "/inicio") return null;
+  const canSend = useCan('send-messages');
+  const canEditSettings = useCan('edit-settings');
+  const tasks = TASKS.filter((task) => {
+    if (task.permission === 'send-messages') return canSend;
+    if (task.permission === 'edit-settings') return canEditSettings;
+    return true;
+  });
+  const name = ASSISTANT_DEFAULTS.name;
 
   return (
-    <>
-      {open && (
-        <aside className="fixed right-4 bottom-24 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 rounded-2xl border border-border bg-popover p-4 shadow-xl">
-          <div className="flex items-center gap-3">
-            <AssistantAvatar size={36} />
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">{ASSISTANT_DEFAULTS.name}</p>
-              <p className="text-xs text-muted-foreground">Seu assistente no CRM</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Fechar"
-              onClick={() => setOpen(false)}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Em breve você vai poder me pedir tudo aqui. Por enquanto, atalhos rápidos:
-          </p>
-          <ul className="flex flex-col gap-1">
-            {TASKS.map((task) => (
-              <li key={task.href}>
-                <Link
-                  href={task.href}
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-foreground hover:bg-muted"
-                >
-                  <task.icon className="size-4 text-primary" />
-                  {task.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      )}
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label={`Falar com ${ASSISTANT_DEFAULTS.name}`}
-        className="fixed right-5 bottom-5 z-50 rounded-[28px] shadow-lg transition-transform hover:scale-105"
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={<Button variant="ghost" className="size-10 rounded-lg p-0" />}
+        aria-label={`Abrir painel de ${name}`}
       >
-        <AssistantAvatar size={56} state={open ? "thinking" : "idle"} />
-      </button>
-    </>
+        <AssistantAvatar size={32} />
+      </SheetTrigger>
+      <SheetContent className="h-dvh w-full max-w-md gap-0 overflow-y-auto motion-reduce:transition-none sm:max-w-md">
+        <SheetHeader className="flex-row items-center gap-3 border-b pr-14">
+          <AssistantAvatar size={40} />
+          <div className="min-w-0">
+            <SheetTitle className="break-words">{name}</SheetTitle>
+            <SheetDescription>Atalhos do CRM</SheetDescription>
+          </div>
+        </SheetHeader>
+        {/* The conversation in #38 will render in this panel. */}
+        <ul className="space-y-1.5 p-4">
+          {tasks.map(({ href, title, description, icon: Icon }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                onNavigate={() => setOpen(false)}
+                prefetch={false}
+                className="group hover:bg-muted focus-visible:outline-ring flex items-center gap-3 rounded-lg px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <Icon
+                  className="text-primary size-5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{title}</span>
+                  <span className="text-muted-foreground block text-sm">
+                    {description}
+                  </span>
+                </span>
+                <ArrowRight
+                  className="text-muted-foreground group-hover:text-primary size-4 shrink-0"
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </SheetContent>
+    </Sheet>
   );
 }

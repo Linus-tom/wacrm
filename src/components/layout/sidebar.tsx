@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -115,11 +115,12 @@ import { useTranslations } from "next-intl";
 // AG LABS: Modo Assistente nav + mode switch (src/aglabs).
 import { useUiMode } from "@/aglabs/ui-mode";
 import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
-import { ASSISTENTE_NAV, ASSISTENTE_BOTTOM_NAV } from "@/aglabs/nav";
+import { ASSISTENTE_NAV, ASSISTENTE_BOTTOM_NAV, isRouteWithin } from "@/aglabs/nav";
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const closeButton = useRef<HTMLButtonElement>(null);
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   // AG LABS: lean nav in Modo Assistente.
@@ -157,6 +158,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   // mobile. No-ops on desktop because the sidebar isn't positioned there.
   useEffect(() => {
     if (!open) return;
+    const trigger = document.activeElement;
+    closeButton.current?.focus();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
@@ -166,6 +169,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
+      if (trigger instanceof HTMLElement) trigger.focus();
     };
   }, [open, onClose]);
 
@@ -176,7 +180,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           part of the main flex row there. */}
       <button
         type="button"
-        aria-label={t("closeMenu")}
+        aria-hidden="true"
+        tabIndex={-1}
         onClick={onClose}
         className={cn(
           "fixed inset-0 z-30 bg-background/70 backdrop-blur-sm transition-opacity lg:hidden",
@@ -187,15 +192,15 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       />
 
       <aside
+        id="wacrm-sidebar"
         className={cn(
           // Mobile: fixed drawer that slides in from the left.
           "fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r border-border bg-card",
           "transition-transform duration-200 ease-out will-change-transform",
-          open ? "translate-x-0" : "-translate-x-full",
+          open ? "translate-x-0" : "invisible -translate-x-full lg:visible",
           // Desktop: static, always visible — reset all the mobile framing.
           "lg:static lg:z-0 lg:w-60 lg:translate-x-0 lg:transition-none",
         )}
-        aria-label={t("primaryNav")}
       >
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
@@ -209,6 +214,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             </span>
           </Link>
           <button
+            ref={closeButton}
             type="button"
             onClick={onClose}
             aria-label={t("closeMenu")}
@@ -219,13 +225,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         </div>
 
         {/* Main navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+        <nav aria-label={t("primaryNav")} className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
             {shownNav.map((item) => {
               const isActive =
-                pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(item.href)) ||
-                !!item.also?.some((p) => pathname.startsWith(p)); // AG LABS
+                isRouteWithin(pathname, item.href) ||
+                !!item.also?.some((route) => isRouteWithin(pathname, route)); // AG LABS
 
               const showUnreadDot =
                 item.href === "/inbox" && totalUnread > 0 && !isActive;
@@ -241,6 +246,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    aria-current={pathname === item.href ? "page" : isActive ? "location" : undefined}
                     className={cn(
                       // Taller on mobile so fingers can hit the row reliably (≥44px).
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2",
@@ -286,11 +292,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
           <ul className="flex flex-col gap-1">
             {shownBottomNav.map((item) => {
-              const isActive = pathname.startsWith(item.href);
+              const isActive = isRouteWithin(pathname, item.href);
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    aria-current={pathname === item.href ? "page" : isActive ? "location" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2",
                       isActive
