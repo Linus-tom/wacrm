@@ -1,4 +1,5 @@
-// AG LABS: lean navigation for Modo Assistente (#39 refines it).
+// AG LABS: lean navigation for Modo Assistente (#39 refines it). The
+// assistant has its own row at the foot of the sidebar (AssistantNavLink).
 import {
   Home,
   MessageSquare,
@@ -7,7 +8,6 @@ import {
   Zap,
   Radio,
   Settings,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -17,13 +17,10 @@ export interface AssistenteNavItem {
   icon: LucideIcon;
   /** Other routes that light up this item. */
   also?: string[];
-  /** The assistant's own entry: shows its avatar and name. */
-  assistant?: boolean;
 }
 
 export const ASSISTENTE_NAV: AssistenteNavItem[] = [
   { href: "/inicio", label: "Início", icon: Home },
-  { href: "/assistente", label: "Assistente", icon: Sparkles, assistant: true },
   { href: "/inbox", label: "Conversas", icon: MessageSquare },
   { href: "/contacts", label: "Contatos", icon: Users },
   { href: "/pipelines", label: "Funil", icon: GitBranch },

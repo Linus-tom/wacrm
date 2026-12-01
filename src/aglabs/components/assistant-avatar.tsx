@@ -1,19 +1,25 @@
 "use client";
 
-// AG LABS: the assistant's avatar. A shape, a solid color and blinking
-// eyes, drawn in SVG (no images, no WebGL). "Pelúcia" adds a soft fur
-// texture with an SVG filter on the body only; it is static, so the
-// browser paints it once and the blink just moves the eyes.
-// Reads the account's look unless one is passed (studio, onboarding).
-import { useId } from "react";
+// AG LABS: the assistant's avatar, OpenBot style (geometry and plush from
+// bloub, see src/aglabs/assistant/plush.ts). Plano is the outline in a
+// solid color with the eyes cut out. Pelúcia is a tinted felt body with
+// felt eye pads; until the body is painted the flat outline stands in.
+// Still by default: the eyes move on hover (after a beat) and while the
+// assistant thinks or works. Reads the account's look unless one is passed.
+import { memo, useEffect, useId, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
-import { shapeDef, type AssistantLook, type EyesId } from "@/aglabs/assistant/look";
+import { FACES, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/assistant/avatar-data";
+import { normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
+import { PLUSH_BASE, padPieces, readyBody, tintedBody } from "@/aglabs/assistant/plush";
 
 export type AvatarState = "idle" | "thinking" | "working" | "done";
 
 interface Props {
+  /** Pixel size; also tunes the eyes, which grow a little on small avatars. */
   size?: number;
+  /** Fill the parent instead of a fixed size (tiles). `size` still tunes the eyes. */
+  fill?: boolean;
   state?: AvatarState;
   className?: string;
   /** Overrides the account's look, e.g. for previews. */
@@ -22,22 +28,43 @@ interface Props {
   decorative?: boolean;
 }
 
-export function AssistantAvatar({ size = 40, state = "idle", className, look, decorative }: Props) {
+/** The body reaches ~115 units from the centre, its fringe a little more. */
+const VIEW = 126;
+/** Plush photos are framed on bloub's 316-unit viewBox. */
+const PHOTO = 158;
+
+export function AssistantAvatar({ look, ...rest }: Props) {
   const { profile } = useAssistant();
+  const v = normalizeLook({ ...profile, ...look });
+  return <AvatarArt name={v.name} shape={v.shape} eyes={v.eyes} color={v.color} finish={v.finish} {...rest} />;
+}
+
+// Primitive props so memo holds while parents re-render with fresh objects.
+const AvatarArt = memo(function AvatarArt({
+  name,
+  shape,
+  eyes,
+  color,
+  finish,
+  size = 40,
+  fill,
+  state = "idle",
+  className,
+  decorative,
+}: Omit<Props, "look"> & AssistantLook) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const shape = shapeDef(look?.shape ?? profile.shape);
-  const color = look?.color ?? profile.color;
-  const eyes = look?.eyes ?? profile.eyes;
-  const name = look?.name ?? profile.name;
-  const plush = (look?.finish ?? profile.finish) === "plush";
-  // Fine fur reads as noise on tiny avatars, so they get less of it.
-  const fur = size < 28 ? 3 : 6;
+  const plush = finish === "plush";
+  const body = usePlushBody(plush ? PLUSH_FILES[shape] : null, color);
+  const d = SHAPE_PATHS[shape];
+  const face = FACES[shape][eyes];
+  // bloub grows the face on small avatars so the eyes stay readable.
+  const k = size <= 40 ? 1.3 : size <= 64 ? 1.12 : 1;
 
   return (
     <svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
+      viewBox={`${-VIEW} ${-VIEW} ${VIEW * 2} ${VIEW * 2}`}
+      width={fill ? "100%" : size}
+      height={fill ? "100%" : size}
       role={decorative ? undefined : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : name}
@@ -45,102 +72,93 @@ export function AssistantAvatar({ size = 40, state = "idle", className, look, de
     >
       {plush ? (
         <>
-          <defs>
-            <filter
-              id={`fur-${uid}`}
-              x="-12%"
-              y="-12%"
-              width="124%"
-              height="124%"
-              colorInterpolationFilters="sRGB"
-            >
-              <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="4" result="n" />
-              <feDisplacementMap
-                in="SourceGraphic"
-                in2="n"
-                scale={fur}
-                xChannelSelector="R"
-                yChannelSelector="G"
-                result="fz"
-              />
-              <feColorMatrix in="n" type="saturate" values="0" result="g" />
-              <feComponentTransfer in="g" result="g2">
-                <feFuncR type="linear" slope="1.6" intercept="-0.3" />
-                <feFuncG type="linear" slope="1.6" intercept="-0.3" />
-                <feFuncB type="linear" slope="1.6" intercept="-0.3" />
-              </feComponentTransfer>
-              <feBlend in="g2" in2="fz" mode="soft-light" result="t" />
-              <feComposite in="t" in2="fz" operator="in" />
-            </filter>
-            <radialGradient id={`shade-${uid}`} cx="38%" cy="30%" r="75%">
-              <stop offset="0" stopColor="#fff" stopOpacity={0.35} />
-              <stop offset="0.55" stopColor="#fff" stopOpacity={0} />
-              <stop offset="1" stopColor="#000" stopOpacity={0.28} />
-            </radialGradient>
-          </defs>
-          <g filter={`url(#fur-${uid})`}>
-            <path d={shape.d} fill={color} />
-            <path d={shape.d} fill={`url(#shade-${uid})`} />
-          </g>
+          {body ? (
+            <image href={body} x={-PHOTO} y={-PHOTO} width={PHOTO * 2} height={PHOTO * 2} />
+          ) : (
+            <path d={d} fill={color} />
+          )}
+          {face.map((eye, i) => (
+            <EyeSpot key={i} eye={eye} k={k}>
+              <Pad eye={eye} />
+            </EyeSpot>
+          ))}
         </>
       ) : (
-        <path d={shape.d} fill={color} />
+        <>
+          <defs>
+            <mask id={`eyes-${uid}`} maskUnits="userSpaceOnUse" x={-PHOTO} y={-PHOTO} width={PHOTO * 2} height={PHOTO * 2}>
+              <rect x={-PHOTO} y={-PHOTO} width={PHOTO * 2} height={PHOTO * 2} fill="#fff" />
+              {face.map((eye, i) => (
+                <EyeSpot key={i} eye={eye} k={k}>
+                  <Capsule eye={eye} />
+                </EyeSpot>
+              ))}
+            </mask>
+          </defs>
+          <path d={d} fill={color} mask={`url(#eyes-${uid})`} />
+        </>
       )}
-      <g className="aglabs-avatar__eyes">
-        <Eye kind={eyes} x={50 - shape.eyeDx} y={shape.eyeY} side={-1} />
-        <Eye kind={eyes} x={50 + shape.eyeDx} y={shape.eyeY} side={1} />
-      </g>
     </svg>
+  );
+});
+
+/** Places an eye; the inner group is what blinks, around the eye's centre. */
+function EyeSpot({ eye, k, children }: { eye: Eye; k: number; children: React.ReactNode }) {
+  const [, , a, b, c, d, e, f] = eye;
+  return (
+    <g transform={`translate(${e} ${f})${k === 1 ? "" : ` scale(${k})`}`}>
+      <g className="aglabs-avatar__eye">
+        <g transform={`matrix(${a} ${b} ${c} ${d} 0 0)`}>{children}</g>
+      </g>
+    </g>
   );
 }
 
-function Eye({ kind, x, y, side }: { kind: EyesId; x: number; y: number; side: -1 | 1 }) {
-  switch (kind) {
-    case "round":
-      return <circle cx={x} cy={y} r={6} fill="#fff" />;
-    case "dots":
-      return <circle cx={x} cy={y} r={3.8} fill="#fff" />;
-    case "tall":
-      return <rect x={x - 5.5} y={y - 14} width={11} height={28} rx={5.5} fill="#fff" />;
-    case "wide":
-      return (
-        <>
-          <circle cx={x} cy={y} r={8.5} fill="#fff" />
-          <circle cx={x + 1} cy={y + 1} r={4} fill="#1F2937" />
-        </>
-      );
-    case "curious":
-      return side < 0 ? (
-        <rect x={x - 4} y={y - 8} width={8} height={16} rx={4} fill="#fff" />
-      ) : (
-        <rect x={x - 5.5} y={y - 13} width={11} height={26} rx={5.5} fill="#fff" />
-      );
-    case "focused":
-      return (
-        <rect
-          x={x - 7.5}
-          y={y - 3}
-          width={15}
-          height={6}
-          rx={3}
-          fill="#fff"
-          transform={`rotate(${side * 14} ${x} ${y})`}
-        />
-      );
-    case "happy":
-      return (
-        <path
-          d={`M${x - 7} ${y + 3}Q${x} ${y - 8} ${x + 7} ${y + 3}`}
-          fill="none"
-          stroke="#fff"
-          strokeWidth={5.5}
-          strokeLinecap="round"
-        />
-      );
-    case "sleepy":
-      return <rect x={x - 7} y={y - 2.5} width={14} height={5} rx={2.5} fill="#fff" />;
-    case "oval":
-    default:
-      return <rect x={x - 4.5} y={y - 11} width={9} height={22} rx={4.5} fill="#fff" />;
-  }
+function Capsule({ eye }: { eye: Eye }) {
+  const [w, h] = eye;
+  return <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={Math.min(w, h) / 2} fill="#000" />;
+}
+
+/** The felt pad in slices; slices add up (plus-lighter) so no seam shows. */
+function Pad({ eye }: { eye: Eye }) {
+  const pieces = padPieces(eye[0], eye[1]);
+  const joined = pieces.length > 1;
+  return (
+    <g style={joined ? { isolation: "isolate" } : undefined}>
+      {pieces.map((p, i) => (
+        <svg
+          key={i}
+          x={p.x}
+          y={p.y}
+          width={p.w}
+          height={p.h}
+          viewBox={p.viewBox}
+          preserveAspectRatio="none"
+          style={joined ? { mixBlendMode: "plus-lighter" } : undefined}
+        >
+          <image href={`${PLUSH_BASE}/pad-${p.src}.webp`} width="1" height="1" preserveAspectRatio="none" />
+        </svg>
+      ))}
+    </g>
+  );
+}
+
+/** The tinted plush body, or null while it is painted (or for Plano). */
+function usePlushBody(file: string | null, color: string): string | null {
+  const [state, setState] = useState<{ key: string; url: string } | null>(null);
+  const key = file ? `${file} ${color}` : "";
+  useEffect(() => {
+    if (!file) return;
+    let live = true;
+    tintedBody(file, color).then(
+      (url) => live && setState({ key: `${file} ${color}`, url }),
+      (err) => console.error("[aglabs/avatar] plush body failed", err)
+    );
+    return () => {
+      live = false;
+    };
+  }, [file, color]);
+  if (!file) return null;
+  if (state?.key === key) return state.url;
+  return readyBody(file, color);
 }

@@ -42,7 +42,7 @@ export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
     <div className="flex flex-col gap-5 text-left">
       {!hidePreview && (
         <div className="flex justify-center">
-          <AssistantAvatar size={88} look={value} />
+          <AssistantAvatar size={104} look={value} />
         </div>
       )}
 
@@ -92,38 +92,38 @@ export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
           </div>
         }
       >
-        <div className="grid grid-cols-6 gap-1">
+        <div className="grid grid-cols-5 gap-1.5">
           {SHAPES.map((s) => (
             <Tile key={s.id} label={s.label} selected={value.shape === s.id} onClick={() => set({ shape: s.id })}>
-              <AssistantAvatar size={34} decorative look={{ ...value, shape: s.id }} />
+              <AssistantAvatar size={56} fill decorative look={{ ...value, shape: s.id }} />
             </Tile>
           ))}
         </div>
       </Section>
 
       <Section title="Olhos">
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-4 gap-1.5">
           {EYES.map((e) => (
             <Tile key={e.id} label={e.label} selected={value.eyes === e.id} onClick={() => set({ eyes: e.id })}>
-              <AssistantAvatar size={34} decorative look={{ ...value, eyes: e.id }} />
+              <AssistantAvatar size={64} fill decorative look={{ ...value, eyes: e.id }} />
             </Tile>
           ))}
         </div>
       </Section>
 
       <Section title="Cor">
-        <div className="grid grid-cols-8 gap-2">
+        <div className="grid grid-cols-8 justify-items-center gap-y-2.5">
           {COLORS.map((c) => (
             <button
               key={c.value}
               type="button"
               title={c.label}
               aria-label={c.label}
-              aria-pressed={value.color === c.value}
+              aria-pressed={value.color.toLowerCase() === c.value.toLowerCase()}
               onClick={() => set({ color: c.value })}
               className={cn(
                 "size-7 rounded-full ring-offset-2 ring-offset-background transition",
-                value.color === c.value ? "ring-2 ring-foreground" : "hover:scale-110"
+                value.color.toLowerCase() === c.value.toLowerCase() ? "ring-2 ring-foreground" : "hover:scale-110"
               )}
               style={{ backgroundColor: c.value }}
             />
@@ -165,8 +165,8 @@ function Tile({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "flex aspect-square items-center justify-center rounded-xl border transition",
-        selected ? "border-foreground/40 bg-muted" : "border-transparent hover:bg-muted/60"
+        "aglabs-avatar-host flex aspect-square items-center justify-center rounded-xl border p-1 transition",
+        selected ? "border-foreground/30 bg-muted" : "border-transparent hover:bg-muted/60"
       )}
     >
       {children}
