@@ -18,6 +18,7 @@ import { AssistantAvatar } from "./assistant-avatar";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat } from "@/aglabs/assistant/chat";
 import { TASKS } from "@/aglabs/tasks";
+import { SalesBriefing } from "./sales-briefing";
 import { ONBOARDING_PATH, useOnboardingStatus } from "./onboarding-gate";
 
 function greeting(): string {
@@ -133,6 +134,8 @@ export function AssistenteHome() {
             </Link>
           ))}
         </div>
+
+        <SalesBriefing className="w-full" quiet />
       </section>
 
       {overview && (

@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { ArrowUp, Check, ExternalLink, Loader2, MessageSquareText, Plus, Workflow, FileText, X } from "lucide-react";
+import { ArrowUp, Check, ExternalLink, FileText, Loader2, MessageCircle, MessageSquareText, NotebookPen, Plus, Workflow, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat, type ChatAction, type ChatMessage } from "@/aglabs/assistant/chat";
 import type { AssistantAction, AutomationStep, AutomationTrigger } from "@/aglabs/assistant/protocol";
 import { AssistantAvatar } from "./assistant-avatar";
+import { SalesBriefing } from "./sales-briefing";
 
 const SUGGESTIONS = [
   "Crie uma mensagem de boas-vindas",
@@ -68,6 +69,7 @@ export function AssistantChat({
                 </button>
               ))}
             </div>
+            <SalesBriefing className="mt-4 w-full text-left" />
           </div>
         )}
         {messages.length === 0 && variant === "panel" && (
@@ -215,6 +217,22 @@ function stepLabel(s: AutomationStep): string {
   }
 }
 
+const CARD_TEXT: Record<Exclude<AssistantAction["kind"], "open">, { label: string; note: string; doneLabel: string }> = {
+  quick_reply: { label: "Salvar resposta rápida", note: "Fica disponível para toda a equipe.", doneLabel: "Salvo" },
+  automation: { label: "Criar desligada", note: "Não roda até você ativar no editor.", doneLabel: "Criada" },
+  template: {
+    label: "Copiar e abrir Modelos",
+    note: "Modelos são salvos no editor. Copio o texto; lá você clica em Novo modelo, cola e confere nome, categoria e exemplos.",
+    doneLabel: "Salvo",
+  },
+  message_draft: {
+    label: "Copiar e abrir conversa",
+    note: "Eu não envio nada. Você cola na conversa, ajusta se quiser e envia.",
+    doneLabel: "Copiado",
+  },
+  note: { label: "Salvar na ficha", note: "Fica na ficha do contato, visível para a equipe.", doneLabel: "Salvo" },
+};
+
 function ActionCard({
   messageId,
   index,
@@ -245,18 +263,17 @@ function ActionCard({
   // Templates are saved only in the existing editor, which says when the
   // template goes to Meta for approval. The chat never does that.
   const viaEditor = action.kind === "template";
-  const label =
-    action.kind === "quick_reply"
-      ? "Salvar resposta rápida"
-      : action.kind === "automation"
-        ? "Criar desligada"
-        : "Copiar e abrir Modelos";
-  const note =
-    action.kind === "quick_reply"
-      ? "Fica disponível para toda a equipe."
-      : action.kind === "automation"
-        ? "Não roda até você ativar no editor."
-        : "Modelos são salvos no editor. Copio o texto; lá você clica em Novo modelo, cola e confere nome, categoria e exemplos.";
+  const { label, note, doneLabel } = CARD_TEXT[action.kind];
+
+  const run = async () => {
+    if (viaEditor) return openEditor();
+    const ok = await confirm(messageId, index);
+    // A message draft is copied, then its conversation opens for review.
+    if (ok && action.kind === "message_draft") {
+      onNavigate?.();
+      router.push(`/inbox?c=${action.conversationId}`);
+    }
+  };
 
   const openEditor = async () => {
     if (action.kind !== "template") return;
@@ -283,11 +300,11 @@ function ActionCard({
         {status === "done" ? (
           <>
             <span className="flex items-center gap-1 text-xs font-medium text-status-good">
-              <Check className="size-3.5" /> {action.kind === "automation" ? "Criada" : "Salvo"}
+              <Check className="size-3.5" /> {doneLabel}
             </span>
             {item.href && (
               <Link href={item.href} onClick={onNavigate} className="ml-auto text-xs font-medium text-primary hover:underline">
-                Revisar
+                {action.kind === "message_draft" ? "Abrir conversa" : "Revisar"}
               </Link>
             )}
           </>
@@ -297,7 +314,7 @@ function ActionCard({
           <>
             <Button
               size="sm"
-              onClick={() => void (viaEditor ? openEditor() : confirm(messageId, index))}
+              onClick={() => void run()}
               disabled={status === "running"}
             >
               {status === "running" ? (
@@ -336,6 +353,20 @@ function CardBody({ action }: { action: Exclude<AssistantAction, { kind: "open" 
           {action.samples.length > 0 && (
             <p className="mt-1 text-xs text-muted-foreground">Exemplo: {action.samples.join(", ")}</p>
           )}
+        </>
+      );
+    case "message_draft":
+      return (
+        <>
+          <Head icon={MessageCircle} kind="Mensagem para o cliente" title={action.contactName} />
+          <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{action.text}</p>
+        </>
+      );
+    case "note":
+      return (
+        <>
+          <Head icon={NotebookPen} kind="Nota na ficha do contato" title={action.contactName} />
+          <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{action.text}</p>
         </>
       );
     case "automation":

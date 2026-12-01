@@ -36,7 +36,11 @@ export type AssistantAction =
       trigger: AutomationTrigger;
       steps: AutomationStep[];
     }
-  | { kind: "open"; href: string; label: string };
+  | { kind: "open"; href: string; label: string }
+  /** A message for a customer: copied and opened in Conversas, never sent by the assistant. */
+  | { kind: "message_draft"; conversationId: string; contactName: string; text: string }
+  /** Commercial memory: a note saved on the contact. */
+  | { kind: "note"; contactId: string; contactName: string; text: string };
 
 export interface AssistantAnswer {
   reply: string;
@@ -59,6 +63,7 @@ export const OPEN_PATHS = [
 ];
 
 export const MAX_ACTIONS = 3;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TEXT = 1024;
 
 export const PROTOCOL_PROMPT = `
@@ -77,10 +82,17 @@ Tipos de ação:
    - trigger: {"type":"keyword_match","keywords":["preço","valor"]} | {"type":"first_inbound_message"} | {"type":"new_message_received"} | {"type":"new_contact_created"}
    - steps (1 a 5): {"type":"send_message","text":"..."} | {"type":"wait","amount":10,"unit":"minutes"|"hours"|"days"} | {"type":"close_conversation"}
 4. Abrir uma tela: {"kind":"open","href":"/automations","label":"Abrir automações"}
-   - href deve começar por: ${OPEN_PATHS.join(", ")}
+   - href deve começar por: ${OPEN_PATHS.join(", ")}. Para abrir uma conversa: /inbox?c=<id da conversa>.
+5. Mensagem para um cliente (a pessoa revisa e envia ela mesma em Conversas):
+   {"kind":"message_draft","conversationId":"<id da conversa>","contactName":"Ana","text":"Oi Ana, ..."}
+   - Só para conversas que aparecem nos dados abaixo, com o id exato. Escreva como a empresa escreveria no WhatsApp: curto, pessoal, com uma pergunta clara no fim. Use o histórico quando houver.
+6. Nota na ficha do contato (memória comercial: preferências, objeções, propostas, combinados):
+   {"kind":"note","contactId":"<id do contato>","contactName":"Ana","text":"Prefere pagar no Pix; pediu proposta até sexta."}
+   - Só para contatos que aparecem nos dados abaixo, com o id exato. Fatos, não opiniões.
 
 ## Regras
-- Você ajuda a equipe por dentro do CRM. Você não conversa com os clientes da empresa e não envia mensagens a eles.
+- Você ajuda a equipe por dentro do CRM. Você não conversa com os clientes da empresa e não envia mensagens a eles: prepara rascunhos que a pessoa revisa e envia.
+- Para vendas: aponte o próximo passo de cada negócio, sugira argumentos e respostas para objeções com base no histórico, e explique o porquê com os dados (dias parado, valor, o que o cliente disse).
 - Não apague nada, não faça disparos, não mexa na conexão do WhatsApp, em cobrança ou na equipe. Para essas coisas, explique o caminho e ofereça abrir a tela.
 - Fluxos visuais com menus ainda não são criados por você: proponha uma automação equivalente ou explique como montar o fluxo em /flows.
 - Se faltar informação importante (por exemplo, o horário de funcionamento), pergunte antes de propor.
@@ -174,6 +186,20 @@ export function parseAction(raw: unknown): AssistantAction | null {
       const href = str(a.href, 120);
       const ok = href.startsWith("/") && OPEN_PATHS.some((p) => href === p || href.startsWith(`${p}?`) || href.startsWith(`${p}/`));
       return ok ? { kind: "open", href, label: str(a.label, 40) || "Abrir" } : null;
+    }
+    case "message_draft": {
+      const conversationId = str(a.conversationId, 36);
+      const text = str(a.text, 2000);
+      return UUID.test(conversationId) && text
+        ? { kind: "message_draft", conversationId, contactName: str(a.contactName, 80) || "Cliente", text }
+        : null;
+    }
+    case "note": {
+      const contactId = str(a.contactId, 36);
+      const text = str(a.text, 1000);
+      return UUID.test(contactId) && text
+        ? { kind: "note", contactId, contactName: str(a.contactName, 80) || "Contato", text }
+        : null;
     }
     default:
       return null;

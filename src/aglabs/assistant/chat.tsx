@@ -44,8 +44,10 @@ interface ChatContextValue {
   busy: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
-  send: (text: string) => Promise<void>;
-  confirm: (messageId: string, index: number) => Promise<void>;
+  /** `focus`: a conversation the assistant should read before answering. */
+  send: (text: string, opts?: { focus?: { conversationId: string } }) => Promise<void>;
+  /** Resolves true when the card was applied. */
+  confirm: (messageId: string, index: number) => Promise<boolean>;
   dismiss: (messageId: string, index: number) => void;
   reset: () => void;
 }
@@ -70,7 +72,11 @@ function turnText(m: ChatMessage): string {
           ? `modelo "${action.name}"`
           : action.kind === "quick_reply"
             ? `resposta rápida "${action.title}"`
-            : `link ${action.href}`;
+            : action.kind === "message_draft"
+              ? `mensagem para ${action.contactName}`
+              : action.kind === "note"
+                ? `nota na ficha de ${action.contactName}`
+                : `link ${action.href}`;
     const state = status === "done" ? "confirmado" : status === "dismissed" ? "descartado" : "aguardando confirmação";
     return `[${what}: ${state}]`;
   });
@@ -138,6 +144,15 @@ class ApplyError extends Error {
 /** Creates the item of a card through the server, once per card id. */
 async function applyAction(item: ChatAction): Promise<string | undefined> {
   if (item.action.kind === "open") return item.action.href;
+  if (item.action.kind === "message_draft") {
+    // Never sent from here: the person reviews and sends it in Conversas.
+    try {
+      await navigator.clipboard.writeText(item.action.text);
+    } catch {
+      throw new ApplyError("Não consegui copiar o texto. Selecione e copie manualmente.", true);
+    }
+    return `/inbox?c=${item.action.conversationId}`;
+  }
   let res: Response;
   try {
     res = await fetch("/api/aglabs/assistant/apply", {
@@ -159,6 +174,8 @@ const DONE_TOAST: Record<AssistantAction["kind"], string | null> = {
   template: null,
   automation: "Automação criada desligada. Revise e ative no editor.",
   open: null,
+  message_draft: "Mensagem copiada. Cole na conversa, revise e envie.",
+  note: "Nota salva na ficha do contato.",
 };
 
 export function AssistantChatProvider({ children }: { children: ReactNode }) {
@@ -205,7 +222,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   );
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, opts?: { focus?: { conversationId: string } }) => {
       const content = text.trim();
       if (!content || busy) return;
       const userMsg: ChatMessage = { id: newId(), role: "user", content };
@@ -218,7 +235,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
         const res = await fetch("/api/aglabs/assistant", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messages: turns }),
+          body: JSON.stringify({ messages: turns, focus: opts?.focus }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.status === 409 && data?.error === "ai_not_configured") {
@@ -280,16 +297,18 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   const confirm = useCallback(
     async (messageId: string, index: number) => {
       const item = messagesRef.current.find((m) => m.id === messageId)?.actions?.[index];
-      if (!item || item.status !== "pending") return;
+      if (!item || item.status !== "pending") return false;
       setActionStatus(messageId, index, { status: "running" });
       try {
         const href = await applyAction(item);
         setActionStatus(messageId, index, { status: "done", href });
         const msg = DONE_TOAST[item.action.kind];
         if (msg) toast.success(msg);
+        return true;
       } catch (err) {
         setActionStatus(messageId, index, { status: "pending" });
         toast.error(`Não deu certo: ${err instanceof Error ? err.message : "erro desconhecido"}`);
+        return false;
       }
     },
     [setActionStatus]

@@ -33,13 +33,16 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as { id?: unknown; action?: unknown } | null
     const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id : null
     const action = parseAction(body?.action)
-    if (!id || !action || (action.kind !== 'quick_reply' && action.kind !== 'automation')) {
+    if (!id || !action || (action.kind !== 'quick_reply' && action.kind !== 'automation' && action.kind !== 'note')) {
       return invalid()
     }
 
     let item: Record<string, unknown>
     let steps: unknown[] = []
-    if (action.kind === 'quick_reply') {
+    if (action.kind === 'note') {
+      // The function checks the contact belongs to the account.
+      item = { contact_id: action.contactId, note_text: action.text }
+    } else if (action.kind === 'quick_reply') {
       const req = quickReplyRequest(action)
       if (!req.title.trim() || !req.content_text.trim()) return invalid()
       item = { title: req.title.trim(), content_text: req.content_text }

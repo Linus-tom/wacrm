@@ -21,10 +21,19 @@ import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit
 import { CRM_GUIDE } from '@/aglabs/assistant/guide'
 import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
 import { normalizeLook } from '@/aglabs/assistant/look'
+import { insightTargets, insightsForPrompt } from '@/aglabs/sales/insights'
+import { loadInsights } from '@/aglabs/sales/load'
+import { loadFocus, type Focus } from '@/aglabs/sales/focus'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const MAX_TURNS = 16
 const MAX_TURN_CHARS = 4000
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function parseFocus(body: unknown): string | null {
+  const id = (body as { focus?: { conversationId?: unknown } } | null)?.focus?.conversationId
+  return typeof id === 'string' && UUID.test(id) ? id : null
+}
 
 const GOAL_LABELS: Record<string, string> = {
   duvidas: 'tirar dúvidas',
@@ -140,7 +149,8 @@ export async function POST(request: Request) {
     const accountLimit = checkRateLimit(`aglabs-assistant-account:${accountId}`, RATE_LIMITS.aiDraftAccount)
     if (!accountLimit.success) return rateLimitResponse(accountLimit)
 
-    const turns = parseTurns(await request.json().catch(() => null))
+    const body = await request.json().catch(() => null)
+    const turns = parseTurns(body)
     if (!turns) return NextResponse.json({ error: 'invalid_messages' }, { status: 400 })
 
     let config: AiConfig | null
@@ -152,14 +162,37 @@ export async function POST(request: Request) {
     }
     if (!config) return NextResponse.json({ error: 'ai_not_configured' }, { status: 409 })
 
-    const snapshot = await accountSnapshot(supabase, accountId)
+    // The commercial facts and the conversation in focus are extras: the
+    // assistant still answers if they fail.
+    const focusId = parseFocus(body)
+    const [snapshot, insights, focus] = await Promise.all([
+      accountSnapshot(supabase, accountId),
+      loadInsights(supabase, accountId).catch((err) => {
+        console.error('[aglabs/assistant] insights failed', err)
+        return null
+      }),
+      focusId
+        ? loadFocus(supabase, accountId, focusId).catch((err): Focus | null => {
+            console.error('[aglabs/assistant] focus failed', err)
+            return null
+          })
+        : Promise.resolve(null),
+    ])
+    // Drafts and notes may only target conversations and contacts the
+    // model was shown, so it cannot point a card at someone else.
+    const targets = insights ? insightTargets(insights) : { conversations: new Set<string>(), contacts: new Set<string>() }
+    if (focus) {
+      targets.conversations.add(focus.conversationId)
+      if (focus.contactId) targets.contacts.add(focus.contactId)
+    }
+    const extras = [insights ? insightsForPrompt(insights) : '', focus?.prompt ?? ''].filter(Boolean).join('\n\n')
     const roleNote =
       role === 'viewer'
         ? '\n\nA pessoa tem acesso só de leitura: não proponha ações, só explique e ofereça abrir telas.'
         : role === 'agent'
           ? '\n\nA pessoa é atendente: modelos de mensagem só podem ser criados por administradores; não proponha "template".'
           : ''
-    const systemPrompt = `${snapshot}\n\n${CRM_GUIDE}\n\n${PROTOCOL_PROMPT}${roleNote}\n\nHoje é ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`
+    const systemPrompt = `${snapshot}${extras ? `\n\n${extras}` : ''}\n\n${CRM_GUIDE}\n\n${PROTOCOL_PROMPT}${roleNote}\n\nHoje é ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`
 
     const result = await callModel(config, systemPrompt, turns)
     // Best effort, like /api/ai/draft: the answer was already paid for.
@@ -179,6 +212,8 @@ export async function POST(request: Request) {
     const answer = parseAnswer(result.text)
     const actions = answer.actions.filter((a) => {
       if (role === 'viewer') return a.kind === 'open'
+      if (a.kind === 'message_draft') return targets.conversations.has(a.conversationId)
+      if (a.kind === 'note') return targets.contacts.has(a.contactId)
       if (role === 'agent') return a.kind !== 'template'
       return true
     })

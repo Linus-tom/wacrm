@@ -71,3 +71,18 @@ describe("request builders", () => {
     expect(templateRequest(a)).toEqual({ name: "aviso", category: "Marketing", language: "pt_BR", body_text: "Promoção hoje" });
   });
 });
+
+describe("sales cards (#47)", () => {
+  const id = "0b8f6c1e-9a5d-4c2f-8e3b-1d2c3b4a5f60";
+  it("accepts a message draft and a note only with real ids", () => {
+    expect(parseAction({ kind: "message_draft", conversationId: id, contactName: "Ana", text: "Oi Ana!" })).toEqual({
+      kind: "message_draft",
+      conversationId: id,
+      contactName: "Ana",
+      text: "Oi Ana!",
+    });
+    expect(parseAction({ kind: "message_draft", conversationId: "abc", text: "Oi" })).toBeNull();
+    expect(parseAction({ kind: "note", contactId: id, text: "Prefere Pix." })).toMatchObject({ kind: "note", contactName: "Contato" });
+    expect(parseAction({ kind: "note", contactId: id, text: "  " })).toBeNull();
+  });
+});
