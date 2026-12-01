@@ -112,12 +112,19 @@ export function Onboarding() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <div className="flex justify-end px-6 pt-4">
-        <Button variant="ghost" size="sm" onClick={skipAll} disabled={busy}>
-          Fazer depois
-        </Button>
+      <div className="flex h-12 justify-end px-6 pt-4">
+        {step !== "pronto" && (
+          <Button variant="ghost" size="sm" onClick={skipAll} disabled={busy}>
+            Fazer depois
+          </Button>
+        )}
       </div>
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-6 pb-10">
+      <div
+        className={cn(
+          "mx-auto flex w-full flex-1 flex-col px-6 pb-10",
+          step === "whatsapp" ? "max-w-4xl" : "max-w-xl"
+        )}
+      >
         <div className="mb-10 flex items-center justify-center gap-2" aria-label={`Passo ${index + 1} de ${STEPS.length}`}>
           {STEPS.map((s, i) => (
             <span
@@ -229,7 +236,7 @@ export function Onboarding() {
           <div className="flex items-center gap-2">
             {(step === "whatsapp" || step === "atendimento") && (
               <Button variant="ghost" onClick={() => go(1)} disabled={busy}>
-                Fazer depois
+                Pular
               </Button>
             )}
             <Button
