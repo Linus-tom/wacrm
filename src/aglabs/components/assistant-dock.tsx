@@ -44,7 +44,7 @@ function AssistantPanel() {
       >
         <AssistantAvatar size={32} />
       </SheetTrigger>
-      <SheetContent className="h-dvh w-full max-w-md gap-0 overflow-y-auto motion-reduce:transition-none sm:max-w-md">
+      <SheetContent className="h-dvh max-w-md gap-0 overflow-y-auto motion-reduce:transition-none data-[side=right]:w-full sm:max-w-md">
         <SheetHeader className="flex-row items-center gap-3 border-b pr-14">
           <AssistantAvatar size={40} />
           <div className="min-w-0">
