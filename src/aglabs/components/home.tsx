@@ -12,6 +12,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+import { useAssistant } from '@/aglabs/assistant/context';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
@@ -39,6 +40,7 @@ const number = new Intl.NumberFormat('pt-BR');
 
 export function AssistenteHome() {
   const { account, accountId, profile } = useAuth();
+  const { profile: assistant } = useAssistant();
   const name =
     account?.name.trim() || profile?.full_name?.trim().split(/\s+/)[0];
 
@@ -61,7 +63,7 @@ export function AssistenteHome() {
         <div className="bg-card mt-5 rounded-2xl border p-3 sm:mt-6 sm:p-4">
           <textarea
             id="home-assistant-request"
-            aria-label="Pedido ao assistente"
+            aria-label={`Pedido ao assistente ${assistant.name}`}
             aria-describedby="home-assistant-status"
             disabled
             rows={2}
@@ -73,7 +75,7 @@ export function AssistenteHome() {
               id="home-assistant-status"
               className="text-muted-foreground text-sm"
             >
-              Os pedidos ao assistente estarão disponíveis em breve.
+              Em breve você poderá enviar pedidos para {assistant.name}.
             </p>
             <Button
               type="button"
