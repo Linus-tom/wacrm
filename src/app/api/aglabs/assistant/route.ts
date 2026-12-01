@@ -162,14 +162,19 @@ export async function POST(request: Request) {
     const systemPrompt = `${snapshot}\n\n${CRM_GUIDE}\n\n${PROTOCOL_PROMPT}${roleNote}\n\nHoje é ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`
 
     const result = await callModel(config, systemPrompt, turns)
-    await logAiUsage(supabaseAdmin(), {
-      accountId,
-      conversationId: null,
-      mode: 'draft',
-      provider: config.provider,
-      model: config.model,
-      usage: result.usage,
-    })
+    // Best effort, like /api/ai/draft: the answer was already paid for.
+    try {
+      await logAiUsage(supabaseAdmin(), {
+        accountId,
+        conversationId: null,
+        mode: 'draft',
+        provider: config.provider,
+        model: config.model,
+        usage: result.usage,
+      })
+    } catch (err) {
+      console.error('[aglabs/assistant] usage logging failed', err)
+    }
 
     const answer = parseAnswer(result.text)
     const actions = answer.actions.filter((a) => {
@@ -187,7 +192,7 @@ export async function POST(request: Request) {
     }
     if (err instanceof AiError) {
       console.error('[aglabs/assistant] provider error', err.code, err.message)
-      return NextResponse.json({ error: 'ai_failed', detail: err.message }, { status: 502 })
+      return NextResponse.json({ error: 'ai_failed', code: err.code }, { status: 502 })
     }
     console.error('[aglabs/assistant] failed', err)
     return NextResponse.json({ error: 'assistant_failed' }, { status: 500 })

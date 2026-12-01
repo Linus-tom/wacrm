@@ -3,6 +3,9 @@
 // AG LABS: the assistant conversation panel (#38): messages, draft
 // cards with Confirmar / Descartar, and the request box.
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { useWhatsAppProvider } from "@/hooks/use-whatsapp-provider";
 import Link from "next/link";
 import { ArrowUp, Check, ExternalLink, Loader2, MessageSquareText, Plus, Workflow, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +45,7 @@ export function AssistantChat({ onNavigate }: { onNavigate?: () => void }) {
           <div className="flex flex-col gap-3 py-4 text-sm text-muted-foreground">
             <p>
               Oi! Posso tirar dúvidas sobre o CRM, olhar seus números e preparar respostas rápidas, modelos e
-              automações. Você confirma antes de valer.
+              automações. Nada é salvo sem você clicar.
             </p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
@@ -195,6 +198,8 @@ function ActionCard({
   onNavigate?: () => void;
 }) {
   const { confirm, dismiss } = useAssistantChat();
+  const provider = useWhatsAppProvider();
+  const router = useRouter();
   const { action, status } = item;
 
   if (action.kind === "open") {
@@ -209,6 +214,38 @@ function ActionCard({
     );
   }
 
+  // With the official API a template goes to Meta for approval: the chat
+  // never does that, the existing editor does, and says so.
+  const viaEditor = action.kind === "template" && provider !== "evolution";
+  const label =
+    action.kind === "quick_reply"
+      ? "Salvar resposta rápida"
+      : action.kind === "automation"
+        ? "Criar desligada"
+        : viaEditor
+          ? "Abrir no editor"
+          : "Salvar modelo";
+  const note =
+    action.kind === "quick_reply"
+      ? "Fica disponível para toda a equipe."
+      : action.kind === "automation"
+        ? "Não roda até você ativar no editor."
+        : viaEditor
+          ? "Na API oficial o modelo vai para aprovação da Meta pelo editor. Copio o texto para você colar."
+          : "Fica pronto para usar no WhatsApp por QR Code.";
+
+  const openEditor = async () => {
+    if (action.kind !== "template") return;
+    try {
+      await navigator.clipboard.writeText(action.body);
+      toast.success("Texto copiado. Cole no editor de modelos.");
+    } catch {
+      toast("Abra o editor e use o texto da proposta.");
+    }
+    onNavigate?.();
+    router.push("/settings?tab=templates");
+  };
+
   return (
     <div
       className={cn(
@@ -217,11 +254,12 @@ function ActionCard({
       )}
     >
       <CardBody action={action} />
+      {status === "pending" && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
       <div className="mt-3 flex items-center gap-2">
         {status === "done" ? (
           <>
             <span className="flex items-center gap-1 text-xs font-medium text-status-good">
-              <Check className="size-3.5" /> Criado
+              <Check className="size-3.5" /> {action.kind === "automation" ? "Criada" : "Salvo"}
             </span>
             {item.href && (
               <Link href={item.href} onClick={onNavigate} className="ml-auto text-xs font-medium text-primary hover:underline">
@@ -233,9 +271,19 @@ function ActionCard({
           <span className="text-xs text-muted-foreground">Descartado</span>
         ) : (
           <>
-            <Button size="sm" onClick={() => void confirm(messageId, index)} disabled={status === "running"}>
-              {status === "running" ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
-              Confirmar
+            <Button
+              size="sm"
+              onClick={() => void (viaEditor ? openEditor() : confirm(messageId, index))}
+              disabled={status === "running"}
+            >
+              {status === "running" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : viaEditor ? (
+                <ExternalLink className="size-3.5" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              {label}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => dismiss(messageId, index)} disabled={status === "running"}>
               <X className="size-3.5" /> Descartar
