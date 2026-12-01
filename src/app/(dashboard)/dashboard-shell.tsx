@@ -11,6 +11,8 @@ import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 // AG LABS: Assistente / Avançado mode (src/aglabs).
 import { UiModeProvider } from "@/aglabs/ui-mode";
+import { AssistantProvider } from "@/aglabs/assistant/context";
+import { OnboardingGate } from "@/aglabs/components/onboarding-gate";
 import { EvolutionConnectionHealthAlert } from "@/components/settings/evolution/connection-health-alert"; // AG LABS
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
@@ -74,9 +76,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <Suspense>
-        <UiModeProvider>
-          <DashboardShellInner>{children}</DashboardShellInner>
-        </UiModeProvider>
+        <AssistantProvider>
+          <UiModeProvider>
+            <DashboardShellInner>{children}</DashboardShellInner>
+            <OnboardingGate />
+          </UiModeProvider>
+        </AssistantProvider>
       </Suspense>
     </AuthProvider>
   );
