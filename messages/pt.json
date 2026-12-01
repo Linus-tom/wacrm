@@ -786,6 +786,16 @@
         "won": "Ganho"
       }
     },
+    "idleDeals": {
+      "title": "Negócios sem atualização",
+      "description": "Negócios em aberto neste funil, sem atualização há mais de {days} dias.",
+      "loading": "Buscando negócios…",
+      "error": "Não foi possível carregar os negócios.",
+      "retry": "Tentar de novo",
+      "empty": "Nenhum negócio em aberto ficou sem atualização nesse período.",
+      "updated": "Atualizado em {date}",
+      "limit": "Mostrando os {count} negócios sem atualização há mais tempo."
+    },
     "board": {
       "dropDealHere": "Solte um negócio aqui",
       "addDeal": "Adicionar negócio"

@@ -786,6 +786,16 @@
         "won": "Ganado"
       }
     },
+    "idleDeals": {
+      "title": "Negocios sin actualizar",
+      "description": "Negocios abiertos en este embudo que llevan más de {days} días sin actualizarse.",
+      "loading": "Cargando negocios…",
+      "error": "No se pudieron cargar los negocios.",
+      "retry": "Volver a intentar",
+      "empty": "Ningún negocio abierto ha quedado tanto tiempo sin actualizarse.",
+      "updated": "Actualizado el {date}",
+      "limit": "Se muestran los {count} negocios que llevan más tiempo sin actualizarse."
+    },
     "board": {
       "dropDealHere": "Suelta un negocio aquí",
       "addDeal": "Agregar negocio"

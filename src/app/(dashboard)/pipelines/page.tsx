@@ -7,6 +7,7 @@ import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
 import { PipelineAnalytics } from "@/components/pipelines/pipeline-analytics";
+import { IdleDeals } from "@/components/pipelines/idle-deals";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -369,7 +370,16 @@ export default function PipelinesPage() {
           </DropdownMenu>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* AG LABS: open deals due for review (#49). */}
+          {selectedPipeline && (
+            <IdleDeals
+              key={selectedPipeline.id}
+              pipelineId={selectedPipeline.id}
+              stages={stages}
+              onOpenDeal={canCreateDeals ? handleEditDeal : undefined}
+            />
+          )}
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
