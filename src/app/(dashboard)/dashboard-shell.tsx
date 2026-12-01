@@ -13,6 +13,7 @@ import { BrowserNotificationsListener } from "@/components/notifications/browser
 import { UiModeProvider } from "@/aglabs/ui-mode";
 import { AssistantDock } from "@/aglabs/components/assistant-dock";
 import { AssistantProvider } from "@/aglabs/assistant/context";
+import { AssistantChatProvider } from "@/aglabs/assistant/chat";
 import { OnboardingGate, ONBOARDING_PATH } from "@/aglabs/components/onboarding-gate";
 import { EvolutionConnectionHealthAlert } from "@/components/settings/evolution/connection-health-alert"; // AG LABS
 
@@ -84,11 +85,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       <Suspense>
         <AssistantProvider>
+        <AssistantChatProvider>
         <UiModeProvider>
           <DashboardShellInner>{children}</DashboardShellInner>
           <AssistantDock />
           <OnboardingGate />
         </UiModeProvider>
+        </AssistantChatProvider>
         </AssistantProvider>
       </Suspense>
     </AuthProvider>

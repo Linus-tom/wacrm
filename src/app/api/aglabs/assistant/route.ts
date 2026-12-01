@@ -1,0 +1,195 @@
+// AG LABS: the assistant (#38). Answers questions about the CRM and the
+// account's data, and proposes drafts (quick replies, templates,
+// automations) that the person confirms in the UI. It never writes:
+// confirmed drafts go through the app's existing routes.
+import { NextResponse } from 'next/server'
+import {
+  ForbiddenError,
+  UnauthorizedError,
+  requireRole,
+  toErrorResponse,
+} from '@/lib/auth/account'
+import { loadAiConfig } from '@/lib/ai/config'
+import { aiRequestTimeoutMs } from '@/lib/ai/defaults'
+import { generateAnthropic } from '@/lib/ai/providers/anthropic'
+import { generateOpenAi } from '@/lib/ai/providers/openai'
+import { generateOpenAiCompatible } from '@/lib/ai/providers/openai-compatible'
+import { AiError, type AiConfig } from '@/lib/ai/types'
+import { logAiUsage } from '@/lib/ai/usage'
+import { supabaseAdmin } from '@/lib/ai/admin-client'
+import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
+import { CRM_GUIDE } from '@/aglabs/assistant/guide'
+import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
+import { normalizeLook } from '@/aglabs/assistant/look'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+const MAX_TURNS = 16
+const MAX_TURN_CHARS = 4000
+
+const GOAL_LABELS: Record<string, string> = {
+  duvidas: 'tirar dúvidas',
+  agendar: 'agendar horários',
+  vender: 'orçamentos e vendas',
+  suporte: 'pós-venda e suporte',
+  organizar: 'só organizar as conversas',
+}
+
+function parseTurns(body: unknown): ChatTurn[] | null {
+  const raw = (body as { messages?: unknown })?.messages
+  if (!Array.isArray(raw)) return null
+  const turns = raw
+    .filter(
+      (m): m is ChatTurn =>
+        !!m &&
+        (m.role === 'user' || m.role === 'assistant') &&
+        typeof m.content === 'string' &&
+        m.content.trim().length > 0,
+    )
+    .slice(-MAX_TURNS)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_TURN_CHARS) }))
+  // Providers want the conversation to start with the user.
+  while (turns.length && turns[0].role !== 'user') turns.shift()
+  if (!turns.length || turns[turns.length - 1].role !== 'user') return null
+  return turns
+}
+
+async function accountSnapshot(db: SupabaseClient, accountId: string): Promise<string> {
+  const [account, assistant, wa, contacts, open, automations, quickReplies, templates, tags] =
+    await Promise.all([
+      db.from('accounts').select('name').eq('id', accountId).maybeSingle(),
+      db
+        .from('aglabs_assistant')
+        .select('name, shape, eyes, color, business_summary, goals')
+        .eq('account_id', accountId)
+        .maybeSingle(),
+      db.from('whatsapp_config').select('provider, status').eq('account_id', accountId).maybeSingle(),
+      db.from('contacts').select('id', { count: 'exact', head: true }).eq('account_id', accountId),
+      db
+        .from('conversations')
+        .select('id', { count: 'exact', head: true })
+        .eq('account_id', accountId)
+        .eq('status', 'open'),
+      db
+        .from('automations')
+        .select('name, is_active, trigger_type')
+        .eq('account_id', accountId)
+        .order('created_at', { ascending: false })
+        .limit(30),
+      db.from('quick_replies').select('title').eq('account_id', accountId).limit(30),
+      db.from('message_templates').select('name, status').eq('account_id', accountId).limit(30),
+      db.from('tags').select('name').eq('account_id', accountId).limit(50),
+    ])
+
+  const look = normalizeLook(assistant.data)
+  const goals = ((assistant.data?.goals as string[] | null) ?? [])
+    .map((g) => GOAL_LABELS[g] ?? g)
+    .join(', ')
+  const provider = wa.data?.provider === 'evolution' ? 'QR Code (Evolution)' : wa.data ? 'API oficial da Meta' : null
+  const list = (rows: { name?: string; title?: string }[] | null, fmt?: (r: Record<string, unknown>) => string) =>
+    rows && rows.length
+      ? rows.map((r) => (fmt ? fmt(r as Record<string, unknown>) : (r.name ?? r.title))).join('; ')
+      : 'nenhum'
+
+  return [
+    `## Você`,
+    `Seu nome é ${look.name}. Você é o assistente interno do CRM desta empresa.`,
+    ``,
+    `## A empresa`,
+    `- Nome: ${account.data?.name ?? 'não informado'}`,
+    `- O que faz: ${(assistant.data?.business_summary as string | null) || 'não informado'}`,
+    `- O que quer da IA no atendimento: ${goals || 'não informado'}`,
+    `- WhatsApp: ${provider ? `${provider}, ${wa.data?.status === 'connected' ? 'conectado' : 'desconectado'}` : 'não conectado'}`,
+    `- Contatos: ${contacts.count ?? 'desconhecido'}; conversas abertas: ${open.count ?? 'desconhecido'}`,
+    `- Automações: ${list(automations.data, (r) => `${r.name} (${r.is_active ? 'ligada' : 'desligada'})`)}`,
+    `- Respostas rápidas: ${list(quickReplies.data)}`,
+    `- Modelos de mensagem: ${list(templates.data)}`,
+    `- Etiquetas: ${list(tags.data)}`,
+  ].join('\n')
+}
+
+async function callModel(config: AiConfig, systemPrompt: string, messages: ChatTurn[]) {
+  const args = {
+    apiKey: config.apiKey,
+    model: config.model,
+    systemPrompt,
+    messages,
+    timeoutMs: aiRequestTimeoutMs(),
+    baseUrl: config.baseUrl,
+  }
+  switch (config.provider) {
+    case 'openai':
+      return generateOpenAi(args)
+    case 'openai_compatible':
+      return generateOpenAiCompatible(args)
+    case 'anthropic':
+      return generateAnthropic(args)
+    default:
+      throw new AiError(`Unsupported AI provider: ${config.provider}`, {
+        code: 'unsupported_provider',
+        status: 400,
+      })
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { supabase, accountId, userId, role } = await requireRole('viewer')
+
+    const userLimit = checkRateLimit(`aglabs-assistant:${userId}`, RATE_LIMITS.aiDraft)
+    if (!userLimit.success) return rateLimitResponse(userLimit)
+    const accountLimit = checkRateLimit(`aglabs-assistant-account:${accountId}`, RATE_LIMITS.aiDraftAccount)
+    if (!accountLimit.success) return rateLimitResponse(accountLimit)
+
+    const turns = parseTurns(await request.json().catch(() => null))
+    if (!turns) return NextResponse.json({ error: 'invalid_messages' }, { status: 400 })
+
+    let config: AiConfig | null
+    try {
+      config = await loadAiConfig(supabase, accountId, { requireActive: false })
+    } catch (err) {
+      console.error('[aglabs/assistant] loadAiConfig error', err)
+      return NextResponse.json({ error: 'ai_key_unreadable' }, { status: 500 })
+    }
+    if (!config) return NextResponse.json({ error: 'ai_not_configured' }, { status: 409 })
+
+    const snapshot = await accountSnapshot(supabase, accountId)
+    const roleNote =
+      role === 'viewer'
+        ? '\n\nA pessoa tem acesso só de leitura: não proponha ações, só explique e ofereça abrir telas.'
+        : role === 'agent'
+          ? '\n\nA pessoa é atendente: modelos de mensagem só podem ser criados por administradores; não proponha "template".'
+          : ''
+    const systemPrompt = `${snapshot}\n\n${CRM_GUIDE}\n\n${PROTOCOL_PROMPT}${roleNote}\n\nHoje é ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`
+
+    const result = await callModel(config, systemPrompt, turns)
+    await logAiUsage(supabaseAdmin(), {
+      accountId,
+      conversationId: null,
+      mode: 'draft',
+      provider: config.provider,
+      model: config.model,
+      usage: result.usage,
+    })
+
+    const answer = parseAnswer(result.text)
+    const actions = answer.actions.filter((a) => {
+      if (role === 'viewer') return a.kind === 'open'
+      if (role === 'agent') return a.kind !== 'template'
+      return true
+    })
+    return NextResponse.json(
+      { reply: answer.reply || 'Pronto.', actions },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  } catch (err) {
+    if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
+      return toErrorResponse(err)
+    }
+    if (err instanceof AiError) {
+      console.error('[aglabs/assistant] provider error', err.code, err.message)
+      return NextResponse.json({ error: 'ai_failed', detail: err.message }, { status: 502 })
+    }
+    console.error('[aglabs/assistant] failed', err)
+    return NextResponse.json({ error: 'assistant_failed' }, { status: 500 })
+  }
+}

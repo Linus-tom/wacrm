@@ -6,7 +6,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUp, ChevronRight } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -16,6 +15,7 @@ import {
 } from "@/lib/dashboard/overview";
 import { AssistantAvatar } from "./assistant-avatar";
 import { useAssistant } from "@/aglabs/assistant/context";
+import { useAssistantChat } from "@/aglabs/assistant/chat";
 import { TASKS } from "@/aglabs/tasks";
 import { ONBOARDING_PATH, useOnboardingStatus } from "./onboarding-gate";
 
@@ -29,6 +29,7 @@ function greeting(): string {
 export function AssistenteHome() {
   const { account, profile } = useAuth();
   const { profile: assistant } = useAssistant();
+  const chat = useAssistantChat();
   const [request, setRequest] = useState("");
   const onboarding = useOnboardingStatus();
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
@@ -44,10 +45,9 @@ export function AssistenteHome() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!request.trim()) return;
-    toast(`${assistant.name} ainda está aprendendo a atender pedidos por aqui.`, {
-      description: "Enquanto isso, use os atalhos abaixo.",
-    });
+    if (!request.trim() || chat.busy) return;
+    void chat.send(request);
+    setRequest("");
   };
 
   return (
@@ -72,7 +72,7 @@ export function AssistenteHome() {
               if (e.key === "Enter" && !e.shiftKey) submit(e);
             }}
             rows={2}
-            placeholder={`O que você precisa? Ex.: "crie uma mensagem de boas-vindas"`}
+            placeholder={`Peça para ${assistant.name}. Ex.: "crie uma mensagem de boas-vindas"`}
             className="w-full resize-none bg-transparent px-1 text-base text-foreground outline-none placeholder:text-muted-foreground"
           />
           <div className="flex justify-end">
