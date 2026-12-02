@@ -31,7 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
-import { useAssistantChat, type ChatAction, type ChatMessage } from "@/aglabs/assistant/chat";
+import { useAssistantChat, useAssistantDraft, type ChatAction, type ChatMessage } from "@/aglabs/assistant/chat";
 import type { AssistantAction, AutomationStep, AutomationTrigger } from "@/aglabs/assistant/protocol";
 import { AssistantAvatar, AVATAR_HERO_SIZE } from "./assistant-avatar";
 import { SalesBriefing } from "./sales-briefing";
@@ -52,6 +52,7 @@ export function AssistantChat({
 }) {
   const { profile } = useAssistant();
   const { messages, ready, busy, send, stop, retry, reset } = useAssistantChat();
+  const draft = useAssistantDraft();
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -68,7 +69,7 @@ export function AssistantChat({
   const last = messages[messages.length - 1];
   useLayoutEffect(() => {
     if (stickRef.current || last?.role === "user") toBottom(false);
-  }, [messages, busy, last?.role]);
+  }, [messages, busy, draft, last?.role]);
 
   // The box grows with the text, up to a limit.
   useLayoutEffect(() => {
@@ -152,7 +153,14 @@ export function AssistantChat({
               onRetry={i === messages.length - 1 && m.error && !busy ? retry : undefined}
             />
           ))}
-          {busy && <Thinking name={profile.name} />}
+          {busy &&
+            (draft ? (
+              // aria-busy on the list keeps screen readers from reading
+              // every piece; the whole answer is read once it is done.
+              <Rich text={draft} />
+            ) : (
+              <Thinking name={profile.name} />
+            ))}
         </div>
         {away && messages.length > 0 && (
           <button

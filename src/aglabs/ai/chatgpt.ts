@@ -299,8 +299,12 @@ interface CodexEvent {
   }
 }
 
-/** The reply text and usage from the backend's event stream. */
-export async function readCodexStream(body: ReadableStream<Uint8Array>): Promise<{ text: string; usage: AiUsage | null }> {
+/** The reply text and usage from the backend's event stream. `onText`
+ *  gets the text written so far after each piece (Tom's streamed chat). */
+export async function readCodexStream(
+  body: ReadableStream<Uint8Array>,
+  onText?: (soFar: string) => void,
+): Promise<{ text: string; usage: AiUsage | null }> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
@@ -324,7 +328,10 @@ export async function readCodexStream(body: ReadableStream<Uint8Array>): Promise
     }
     switch (event.type) {
       case 'response.output_text.delta':
-        if (typeof event.delta === 'string') text += event.delta
+        if (typeof event.delta === 'string') {
+          text += event.delta
+          onText?.(text)
+        }
         break
       case 'response.completed':
       case 'response.incomplete':
@@ -398,6 +405,7 @@ async function backendError(res: Response): Promise<AiError> {
 export async function generateWithCredential(
   credential: ChatGptCredential,
   args: Omit<ProviderArgs, 'apiKey' | 'baseUrl'>,
+  stream?: { onText: (soFar: string) => void; signal?: AbortSignal },
 ): Promise<ProviderResult> {
   const input = [
     { role: 'developer', content: args.systemPrompt },
@@ -432,7 +440,9 @@ export async function generateWithCredential(
         tool_choice: 'auto',
         parallel_tool_calls: false,
       }),
-      signal: AbortSignal.timeout(args.timeoutMs),
+      signal: stream?.signal
+        ? AbortSignal.any([AbortSignal.timeout(args.timeoutMs), stream.signal])
+        : AbortSignal.timeout(args.timeoutMs),
       cache: 'no-store',
     })
   } catch (err) {
@@ -441,7 +451,7 @@ export async function generateWithCredential(
   if (!res.ok || !res.body) throw await backendError(res)
   let result: { text: string; usage: AiUsage | null }
   try {
-    result = await readCodexStream(res.body)
+    result = await readCodexStream(res.body, stream?.onText)
   } catch (err) {
     if (err instanceof AiError) throw err
     throw toNetworkError(err)
