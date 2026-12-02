@@ -61,7 +61,8 @@ export function AssistenteHome() {
   return (
     <div className="mx-auto flex min-h-full max-w-3xl flex-col">
       <section className="flex flex-col items-center gap-6 pt-[12vh] pb-10">
-        <div className="flex flex-col items-center gap-3">
+        {/* The assistant's line sits under it, as a speech bubble pointing at it. */}
+        <div className="flex flex-col items-start gap-2.5">
           <div className="flex items-center gap-3">
             <AssistantAvatar size={44} />
             <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">

@@ -96,9 +96,9 @@ export function TomSpeech({ className }: { className?: string }) {
     <div
       role="status"
       className={cn(
-        // the tail points up at the assistant
+        // the tail points up at the avatar above its left edge (44 px wide)
         "relative flex max-w-full items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-3.5 text-sm text-foreground shadow-sm",
-        "before:absolute before:-top-[7px] before:left-1/2 before:size-3 before:-translate-x-1/2 before:rotate-45 before:border-t before:border-l before:border-border before:bg-card",
+        "before:absolute before:-top-[7px] before:left-4 before:size-3 before:rotate-45 before:border-t before:border-l before:border-border before:bg-card",
         className
       )}
     >

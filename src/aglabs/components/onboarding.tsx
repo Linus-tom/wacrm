@@ -122,6 +122,11 @@ export function Onboarding() {
   const saveKey = () =>
     run(async () => {
       const p = PROVIDERS[providerId];
+      // Keep what an earlier setup wrote about the business.
+      const current = await fetch("/api/ai/config", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      const about = summaryValue.trim() ? `${companyValue.trim()}: ${summaryValue.trim()}` : null;
       const res = await fetch("/api/ai/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -131,7 +136,7 @@ export function Onboarding() {
           ...(p.baseUrl ? { base_url: p.baseUrl } : {}),
           api_key: apiKey.trim(),
           // the business summary is what the customer-facing AI knows about the company
-          system_prompt: summaryValue.trim() ? `${companyValue.trim()}: ${summaryValue.trim()}` : null,
+          system_prompt: current?.system_prompt || about,
           is_active: true,
           auto_reply_enabled: false,
           auto_reply_max_per_conversation: 3,

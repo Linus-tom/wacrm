@@ -46,9 +46,9 @@ export function AssistantStudio({ value, onChange }: StudioProps) {
   }, []);
 
   return (
-    <div className="flex flex-col gap-4 text-left">
+    <div className="flex flex-col gap-3 text-left">
       <div className="flex items-center gap-3">
-        <AssistantAvatar size={64} look={value} />
+        <AssistantAvatar size={56} look={value} />
         <Input
           id="aglabs-assistant-name"
           aria-label="Nome do assistente"
@@ -199,7 +199,7 @@ export function AssistantStudioPanel({ onDone }: { onDone?: () => void }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <AssistantStudio value={look} onChange={setDraft} />
       <div className="flex justify-end gap-2">
         {draft && (
