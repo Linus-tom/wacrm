@@ -13,6 +13,7 @@ import { useAssistantChat } from "@/aglabs/assistant/chat";
 import { AssistantAvatar } from "./assistant-avatar";
 import { AssistantChat } from "./assistant-chat";
 import { TomSettings } from "./tom-settings";
+import { SidePanel } from "./side-panel";
 
 export const TOM_SETTINGS_PATH = "/assistente?painel=1";
 
@@ -59,11 +60,9 @@ export function AssistantScreen() {
         </div>
       </div>
 
-      {panel && canEditSettings && (
-        <aside className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background sm:static sm:z-auto sm:w-[320px] sm:shrink-0 sm:border-l sm:border-border">
-          <TomSettings onClose={() => setPanel(false)} />
-        </aside>
-      )}
+      <SidePanel open={panel && canEditSettings} onClose={() => setPanel(false)} title={`Configurações de ${profile.name}`}>
+        <TomSettings onClose={() => setPanel(false)} />
+      </SidePanel>
     </div>
   );
 }
