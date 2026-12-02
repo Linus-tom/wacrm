@@ -32,7 +32,7 @@ export const DEFAULT_LOOK: AssistantLook = {
 export const DEFAULT_AGENT_LOOK: AssistantLook = {
   name: "Atendimento",
   shape: "squircle",
-  eyes: "happy",
+  eyes: "round",
   color: "#10B981",
   finish: "plush",
 };

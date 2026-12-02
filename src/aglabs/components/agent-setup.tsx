@@ -110,6 +110,7 @@ export function AgentSetup({
                 id="aglabs-agent-prompt"
                 autoFocus
                 rows={7}
+                className="min-h-40"
                 maxLength={8000}
                 value={promptValue}
                 onChange={(e) => setPrompt(e.target.value)}

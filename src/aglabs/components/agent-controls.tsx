@@ -29,7 +29,9 @@ export function HandoffSelect({
       <SelectTrigger
         size={compact ? "sm" : "default"}
         aria-label="Passar a conversa para"
-        className={cn(compact ? "h-7 max-w-36 border-0 bg-transparent px-1.5 shadow-none" : "w-full")}
+        className={cn(
+          compact ? "h-7 max-w-36 border-0 bg-transparent px-1.5 text-xs text-muted-foreground shadow-none" : "w-full"
+        )}
       >
         <SelectValue>{label}</SelectValue>
       </SelectTrigger>
@@ -60,7 +62,11 @@ export function ReplyLimitSelect({
   const options = LIMITS.includes(value) ? LIMITS : [...LIMITS, value].sort((a, b) => a - b);
   return (
     <Select value={String(value)} onValueChange={(v) => v && onChange(Number(v))} disabled={disabled}>
-      <SelectTrigger size="sm" aria-label="Respostas por conversa" className="h-7 border-0 bg-transparent px-1.5 shadow-none">
+      <SelectTrigger
+        size="sm"
+        aria-label="Respostas por conversa"
+        className="h-7 border-0 bg-transparent px-1.5 text-xs text-muted-foreground shadow-none"
+      >
         <SelectValue>{value}</SelectValue>
       </SelectTrigger>
       <SelectContent>

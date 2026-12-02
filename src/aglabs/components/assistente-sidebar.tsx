@@ -6,7 +6,7 @@
 // collapses into a rail of icons and avatars, Rakazo style: the logo gives
 // way to the expand button. The choice is kept per device. The mobile
 // drawer always shows the full menu.
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -72,6 +72,8 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
   const { profile, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   const [collapsed, toggle] = useSidebarCollapsed();
+  // Animate the width only when the user toggles, never on page load.
+  const [animate, setAnimate] = useState(false);
 
   // Same drawer behavior as upstream's sidebar: close on navigation, lock
   // the page scroll and close on Escape while open (mobile only).
@@ -148,7 +150,8 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
           "fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col overflow-hidden whitespace-nowrap border-r border-border bg-card",
           "transition-transform duration-200 ease-out will-change-transform",
           open ? "translate-x-0" : "-translate-x-full",
-          "lg:static lg:z-0 lg:translate-x-0 lg:transition-[width]",
+          "lg:static lg:z-0 lg:translate-x-0",
+          animate ? "lg:transition-[width]" : "lg:transition-none",
           collapsed ? "lg:w-[68px]" : "lg:w-60"
         )}
       >
@@ -164,7 +167,10 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
             <RailTip label="Expandir menu" enabled={collapsed}>
               <button
                 type="button"
-                onClick={toggle}
+                onClick={() => {
+                  setAnimate(true);
+                  toggle();
+                }}
                 aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
                 aria-expanded={!collapsed}
                 className={cn(
