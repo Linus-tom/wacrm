@@ -45,7 +45,13 @@ export interface ChatMessage {
 
 interface ChatContextValue {
   messages: ChatMessage[];
+  /** False until this person's saved conversation was read. */
+  ready: boolean;
   busy: boolean;
+  /** Stops waiting for the answer in progress. */
+  stop: () => void;
+  /** Sends the last request again, replacing the failed answer. */
+  retry: () => void;
   /** `focus`: a conversation the assistant should read before answering. */
   send: (text: string, opts?: { focus?: { conversationId: string } }) => Promise<void>;
   /** Resolves true when the card was applied. */
@@ -233,6 +239,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   });
   const [busy, setBusy] = useState(false);
   const messagesRef = useRef<ChatMessage[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
 
   // Load this person's conversation once the account is known.
   useEffect(() => {
@@ -247,6 +254,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   }, [key, canEditSettings]);
 
   const messages = useMemo(() => (store.key === key ? store.messages : []), [store, key]);
+  const ready = key !== null && store.key === key;
   messagesRef.current = messages;
 
   const update = useCallback(
@@ -274,12 +282,15 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
       const history = [...messagesRef.current.filter((m) => !m.error), userMsg];
       update((prev) => [...prev, userMsg]);
       setBusy(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
       try {
         const turns: ChatTurn[] = history.slice(-TURNS_SENT).map((m) => ({ role: m.role, content: turnText(m) }));
         const res = await fetch("/api/aglabs/assistant", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ messages: turns, focus: opts?.focus }),
+          signal: controller.signal,
         });
         const data = await res.json().catch(() => ({}));
         if (res.status === 409 && (data?.error === "ai_not_configured" || data?.error === "ai_key_unreadable")) {
@@ -323,6 +334,10 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
           }
         }
       } catch (err) {
+        if (controller.signal.aborted) {
+          update((prev) => [...prev, { id: newId(), role: "assistant", error: true, content: "Interrompido." }]);
+          return;
+        }
         console.error("[aglabs/assistant] request failed", err);
         update((prev) => [
           ...prev,
@@ -334,11 +349,26 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
           },
         ]);
       } finally {
+        if (abortRef.current === controller) abortRef.current = null;
         setBusy(false);
       }
     },
     [busy, update, canEditSettings]
   );
+
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
+  const retry = useCallback(() => {
+    const list = messagesRef.current;
+    let i = list.length - 1;
+    while (i >= 0 && list[i].role !== "user") i--;
+    if (i < 0 || busy) return;
+    const last = list[i];
+    const kept = list.slice(0, i);
+    messagesRef.current = kept;
+    update(() => kept);
+    void send(last.content);
+  }, [busy, send, update]);
 
   const setActionStatus = useCallback(
     (messageId: string, index: number, patch: Partial<ChatAction>) =>
@@ -394,8 +424,8 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => update(() => []), [update]);
 
   const value = useMemo<ChatContextValue>(
-    () => ({ messages, busy, send, confirm, undo, dismiss, reset }),
-    [messages, busy, send, confirm, undo, dismiss, reset]
+    () => ({ messages, ready, busy, stop, retry, send, confirm, undo, dismiss, reset }),
+    [messages, ready, busy, stop, retry, send, confirm, undo, dismiss, reset]
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
