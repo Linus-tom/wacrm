@@ -9,7 +9,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
-import { loadAiConfig } from '@/lib/ai/config'
+import { AiKeyUnreadableError, loadAiConfig } from '@/lib/ai/config'
 import { aiRequestTimeoutMs } from '@/lib/ai/defaults'
 import { generateAnthropic } from '@/lib/ai/providers/anthropic'
 import { generateOpenAi } from '@/lib/ai/providers/openai'
@@ -160,8 +160,10 @@ export async function POST(request: Request) {
     try {
       config = await loadAiConfig(supabase, accountId, { requireActive: false })
     } catch (err) {
-      console.error('[aglabs/assistant] loadAiConfig error', err)
-      return NextResponse.json({ error: 'ai_key_unreadable' }, { status: 500 })
+      if (err instanceof AiKeyUnreadableError) {
+        return NextResponse.json({ error: 'ai_key_unreadable' }, { status: 409 })
+      }
+      throw err
     }
     if (!config) return NextResponse.json({ error: 'ai_not_configured' }, { status: 409 })
 

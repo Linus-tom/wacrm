@@ -86,6 +86,7 @@ function turnText(m: ChatMessage): string {
 
 const CONNECT_LABEL = "Conectar a IA";
 const CONNECT_HELP = "Para eu funcionar, um administrador precisa conectar a IA da empresa.";
+const RECONNECT_HELP = "Não consegui ler a credencial salva. Um administrador precisa conectar a IA de novo.";
 const TOM_CONNECT_ACTION = { kind: "open", href: TOM_AI_PATH, label: CONNECT_LABEL } as const;
 
 const STATUSES = new Set<ActionStatus>(["pending", "running", "done", "dismissed"]);
@@ -138,7 +139,7 @@ export function restoreMessages(raw: unknown, canConnect = true): ChatMessage[] 
           ];
         })
       : undefined;
-    out.push({ id: r.id, role: r.role, content: connecting ? CONNECT_HELP : r.content, actions, error: r.error === true });
+    out.push({ id: r.id, role: r.role, content: connecting && r.content !== RECONNECT_HELP ? CONNECT_HELP : r.content, actions, error: r.error === true });
   }
   return out;
 }
@@ -249,14 +250,14 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ messages: turns, focus: opts?.focus }),
         });
         const data = await res.json().catch(() => ({}));
-        if (res.status === 409 && data?.error === "ai_not_configured") {
+        if (res.status === 409 && (data?.error === "ai_not_configured" || data?.error === "ai_key_unreadable")) {
           update((prev) => [
             ...prev,
             {
               id: newId(),
               role: "assistant",
               error: true,
-              content: CONNECT_HELP,
+              content: data.error === "ai_key_unreadable" ? RECONNECT_HELP : CONNECT_HELP,
               actions: canEditSettings ? newActions([TOM_CONNECT_ACTION]) : [],
             },
           ]);

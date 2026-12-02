@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
-import { loadAiConfigState, PROVIDER_NAMES, saveAiConfig, type AiConfigState } from "@/aglabs/agent/ai-config-client";
+import { isConnected, loadAiConfigState, PROVIDER_NAMES, saveAiConfig, type AiConfigState } from "@/aglabs/agent/ai-config-client";
 
 type KeyProvider = "openai" | "anthropic" | "openrouter";
 const KEY_PROVIDERS: Record<
@@ -234,7 +234,7 @@ export function AiConnect({
     );
   }
 
-  if (config.configured && config.has_key && !editing) {
+  if (isConnected(config) && !editing) {
     const provider = config.provider ?? "openai";
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
@@ -270,6 +270,9 @@ export function AiConnect({
   const p = KEY_PROVIDERS[keyProvider];
   return (
     <div className="flex flex-col gap-4 text-left">
+      {config.key_unreadable && (
+        <p role="alert" className="text-sm text-muted-foreground">Não consegui ler a credencial salva. Conecte a IA de novo.</p>
+      )}
       <div role="radiogroup" aria-label="Como conectar" className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
         <Choice
           selected={way === "subscription"}
@@ -399,7 +402,7 @@ export function AiConnect({
         </div>
       )}
 
-      {config.configured && config.has_key && (
+      {isConnected(config) && (
         <button
           type="button"
           onClick={() => {

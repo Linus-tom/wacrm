@@ -16,7 +16,12 @@ export interface AiConfigState {
   auto_reply_max_per_conversation?: number;
   handoff_agent_id?: string | null;
   has_key?: boolean;
+  key_unreadable?: boolean;
   has_embeddings_key?: boolean;
+}
+
+export function isConnected(config: AiConfigState | null): boolean {
+  return !!config?.configured && !!config.has_key && !config.key_unreadable;
 }
 
 export async function loadAiConfigState(): Promise<AiConfigState> {

@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
 import { useAssistant, type OnboardingStep } from "@/aglabs/assistant/context";
 import { getOnboardingStatus, ONBOARDING_PATH } from "@/aglabs/ai/setup-paths";
-import { loadAiConfigState } from "@/aglabs/agent/ai-config-client";
+import { isConnected, loadAiConfigState } from "@/aglabs/agent/ai-config-client";
 import { useUiMode } from "@/aglabs/ui-mode";
 
 export { ONBOARDING_PATH };
@@ -67,7 +67,7 @@ async function readConnections(accountId: string): Promise<Connections> {
   if (wa.error) throw wa.error;
   return {
     whatsapp: wa.data?.status === "connected",
-    ia: Boolean(ai?.configured && ai?.has_key),
+    ia: isConnected(ai),
   };
 }
 

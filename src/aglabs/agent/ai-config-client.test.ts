@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { saveAiConfig } from "./ai-config-client";
+import { isConnected, saveAiConfig } from "./ai-config-client";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AI connection settings", () => {
+  it("does not consider an unreadable credential connected", () => {
+    expect(isConnected({ configured: true, has_key: true, key_unreadable: true })).toBe(false);
+    expect(isConnected({ configured: true, has_key: true, key_unreadable: false })).toBe(true);
+  });
+
   it("keeps a new connection's automatic replies off", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);

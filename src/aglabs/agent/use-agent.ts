@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
 import { fetchAccountMembers } from "@/lib/account/members";
-import { loadAiConfigState, saveAiConfig, type AiConfigPatch, type AiConfigState } from "./ai-config-client";
+import { isConnected, loadAiConfigState, saveAiConfig, type AiConfigPatch, type AiConfigState } from "./ai-config-client";
 
 export type AccountMember = Awaited<ReturnType<typeof fetchAccountMembers>>[number];
 
@@ -17,7 +17,7 @@ export type AccountMember = Awaited<ReturnType<typeof fetchAccountMembers>>[numb
 export const AGENT_STEPS = ["ia", "comportamento", "conhecimento"] as const;
 export type AgentStep = (typeof AGENT_STEPS)[number];
 
-export const isConnected = (c: AiConfigState | null) => !!c?.configured && !!c.has_key;
+export { isConnected };
 export const hasInstructions = (c: AiConfigState | null) => !!c?.system_prompt?.trim();
 
 /** The first step still missing, or null once the agent can answer (the

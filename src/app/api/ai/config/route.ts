@@ -52,8 +52,14 @@ export async function GET() {
     // The keys are selected only to derive the has_* flags; neither is
     // returned to the client.
     const { api_key, embeddings_api_key, ...safe } = data
+    // AG LABS: report whether the saved key can be opened, not its value.
+    let keyUnreadable = false
+    if (api_key) {
+      try { decrypt(api_key) } catch { keyUnreadable = true }
+    }
     return NextResponse.json({
       configured: true,
+      key_unreadable: keyUnreadable,
       has_key: !!api_key,
       has_embeddings_key: !!embeddings_api_key,
       ...safe,
