@@ -7,7 +7,9 @@ import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
 import { PipelineAnalytics } from "@/components/pipelines/pipeline-analytics";
+// AG LABS: the sales review is an Assistant-only addition.
 import { IdleDeals } from "@/components/pipelines/idle-deals";
+import { useUiMode } from "@/aglabs/ui-mode";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,6 +57,8 @@ export default function PipelinesPage() {
   const canEditSettings = useCan("edit-settings");
   const canCreateDeals = useCan("send-messages");
   const { accountId } = useAuth();
+  const { uiMode } = useUiMode();
+  const showIdleDeals = uiMode === "assistente";
 
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
@@ -370,9 +374,9 @@ export default function PipelinesPage() {
           </DropdownMenu>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex items-center gap-2${showIdleDeals ? " flex-wrap" : ""}`}>
           {/* AG LABS: open deals due for review (#49). */}
-          {selectedPipeline && (
+          {showIdleDeals && selectedPipeline && (
             <IdleDeals
               key={selectedPipeline.id}
               pipelineId={selectedPipeline.id}
