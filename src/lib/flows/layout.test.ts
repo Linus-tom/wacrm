@@ -125,4 +125,43 @@ describe("autoLayout", () => {
     // (rank gap is fixed) but they DO offset x to keep nodes centered.
     expect(narrow.get("a")!.y).toBe(wide.get("a")!.y);
   });
+
+  it("lays a menu's branches left to right in button order", () => {
+    // The shape the assistant drafts: a menu with three options, each a
+    // reply followed by its own ending.
+    const ids = ["start", "menu", "o1", "o2", "o3", "e1", "e2", "e3"];
+    const positions = autoLayout(
+      ids.map((id) => ({ id })),
+      [
+        { source: "start", target: "menu" },
+        { source: "menu", target: "o1" },
+        { source: "menu", target: "o2" },
+        { source: "menu", target: "o3" },
+        { source: "o1", target: "e1" },
+        { source: "o2", target: "e2" },
+        { source: "o3", target: "e3" },
+      ],
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    expect(x("o1")).toBeLessThan(x("o2"));
+    expect(x("o2")).toBeLessThan(x("o3"));
+    // Each ending stays under its own reply.
+    expect(x("e1")).toBe(x("o1"));
+    expect(x("e3")).toBe(x("o3"));
+    // No overlap: a full node width plus a gap between neighbours.
+    expect(x("o2") - x("o1")).toBeGreaterThanOrEqual(240);
+  });
+
+  it("keeps dagre's placement when branches meet again", () => {
+    const positions = autoLayout(
+      ["menu", "a", "b", "end"].map((id) => ({ id })),
+      [
+        { source: "menu", target: "a" },
+        { source: "menu", target: "b" },
+        { source: "a", target: "end" },
+        { source: "b", target: "end" },
+      ],
+    );
+    expect(positions.size).toBe(4);
+  });
 });

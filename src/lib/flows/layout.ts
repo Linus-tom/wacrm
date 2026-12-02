@@ -127,5 +127,97 @@ export function autoLayout(
       y: laid.y - (n.height ?? opts.defaultHeight) / 2,
     });
   }
+  if (opts.direction === "TB") orderBranches(nodes, edges, positions, opts.defaultWidth);
   return positions;
+}
+
+/**
+ * AG LABS: dagre only minimises crossings, so a menu's branches can come
+ * out right-to-left (option 3, 2, 1) under buttons listed 1, 2, 3. For
+ * each node with several outgoing edges (given in slot order), when every
+ * target sits on the same row, has this node as its only parent and owns
+ * a subtree no other branch reaches, the subtrees are laid side by side
+ * in slot order within the span dagre gave them. Shared or looping
+ * branches keep dagre's placement.
+ */
+function orderBranches(
+  nodes: LayoutNode[],
+  edges: LayoutEdge[],
+  positions: Map<string, LayoutPosition>,
+  defaultWidth: number,
+): void {
+  const width = new Map(nodes.map((n) => [n.id, n.width ?? defaultWidth]));
+  const children = new Map<string, string[]>();
+  const parents = new Map<string, Set<string>>();
+  for (const e of edges) {
+    if (!positions.has(e.source) || !positions.has(e.target) || e.source === e.target) continue;
+    const kids = children.get(e.source) ?? [];
+    if (!kids.includes(e.target)) kids.push(e.target);
+    children.set(e.source, kids);
+    const ps = parents.get(e.target) ?? new Set<string>();
+    ps.add(e.source);
+    parents.set(e.target, ps);
+  }
+
+  const subtree = (root: string): Set<string> => {
+    const seen = new Set<string>();
+    const stack = [root];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const next of children.get(id) ?? []) stack.push(next);
+    }
+    return seen;
+  };
+
+  // Top to bottom, so a reordered branch carries its own sub-branches,
+  // which are then ordered in turn.
+  const sources = [...children.keys()]
+    .filter((id) => (children.get(id)?.length ?? 0) > 1)
+    .sort((a, b) => positions.get(a)!.y - positions.get(b)!.y);
+
+  for (const source of sources) {
+    const kids = children.get(source)!;
+    const y = positions.get(kids[0])!.y;
+    if (kids.some((k) => positions.get(k)!.y !== y || parents.get(k)?.size !== 1)) continue;
+    const trees = kids.map(subtree);
+    const all = new Set<string>();
+    let disjoint = true;
+    for (const tree of trees) {
+      for (const id of tree) {
+        if (all.has(id) || id === source) disjoint = false;
+        all.add(id);
+      }
+    }
+    if (!disjoint) continue;
+
+    const extent = trees.map((tree) => {
+      let min = Infinity;
+      let max = -Infinity;
+      for (const id of tree) {
+        const x = positions.get(id)!.x;
+        min = Math.min(min, x);
+        max = Math.max(max, x + width.get(id)!);
+      }
+      return { min, max };
+    });
+    const current = kids.map((_, i) => i).sort((a, b) => extent[a].min - extent[b].min);
+    if (current.every((k, i) => k === i)) continue;
+
+    // Same overall span and the same average gap dagre left between them.
+    const start = extent[current[0]].min;
+    const used = extent.reduce((sum, e) => sum + (e.max - e.min), 0);
+    const span = Math.max(...extent.map((e) => e.max)) - start;
+    const gap = kids.length > 1 ? Math.max(0, (span - used) / (kids.length - 1)) : 0;
+    let cursor = start;
+    trees.forEach((tree, i) => {
+      const dx = cursor - extent[i].min;
+      for (const id of tree) {
+        const p = positions.get(id)!;
+        positions.set(id, { x: p.x + dx, y: p.y });
+      }
+      cursor += extent[i].max - extent[i].min + gap;
+    });
+  }
 }
