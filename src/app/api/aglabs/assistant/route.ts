@@ -138,6 +138,8 @@ async function callModel(
     messages,
     timeoutMs: aiRequestTimeoutMs(),
     baseUrl: config.baseUrl,
+    // OpenAI-compatible answers all at once, but Parar still cancels it.
+    signal: stream?.signal,
   }
   if (stream) {
     const onText = replyDeltas(stream.onDelta)

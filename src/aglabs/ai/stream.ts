@@ -84,7 +84,11 @@ export function replyDeltas(onDelta: OnDelta): (raw: string) => void {
   }
 }
 
-/** Calls `onData` with the data of each server-sent event. */
+/**
+ * Calls `onData` with the data of each server-sent event. Lines end in
+ * CRLF, LF or CR, and a CR at the end of one chunk may meet its LF at the
+ * start of the next. https://html.spec.whatwg.org/multipage/server-sent-events.html
+ */
 export async function readSse(
   body: ReadableStream<Uint8Array>,
   onData: (data: string, event: string | null) => void,
@@ -92,26 +96,69 @@ export async function readSse(
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
-  const flush = (frame: string) => {
-    let event: string | null = null
-    const data: string[] = []
-    for (const line of frame.split('\n')) {
-      if (line.startsWith('event:')) event = line.slice(6).trim()
-      else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
-    }
-    if (data.length) onData(data.join('\n'), event)
+  let event: string | null = null
+  let data: string[] = []
+  const dispatch = () => {
+    const ready = data.length ? data.join('\n') : null
+    const name = event
+    event = null
+    data = []
+    if (ready !== null) onData(ready, name)
   }
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
-    let cut: number
-    while ((cut = buffer.indexOf('\n\n')) >= 0) {
-      flush(buffer.slice(0, cut))
-      buffer = buffer.slice(cut + 2)
-    }
+  const line = (text: string) => {
+    if (text === '') return dispatch()
+    if (text.startsWith(':')) return
+    const colon = text.indexOf(':')
+    const field = colon < 0 ? text : text.slice(0, colon)
+    let value = colon < 0 ? '' : text.slice(colon + 1)
+    if (value.startsWith(' ')) value = value.slice(1)
+    if (field === 'event') event = value
+    else if (field === 'data') data.push(value)
   }
-  if (buffer.trim()) flush(buffer)
+  const drain = (final: boolean) => {
+    let start = 0
+    for (let i = 0; i < buffer.length; i++) {
+      const c = buffer[i]
+      if (c !== '\n' && c !== '\r') continue
+      // A CR at the very end may be the first half of a CRLF.
+      if (c === '\r' && i + 1 === buffer.length && !final) break
+      line(buffer.slice(start, i))
+      if (c === '\r' && buffer[i + 1] === '\n') i++
+      start = i + 1
+    }
+    buffer = buffer.slice(start)
+  }
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      drain(false)
+    }
+    buffer += decoder.decode()
+    drain(true)
+    if (buffer) line(buffer)
+    dispatch()
+  } catch (err) {
+    reader.cancel().catch(() => {})
+    throw err
+  }
+}
+
+/** The provider closed the stream before its final event. */
+function interrupted(provider: string): AiError {
+  return new AiError(`${provider}: a resposta foi interrompida antes do fim.`, {
+    code: 'incomplete_response',
+    status: 502,
+  })
+}
+
+/** The answer hit the output limit, so its JSON is cut. */
+function cut(provider: string): AiError {
+  return new AiError(`${provider}: a resposta passou do limite de tamanho e veio cortada.`, {
+    code: 'truncated_response',
+    status: 502,
+  })
 }
 
 function signalFor(timeoutMs: number, signal?: AbortSignal): AbortSignal {
@@ -141,11 +188,16 @@ export async function streamOpenAi(args: ProviderArgs, onText: (soFar: string) =
 
   let text = ''
   let usage: ProviderResult['usage'] = null
+  let done = false
+  let finish: string | null = null
   try {
     await readSse(res.body, (data) => {
-      if (data === '[DONE]') return
+      if (data === '[DONE]') {
+        done = true
+        return
+      }
       let chunk: {
-        choices?: { delta?: { content?: string } }[]
+        choices?: { delta?: { content?: string }; finish_reason?: string | null }[]
         usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
       }
       try {
@@ -153,6 +205,7 @@ export async function streamOpenAi(args: ProviderArgs, onText: (soFar: string) =
       } catch {
         return
       }
+      finish = chunk.choices?.[0]?.finish_reason ?? finish
       const piece = chunk.choices?.[0]?.delta?.content
       if (typeof piece === 'string' && piece) {
         text += piece
@@ -169,6 +222,8 @@ export async function streamOpenAi(args: ProviderArgs, onText: (soFar: string) =
   } catch (err) {
     throw toNetworkError(err)
   }
+  if (finish === 'length') throw cut('OpenAI')
+  if (!done) throw interrupted('OpenAI')
   if (!text.trim()) throw new AiError('OpenAI: resposta vazia.', { code: 'empty_response' })
   return { text, usage }
 }
@@ -203,11 +258,13 @@ export async function streamAnthropic(args: ProviderArgs, onText: (soFar: string
   let text = ''
   let input: number | undefined
   let output: number | undefined
+  let stopped = false
+  let stopReason: string | null = null
   try {
     await readSse(res.body, (data) => {
       let event: {
         type?: string
-        delta?: { type?: string; text?: string }
+        delta?: { type?: string; text?: string; stop_reason?: string | null }
         message?: { usage?: { input_tokens?: number; output_tokens?: number } }
         usage?: { output_tokens?: number }
         error?: { message?: string }
@@ -225,6 +282,9 @@ export async function streamAnthropic(args: ProviderArgs, onText: (soFar: string
         output = event.message?.usage?.output_tokens
       } else if (event.type === 'message_delta') {
         output = event.usage?.output_tokens ?? output
+        stopReason = event.delta?.stop_reason ?? stopReason
+      } else if (event.type === 'message_stop') {
+        stopped = true
       } else if (event.type === 'error') {
         throw new AiError(`Anthropic: ${event.error?.message ?? 'erro'}`, { code: 'provider_error', status: 502 })
       }
@@ -233,6 +293,8 @@ export async function streamAnthropic(args: ProviderArgs, onText: (soFar: string
     if (err instanceof AiError) throw err
     throw toNetworkError(err)
   }
+  if (stopReason === 'max_tokens') throw cut('Anthropic')
+  if (!stopped) throw interrupted('Anthropic')
   if (!text.trim()) throw new AiError('Anthropic: resposta vazia.', { code: 'empty_response' })
   return { text, usage: normalizeUsage({ prompt: input, completion: output }) }
 }

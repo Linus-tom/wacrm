@@ -11,6 +11,7 @@
 // This module is the protocol only (no database), so it can be tested.
 import { AiError, type AiUsage, type ProviderResult } from '@/lib/ai/types'
 import { normalizeUsage, toNetworkError, type ProviderArgs } from '@/lib/ai/providers/shared'
+import { readSse } from '@/aglabs/ai/stream'
 
 const AUTH = 'https://auth.openai.com'
 /** Where the admin types the code. */
@@ -305,20 +306,12 @@ export async function readCodexStream(
   body: ReadableStream<Uint8Array>,
   onText?: (soFar: string) => void,
 ): Promise<{ text: string; usage: AiUsage | null }> {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
   let text = ''
   let finalText = ''
   let usage: AiUsage | null = null
   let finished = false
 
-  const handle = (chunk: string) => {
-    const data = chunk
-      .split('\n')
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trimStart())
-      .join('\n')
+  const handle = (data: string) => {
     if (!data || data === '[DONE]') return
     let event: CodexEvent
     try {
@@ -333,8 +326,13 @@ export async function readCodexStream(
           onText?.(text)
         }
         break
-      case 'response.completed':
       case 'response.incomplete':
+        // Cut at the output limit: the JSON answer is unusable.
+        throw new AiError(
+          `ChatGPT: a resposta veio cortada (${event.response?.incomplete_details?.reason || 'incompleta'}).`,
+          { code: 'truncated_response', status: 502 },
+        )
+      case 'response.completed':
         finished = true
         usage = normalizeUsage({
           prompt: event.response?.usage?.input_tokens,
@@ -358,17 +356,7 @@ export async function readCodexStream(
     }
   }
 
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
-    let cut: number
-    while ((cut = buffer.indexOf('\n\n')) >= 0) {
-      handle(buffer.slice(0, cut))
-      buffer = buffer.slice(cut + 2)
-    }
-  }
-  if (buffer.trim()) handle(buffer)
+  await readSse(body, handle)
   if (!finished) {
     throw new AiError('ChatGPT: a resposta foi interrompida.', { code: 'provider_error', status: 502 })
   }
