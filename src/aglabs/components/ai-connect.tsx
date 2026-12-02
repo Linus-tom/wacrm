@@ -194,7 +194,6 @@ export function AiConnect({
         api_key: apiKey.trim(),
         ...(p.baseUrl ? { base_url: p.baseUrl } : {}),
         system_prompt: config.system_prompt || about || null,
-        is_active: true,
       });
       await connected();
     } catch (err) {

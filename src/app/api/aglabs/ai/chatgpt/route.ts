@@ -116,7 +116,8 @@ export async function POST(request: Request) {
       if (existing) {
         const { error } = await supabase
           .from('ai_configs')
-          .update({ provider: 'chatgpt', model, base_url: null, api_key: apiKey, is_active: true })
+          // Reconnecting must not turn a paused service back on.
+          .update({ provider: 'chatgpt', model, base_url: null, api_key: apiKey })
           .eq('account_id', accountId)
         if (error) throw error
       } else {

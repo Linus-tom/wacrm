@@ -109,7 +109,7 @@ export function AgentPage() {
               disabled={!canEdit || saving}
               onCheckedChange={(on) =>
                 save(
-                  { auto_reply_enabled: on === true, is_active: true },
+                  { auto_reply_enabled: on === true, ...(on && { is_active: true }) },
                   on ? `${name} vai responder sozinho` : `${name} pausado`
                 )
               }
