@@ -54,7 +54,8 @@ export function useSalesInsights() {
 
 const DISMISS_EVENT = "aglabs-speech-dismissed";
 const today = () => new Date().toLocaleDateString("en-CA");
-const dismissKey = (accountId: string) => `aglabs-speech:${accountId}:${today()}`;
+const dismissPrefix = (accountId: string, setup: boolean) =>
+  `${setup ? "aglabs-setup-speech" : "aglabs-speech"}:${accountId}:`;
 function subscribeDismiss(cb: () => void) {
   window.addEventListener(DISMISS_EVENT, cb);
   window.addEventListener("storage", cb);
@@ -71,12 +72,13 @@ function subscribeDismiss(cb: () => void) {
 export function TomSpeech({ className, setup }: { className?: string; setup?: { text: string; href: string } | null }) {
   const { accountId } = useAuth();
   const { data } = useSalesInsights();
+  const prefix = accountId ? dismissPrefix(accountId, !!setup) : null;
   const dismissed = useSyncExternalStore(
     subscribeDismiss,
     () => {
-      if (!accountId) return true;
+      if (!prefix) return true;
       try {
-        return localStorage.getItem(dismissKey(accountId)) === "1";
+        return localStorage.getItem(`${prefix}${today()}`) === "1";
       } catch {
         return false;
       }
@@ -84,13 +86,12 @@ export function TomSpeech({ className, setup }: { className?: string; setup?: { 
     () => true
   );
   const text = setup?.text || (data ? speechText(data) : null);
-  if (!text || dismissed || !accountId) return null;
+  if (!text || dismissed || !prefix) return null;
 
   const close = () => {
     try {
-      const key = dismissKey(accountId);
-      // only today's key is kept
-      const prefix = `aglabs-speech:${accountId}:`;
+      const key = `${prefix}${today()}`;
+      // A dismissed sales briefing must not hide a pending setup.
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
         if (k?.startsWith(prefix) && k !== key) localStorage.removeItem(k);
