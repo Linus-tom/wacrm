@@ -31,14 +31,30 @@ function subscribe(cb: () => void) {
   };
 }
 
+// The gate and Início read the progress at the same time: one request serves both.
+let generation = 0;
+let shared: { key: string; promise: Promise<Connections> } | null = null;
+
 /** Tells every progress reader to look again (after connecting or saving a key). */
 export function refreshSetup() {
+  generation++;
   window.dispatchEvent(new Event(SETUP_EVENT));
 }
 
 interface Connections {
   whatsapp: boolean;
   ia: boolean;
+}
+
+function readConnectionsShared(accountId: string): Promise<Connections> {
+  const key = `${accountId}:${generation}`;
+  if (shared?.key !== key) {
+    const promise = readConnections(accountId);
+    shared = { key, promise };
+    // a failed read is not kept: the next reader tries again
+    promise.catch(() => shared?.promise === promise && (shared = null));
+  }
+  return shared.promise;
 }
 
 async function readConnections(accountId: string): Promise<Connections> {
@@ -73,7 +89,10 @@ export function useSetupProgress(enabled = true) {
   useEffect(() => {
     if (!accountId || !enabled) return;
     let live = true;
-    readConnections(accountId).then((value) => live && setConnections({ accountId, value }));
+    readConnectionsShared(accountId).then(
+      (value) => live && setConnections({ accountId, value }),
+      (err) => console.error("[aglabs/onboarding] progress failed", err)
+    );
     return () => {
       live = false;
     };

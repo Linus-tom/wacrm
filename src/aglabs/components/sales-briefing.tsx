@@ -85,7 +85,14 @@ export function TomSpeech({ className }: { className?: string }) {
 
   const close = () => {
     try {
-      localStorage.setItem(dismissKey(accountId), "1");
+      const key = dismissKey(accountId);
+      // only today's key is kept
+      const prefix = `aglabs-speech:${accountId}:`;
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k?.startsWith(prefix) && k !== key) localStorage.removeItem(k);
+      }
+      localStorage.setItem(key, "1");
     } catch {
       // private browsing: it comes back on the next visit
     }

@@ -21,13 +21,8 @@ import { AssistantAvatar, type AvatarState } from "./assistant-avatar";
 import { refreshSetup, useOnboardingStatus } from "./onboarding-gate";
 import { WhatsAppProviderPanel } from "@/components/settings/evolution/whatsapp-provider-panel";
 
-/** What the AI helps with in customer service; all on by default. */
-export const GOALS: { id: string; label: string }[] = [
-  { id: "duvidas", label: "Tirar dúvidas" },
-  { id: "agendar", label: "Agendar horários" },
-  { id: "vender", label: "Orçamentos e vendas" },
-  { id: "suporte", label: "Pós-venda e suporte" },
-];
+/** What the AI helps with in customer service: everything, no question asked. */
+const ALL_GOALS = ["duvidas", "agendar", "vender", "suporte"];
 
 const STEPS = ["empresa", "whatsapp", "ia", "pronto"] as const;
 type Step = (typeof STEPS)[number];
@@ -127,6 +122,7 @@ export function Onboarding() {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
       const about = summaryValue.trim() ? `${companyValue.trim()}: ${summaryValue.trim()}` : null;
+      const keep = current?.configured ? current : null;
       const res = await fetch("/api/ai/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -135,11 +131,12 @@ export function Onboarding() {
           model: p.model,
           ...(p.baseUrl ? { base_url: p.baseUrl } : {}),
           api_key: apiKey.trim(),
-          // the business summary is what the customer-facing AI knows about the company
-          system_prompt: current?.system_prompt || about,
-          is_active: true,
-          auto_reply_enabled: false,
-          auto_reply_max_per_conversation: 3,
+          // the business summary is what the customer-facing AI knows about the company;
+          // a config saved before keeps its prompt and switches
+          system_prompt: keep?.system_prompt || about,
+          is_active: keep ? keep.is_active === true : true,
+          auto_reply_enabled: keep?.auto_reply_enabled === true,
+          auto_reply_max_per_conversation: keep?.auto_reply_max_per_conversation ?? 3,
         }),
       });
       if (!res.ok) {
@@ -156,7 +153,7 @@ export function Onboarding() {
     run(async () => {
       await save({
         onboardingCompletedAt: new Date().toISOString(),
-        ...(profile.goals.length === 0 && { goals: GOALS.map((g) => g.id) }),
+        ...(profile.goals.length === 0 && { goals: ALL_GOALS }),
       });
       router.replace("/inicio");
     });
@@ -169,7 +166,8 @@ export function Onboarding() {
         refreshSetup();
         return forward();
       case "ia":
-        return saveKey();
+        // Back on a step already done: the saved key stays.
+        return apiKey.trim() ? saveKey() : forward();
       case "pronto":
         return finish();
     }
@@ -183,7 +181,9 @@ export function Onboarding() {
   const avatarState: AvatarState = busy ? "working" : step === "pronto" ? "done" : "idle";
   const provider = PROVIDERS[providerId];
   const canContinue =
-    !busy && (step !== "empresa" || !!companyValue.trim()) && (step !== "ia" || apiKey.trim().length >= 10);
+    !busy &&
+    (step !== "empresa" || !!companyValue.trim()) &&
+    (step !== "ia" || apiKey.trim().length >= 10 || (progress.done.ia && !apiKey.trim()));
   const left = progress.missing.filter((s) => s !== "empresa");
 
   return (
@@ -304,7 +304,9 @@ export function Onboarding() {
                   </button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Modelo {provider.model}. Dá para trocar depois em Agentes de IA.
+                  {progress.done.ia
+                    ? "Já tem uma chave salva. Cole outra só se quiser trocar."
+                    : `Modelo ${provider.model}. Dá para trocar depois em Agentes de IA.`}
                 </p>
               </div>
             </div>

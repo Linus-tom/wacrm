@@ -8,12 +8,12 @@
 // Still by default. On hover, after a beat, the eyes ease into the face's
 // hover pose (or blink when it has none); they also move while the
 // assistant thinks or works. Reads the account's look unless one is passed.
-import { memo, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useId, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { FACES, HOVER_FACE, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/assistant/avatar-data";
 import { normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
-import { bodyUrl, loadPlush, padPieces, padUrl, plushReady, tintTable } from "@/aglabs/assistant/plush";
+import { bodyUrl, loadPlush, padPieces, padUrl, plushReady, subscribePlush, tintTable } from "@/aglabs/assistant/plush";
 
 export type AvatarState = "idle" | "thinking" | "working" | "done";
 
@@ -189,19 +189,18 @@ function Pad({ eye }: { eye: Eye }) {
   );
 }
 
-/** Whether the Pelúcia images are decoded; null file (Plano) is never waited on. */
+/**
+ * Whether the Pelúcia images are decoded; null file (Plano) is never waited on.
+ * The server and hydration render it hidden, so the HTML always matches.
+ */
 function usePlushReady(file: string | null): boolean {
-  const [loaded, setLoaded] = useState<string | null>(null);
+  const shown = useSyncExternalStore(
+    subscribePlush,
+    () => !!file && plushReady(file),
+    () => false
+  );
   useEffect(() => {
-    if (!file || plushReady(file)) return;
-    let live = true;
-    loadPlush(file).then(
-      () => live && setLoaded(file),
-      (err) => console.error("[aglabs/avatar] plush failed", err)
-    );
-    return () => {
-      live = false;
-    };
+    if (file && !plushReady(file)) loadPlush(file).catch((err) => console.error("[aglabs/avatar] plush failed", err));
   }, [file]);
-  return !!file && (loaded === file || plushReady(file));
+  return shown;
 }

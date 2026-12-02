@@ -65,6 +65,15 @@ export const padUrl = (axis: "x" | "y") => `${PLUSH_BASE}/pad-${axis}.webp`;
 
 const ready = new Set<string>();
 const loading = new Map<string, Promise<void>>();
+const listeners = new Set<() => void>();
+
+/** Called whenever another image finishes decoding (useSyncExternalStore). */
+export function subscribePlush(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
 
 function fetchImage(url: string): Promise<void> {
   const hit = loading.get(url);
@@ -76,6 +85,7 @@ function fetchImage(url: string): Promise<void> {
     .decode()
     .then(() => {
       ready.add(url);
+      for (const cb of listeners) cb();
     })
     .catch(() => {
       // Not cached: the next avatar tries again.
