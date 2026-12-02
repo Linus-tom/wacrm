@@ -6,8 +6,9 @@
 -- messages, flows, automations and templates always wait for a click.
 -- Every applied card stays recorded in aglabs_assistant_actions with
 -- what is needed to undo it, and aglabs_undo_assistant_action reverts
--- it once: a note is removed, a deal goes back to its stage unless
--- someone moved it again since.
+-- it once: a note is removed, a deal goes back to its stage only while
+-- it is still open and untouched since Tom's move (deals.updated_at,
+-- stamped by its set_updated_at trigger, is recorded as the revision).
 -- ============================================================
 
 ALTER TABLE aglabs_assistant
@@ -47,6 +48,7 @@ DECLARE
   v_note_id UUID;
   v_from_stage UUID;
   v_pipeline UUID;
+  v_revision TIMESTAMPTZ;
   v_undo JSONB;
 BEGIN
   IF p_kind NOT IN ('quick_reply', 'automation', 'note', 'flow', 'stage') THEN
@@ -102,9 +104,14 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'stage not in pipeline';
     END IF;
-    UPDATE deals SET stage_id = (p_item->>'stage_id')::uuid WHERE id = (p_item->>'deal_id')::uuid;
+    UPDATE deals SET stage_id = (p_item->>'stage_id')::uuid WHERE id = (p_item->>'deal_id')::uuid
+    RETURNING updated_at INTO v_revision;
+    -- The revision is the row's updated_at right after this move: any
+    -- later change by the team (other stage, back again, won, lost,
+    -- edited) stamps a new one.
     v_undo := jsonb_build_object(
-      'deal_id', p_item->>'deal_id', 'from_stage_id', v_from_stage, 'to_stage_id', p_item->>'stage_id'
+      'deal_id', p_item->>'deal_id', 'from_stage_id', v_from_stage, 'to_stage_id', p_item->>'stage_id',
+      'revision', v_revision
     );
     v_href := '/pipelines';
   ELSIF p_kind = 'flow' THEN
@@ -181,12 +188,17 @@ BEGIN
     DELETE FROM contact_notes
     WHERE id = (v.undo->>'note_id')::uuid AND account_id = p_account_id;
   ELSE
+    -- Only an open deal nobody touched since Tom's move: same stage and
+    -- the same revision. Moved and moved back, won, lost or edited since
+    -- means the team decided after Tom, and that decision stays.
     UPDATE deals SET stage_id = (v.undo->>'from_stage_id')::uuid
     WHERE id = (v.undo->>'deal_id')::uuid
       AND account_id = p_account_id
-      AND stage_id = (v.undo->>'to_stage_id')::uuid;
+      AND status = 'open'
+      AND stage_id = (v.undo->>'to_stage_id')::uuid
+      AND v.undo ? 'revision'
+      AND updated_at = (v.undo->>'revision')::timestamptz;
     IF NOT FOUND THEN
-      -- Moved again (or closed) since: leave the newer decision alone.
       RETURN jsonb_build_object('error', 'changed');
     END IF;
   END IF;

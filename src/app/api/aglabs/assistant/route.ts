@@ -116,8 +116,10 @@ async function accountSnapshot(db: SupabaseClient, accountId: string): Promise<{
     `- Modelos de mensagem: ${list(templates.data)}`,
     `- Etiquetas: ${list(tags.data)}`,
   ].join('\n')
-  // Missing row or column: autonomy is the default (9016).
-  return { text, autonomy: (assistant.data as { autonomy?: string } | null)?.autonomy !== 'ask' }
+  // No row yet: autonomy is the default (9016). A failed read never
+  // counts as on, so Tom asks for a click instead.
+  const autonomy = !assistant.error && (assistant.data as { autonomy?: string } | null)?.autonomy !== 'ask'
+  return { text, autonomy }
 }
 
 async function callModel(config: AiConfig, systemPrompt: string, messages: ChatTurn[]) {
