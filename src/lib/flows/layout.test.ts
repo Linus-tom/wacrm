@@ -164,4 +164,49 @@ describe("autoLayout", () => {
     );
     expect(positions.size).toBe(4);
   });
+
+  it("keeps dagre's placement when a branch is joined from outside the menu", () => {
+    // Tor's case: start → menu and other; menu → end and reply (in that
+    // order); reply and other → final. The reply branch is fed from
+    // outside, so reordering would push "end" onto "other".
+    const nodes = ["start", "menu", "other", "end", "reply", "final"].map((id) => ({ id }));
+    const edges = [
+      { source: "start", target: "menu" },
+      { source: "start", target: "other" },
+      { source: "menu", target: "end" },
+      { source: "menu", target: "reply" },
+      { source: "reply", target: "final" },
+      { source: "other", target: "final" },
+    ];
+    const positions = autoLayout(nodes, edges);
+    const boxes = [...positions].map(([id, p]) => ({ id, ...p }));
+    for (const a of boxes) {
+      for (const b of boxes) {
+        if (a.id >= b.id) continue;
+        const apart = Math.abs(a.x - b.x) >= 240 || Math.abs(a.y - b.y) >= 80;
+        expect(apart, `${a.id} overlaps ${b.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("orders branches whose roots have different heights", () => {
+    // A taller submenu between two short replies: dagre aligns centers,
+    // so the tops differ but they are still one row.
+    const positions = autoLayout(
+      [
+        { id: "menu", width: 240, height: 90 },
+        { id: "o1", width: 240, height: 90 },
+        { id: "o2", width: 240, height: 157 },
+        { id: "o3", width: 240, height: 90 },
+      ],
+      [
+        { source: "menu", target: "o1" },
+        { source: "menu", target: "o2" },
+        { source: "menu", target: "o3" },
+      ],
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    expect(x("o1")).toBeLessThan(x("o2"));
+    expect(x("o2")).toBeLessThan(x("o3"));
+  });
 });

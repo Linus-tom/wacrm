@@ -127,7 +127,9 @@ export function autoLayout(
       y: laid.y - (n.height ?? opts.defaultHeight) / 2,
     });
   }
-  if (opts.direction === "TB") orderBranches(nodes, edges, positions, opts.defaultWidth);
+  if (opts.direction === "TB") {
+    orderBranches(nodes, edges, positions, opts.defaultWidth, opts.defaultHeight);
+  }
   return positions;
 }
 
@@ -136,17 +138,22 @@ export function autoLayout(
  * out right-to-left (option 3, 2, 1) under buttons listed 1, 2, 3. For
  * each node with several outgoing edges (given in slot order), when every
  * target sits on the same row, has this node as its only parent and owns
- * a subtree no other branch reaches, the subtrees are laid side by side
- * in slot order within the span dagre gave them. Shared or looping
- * branches keep dagre's placement.
+ * a subtree nothing else reaches (no node in it has a parent outside it),
+ * the subtrees are laid side by side in slot order within the span dagre
+ * gave them. Shared or looping branches keep dagre's placement, and so
+ * does any reorder that would land on a node outside the menu.
  */
 function orderBranches(
   nodes: LayoutNode[],
   edges: LayoutEdge[],
   positions: Map<string, LayoutPosition>,
   defaultWidth: number,
+  defaultHeight: number,
 ): void {
   const width = new Map(nodes.map((n) => [n.id, n.width ?? defaultWidth]));
+  const height = new Map(nodes.map((n) => [n.id, n.height ?? defaultHeight]));
+  // Nodes of different heights on one dagre rank share a center, not a top.
+  const centerY = (id: string) => positions.get(id)!.y + height.get(id)! / 2;
   const children = new Map<string, string[]>();
   const parents = new Map<string, Set<string>>();
   for (const e of edges) {
@@ -179,8 +186,8 @@ function orderBranches(
 
   for (const source of sources) {
     const kids = children.get(source)!;
-    const y = positions.get(kids[0])!.y;
-    if (kids.some((k) => positions.get(k)!.y !== y || parents.get(k)?.size !== 1)) continue;
+    const row = centerY(kids[0]);
+    if (kids.some((k) => Math.abs(centerY(k) - row) > 1 || parents.get(k)?.size !== 1)) continue;
     const trees = kids.map(subtree);
     const all = new Set<string>();
     let disjoint = true;
@@ -191,6 +198,14 @@ function orderBranches(
       }
     }
     if (!disjoint) continue;
+    // Each branch must be fed only from inside itself (its root from the
+    // menu): a descendant joined by an outside node is shared after all.
+    const selfContained = trees.every((tree, i) =>
+      [...tree].every((id) =>
+        [...(parents.get(id) ?? [])].every((p) => tree.has(p) || (id === kids[i] && p === source)),
+      ),
+    );
+    if (!selfContained) continue;
 
     const extent = trees.map((tree) => {
       let min = Infinity;
@@ -210,14 +225,31 @@ function orderBranches(
     const used = extent.reduce((sum, e) => sum + (e.max - e.min), 0);
     const span = Math.max(...extent.map((e) => e.max)) - start;
     const gap = kids.length > 1 ? Math.max(0, (span - used) / (kids.length - 1)) : 0;
+    const moved = new Map<string, LayoutPosition>();
     let cursor = start;
     trees.forEach((tree, i) => {
       const dx = cursor - extent[i].min;
       for (const id of tree) {
         const p = positions.get(id)!;
-        positions.set(id, { x: p.x + dx, y: p.y });
+        moved.set(id, { x: p.x + dx, y: p.y });
       }
       cursor += extent[i].max - extent[i].min + gap;
     });
+
+    // Dagre may have placed an unrelated node inside the menu's span; if
+    // the new order would land on one, keep dagre's layout.
+    const overlaps = [...moved].some(([id, p]) =>
+      [...positions].some(([other, q]) => {
+        if (all.has(other)) return false;
+        return (
+          p.x < q.x + width.get(other)! &&
+          q.x < p.x + width.get(id)! &&
+          p.y < q.y + height.get(other)! &&
+          q.y < p.y + height.get(id)!
+        );
+      }),
+    );
+    if (overlaps) continue;
+    for (const [id, p] of moved) positions.set(id, p);
   }
 }
