@@ -42,7 +42,13 @@ export type AssistantAction =
   /** Commercial memory: a note saved on the contact. */
   | { kind: "note"; contactId: string; contactName: string; text: string }
   /** A small button menu, saved as an inactive draft flow (#57). */
-  | { kind: "flow"; name: string; greeting: string; options: FlowOption[] };
+  | { kind: "flow"; name: string; greeting: string; options: FlowOption[] }
+  /** Moves an open deal to another stage of its pipeline (#47). */
+  | { kind: "stage"; dealId: string; dealTitle: string; stageId: string; stageName: string };
+
+/** Internal, logged and undoable: with autonomy on, Tom applies these
+ *  himself (#47). Everything else always waits for a click. */
+export const AUTONOMOUS_KINDS: ReadonlySet<AssistantAction["kind"]> = new Set(["note", "stage"]);
 
 export interface FlowOption {
   label: string;
@@ -101,6 +107,9 @@ Tipos de ação:
 7. Fluxo com menu de botões (fica como rascunho desligado até a pessoa revisar e ativar no editor):
    {"kind":"flow","name":"Atendimento inicial","greeting":"Olá! Como podemos ajudar?","options":[{"label":"Horários","reply":"Abrimos de seg. a sex., 9h às 18h.","destination":"end"},{"label":"Falar com alguém","reply":"Já chamo nossa equipe.","destination":"handoff"}]}
    - 1 a 3 opções; "label" com até 20 caracteres, sem repetir; "destination": "end" (encerra) ou "handoff" (passa para a equipe).
+8. Mudar um negócio de etapa no funil:
+   {"kind":"stage","dealId":"<id do negócio>","dealTitle":"Plano anual","stageId":"<id da etapa>","stageName":"Proposta"}
+   - Só para negócios que aparecem nos dados abaixo, com uma das etapas listadas para ele, ids exatos. Para ganhar ou perder um negócio, explique e ofereça abrir /pipelines.
 
 ## Regras
 - Você ajuda a equipe por dentro do CRM. Você não conversa com os clientes da empresa e não envia mensagens a eles: prepara rascunhos que a pessoa revisa e envia.
@@ -211,6 +220,13 @@ export function parseAction(raw: unknown): AssistantAction | null {
       const text = str(a.text, 1000);
       return UUID.test(contactId) && text
         ? { kind: "note", contactId, contactName: str(a.contactName, 80) || "Contato", text }
+        : null;
+    }
+    case "stage": {
+      const dealId = str(a.dealId, 36);
+      const stageId = str(a.stageId, 36);
+      return UUID.test(dealId) && UUID.test(stageId)
+        ? { kind: "stage", dealId, dealTitle: str(a.dealTitle, 80) || "Negócio", stageId, stageName: str(a.stageName, 60) || "Etapa" }
         : null;
     }
     case "flow": {

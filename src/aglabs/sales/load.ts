@@ -113,7 +113,12 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
     conversations: convRows,
     intentConversationIds: [...new Set((intent.data ?? []).map((m) => m.conversation_id as string))],
   });
-  return { ...insights, ...exact, stats: { ...exact.stats, windowDays: WINDOW_DAYS } };
+  const pipelineOf = new Map((stalled.data ?? []).map((d) => [d.id as string, d.pipeline_id as string]));
+  const withStages = insights.stalled.map((s) => {
+    const options = byPipeline.get(pipelineOf.get(s.dealId) ?? "");
+    return options ? { ...s, stageOptions: options.map(({ id, name }) => ({ id, name })) } : s;
+  });
+  return { ...insights, stalled: withStages, ...exact, stats: { ...exact.stats, windowDays: WINDOW_DAYS } };
 }
 
 // Each assistant message reads the facts again; a short cache per account

@@ -50,6 +50,8 @@ export interface StalledDeal {
   stage: string | null;
   idleDays: number;
   next: string;
+  /** Stages of its pipeline, in order: where Tom may move it. */
+  stageOptions?: { id: string; name: string }[];
 }
 
 export interface FollowUp {
@@ -357,20 +359,34 @@ export function insightsForPrompt(i: Insights): string {
   };
   const ids = (conversationId: string | null, contactId: string | null) =>
     ` [${[conversationId && `conversa ${conversationId}`, contactId && `contato ${contactId}`].filter(Boolean).join("; ")}]`;
-  list("Negócios parados", i.stalled, (s) => `${s.contactName}${ids(s.conversationId, s.contactId)}: "${s.title}", ${money(s.value, s.currency)}, etapa ${s.stage ?? "?"}, parado há ${s.idleDays} dias. Próximo passo: ${s.next}.`);
+  list("Negócios parados", i.stalled, (s) => {
+    const stages = s.stageOptions?.length ? ` Etapas do funil: ${s.stageOptions.map((o) => `"${o.name}" [etapa ${o.id}]`).join(", ")}.` : "";
+    return `${s.contactName}${ids(s.conversationId, s.contactId)} [negócio ${s.dealId}]: "${s.title}", ${money(s.value, s.currency)}, etapa ${s.stage ?? "?"}, parado há ${s.idleDays} dias. Próximo passo: ${s.next}.${stages}`;
+  });
   list("Clientes que pararam de responder", i.followUps, (f) => `${f.contactName}${ids(f.conversationId, f.contactId)}: sem resposta há ${f.silentDays} dias${f.openValue ? `, ${money(f.openValue, c)} em aberto` : ""}. Última mensagem: "${(f.lastMessage ?? "").slice(0, 120)}"`);
   list("Leads mais quentes", i.leads, (l) => `${l.contactName}${ids(l.conversationId, l.contactId)}: ${l.heat} (${l.score}/100): ${l.reasons.join("; ")}`);
   list("Clientes antigos para reativar", i.reactivation, (r) => `${r.contactName}${ids(r.conversationId, r.contactId)}: comprou ${money(r.wonValue, c)}, sem contato há ${r.quietDays} dias`);
   return lines.join("\n");
 }
 
-/** Conversations and contacts the facts mention: the only ones drafts may target. */
-export function insightTargets(i: Insights): { conversations: Set<string>; contacts: Set<string> } {
+export interface InsightTargets {
+  conversations: Set<string>;
+  contacts: Set<string>;
+  /** Deal id → stage ids it may move to. */
+  deals: Map<string, Set<string>>;
+}
+
+/** Conversations, contacts and deals the facts mention: the only ones cards may target. */
+export function insightTargets(i: Insights): InsightTargets {
   const conversations = new Set<string>();
   const contacts = new Set<string>();
+  const deals = new Map<string, Set<string>>();
   for (const r of [...i.stalled, ...i.followUps, ...i.leads, ...i.reactivation]) {
     if (r.conversationId) conversations.add(r.conversationId);
     if (r.contactId) contacts.add(r.contactId);
   }
-  return { conversations, contacts };
+  for (const s of i.stalled) {
+    if (s.stageOptions?.length) deals.set(s.dealId, new Set(s.stageOptions.map((o) => o.id)));
+  }
+  return { conversations, contacts, deals };
 }
