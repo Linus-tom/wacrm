@@ -1,28 +1,48 @@
 "use client";
 
-// AG LABS: the assistant's row at the foot of the Modo Assistente sidebar,
-// just above the user menu: its avatar and name, opening /assistente.
+// AG LABS: the two characters at the foot of the Modo Assistente sidebar,
+// above the user menu: the assistant (/assistente) and the customer-service
+// agent (/agente), each with its avatar and name. The collapsed rail shows
+// only the avatars.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
-import { AssistantAvatar } from "./assistant-avatar";
+import { AgentAvatar, AssistantAvatar } from "./assistant-avatar";
+import { RailTip } from "./rail-tip";
 
-export function AssistantNavLink({ onNavigate }: { onNavigate?: () => void }) {
+export function AgentsNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { profile } = useAssistant();
-  const active = usePathname().startsWith("/assistente");
+  const pathname = usePathname();
+  const rows = [
+    { href: "/assistente", name: profile.name, avatar: <AssistantAvatar size={30} decorative /> },
+    { href: "/agente", name: profile.agent.name, avatar: <AgentAvatar size={30} decorative /> },
+  ];
   return (
-    <Link
-      href="/assistente"
-      onClick={onNavigate}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "aglabs-avatar-host flex items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium transition-colors",
-        active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
-      )}
-    >
-      <AssistantAvatar size={28} decorative />
-      <span className="truncate">{profile.name}</span>
-    </Link>
+    <ul className="flex flex-col gap-0.5">
+      {rows.map((r) => {
+        const active = pathname.startsWith(r.href);
+        return (
+          <li key={r.href}>
+            <RailTip label={r.name} enabled={collapsed}>
+              <Link
+                href={r.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                aria-label={collapsed ? r.name : undefined}
+                className={cn(
+                  "aglabs-avatar-host flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors",
+                  collapsed && "lg:mx-auto lg:size-11 lg:justify-center lg:gap-0 lg:rounded-xl lg:p-0",
+                  active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
+                )}
+              >
+                {r.avatar}
+                <span className={cn("truncate", collapsed && "lg:hidden")}>{r.name}</span>
+              </Link>
+            </RailTip>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

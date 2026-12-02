@@ -1,10 +1,10 @@
 "use client";
 
-// AG LABS: the assistant studio (#35). Name, finish (Pelúcia/Plano),
-// shape, eyes and color, in the spirit of the OpenBot and Rakazo avatar
-// pickers: a narrow column of four-tile rows, with Salvar pinned to the
-// foot so it stays in view. Used in the assistant page's side panel and in
-// a dialog.
+// AG LABS: the avatar studio (#35). Name, finish (Pelúcia/Plano), shape,
+// eyes and color, in the spirit of the OpenBot and Rakazo avatar pickers:
+// a narrow column of four-tile rows, with Salvar pinned to the foot so it
+// stays in view. Edits the assistant or the customer-service agent; used
+// in their pages' side panels and in a dialog.
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { RotateCcw } from "lucide-react";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
 import {
   COLORS,
+  DEFAULT_AGENT_LOOK,
   DEFAULT_LOOK,
   EYES,
   FINISHES,
@@ -32,12 +33,19 @@ import { PLUSH_FILES } from "@/aglabs/assistant/avatar-data";
 import { loadPlush } from "@/aglabs/assistant/plush";
 import { AssistantAvatar } from "./assistant-avatar";
 
+/** Whose look the studio edits. */
+export type StudioTarget = "assistant" | "agent";
+
 interface StudioProps {
   value: AssistantLook;
   onChange: (look: AssistantLook) => void;
+  /** What Redefinir goes back to. */
+  defaults?: AssistantLook;
+  /** Accessible name of the name field. */
+  nameLabel?: string;
 }
 
-export function AssistantStudio({ value, onChange }: StudioProps) {
+export function AssistantStudio({ value, onChange, defaults = DEFAULT_LOOK, nameLabel = "Nome do assistente" }: StudioProps) {
   const set = (patch: Partial<AssistantLook>) => onChange({ ...value, ...patch });
 
   // Every shape tile shows at once instead of one by one.
@@ -51,11 +59,11 @@ export function AssistantStudio({ value, onChange }: StudioProps) {
         <AssistantAvatar size={40} look={value} />
         <Input
           id="aglabs-assistant-name"
-          aria-label="Nome do assistente"
+          aria-label={nameLabel}
           value={value.name}
           maxLength={NAME_MAX}
           onChange={(e) => set({ name: e.target.value })}
-          placeholder={DEFAULT_LOOK.name}
+          placeholder={defaults.name}
         />
       </div>
 
@@ -86,7 +94,7 @@ export function AssistantStudio({ value, onChange }: StudioProps) {
               type="button"
               title="Redefinir"
               aria-label="Redefinir aparência"
-              onClick={() => onChange({ ...DEFAULT_LOOK, name: value.name })}
+              onClick={() => onChange({ ...defaults, name: value.name })}
               className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <RotateCcw className="size-3.5" />
@@ -179,17 +187,20 @@ function Tile({
 /** Studio with a draft and Salvar pinned at the foot, for the side panel
  *  and the dialog. Fills its parent: only the tiles scroll when the screen
  *  is short. */
-export function AssistantStudioPanel({ onDone }: { onDone?: () => void }) {
+export function AssistantStudioPanel({ onDone, target = "assistant" }: { onDone?: () => void; target?: StudioTarget }) {
   const { profile, save } = useAssistant();
   const [draft, setDraft] = useState<AssistantLook | null>(null);
   const [saving, setSaving] = useState(false);
-  const look = draft ?? normalizeLook(profile);
+  const agent = target === "agent";
+  const defaults = agent ? DEFAULT_AGENT_LOOK : DEFAULT_LOOK;
+  const look = draft ?? (agent ? profile.agent : normalizeLook(profile));
 
   const submit = async () => {
     setSaving(true);
     try {
-      await save(normalizeLook(look));
-      toast.success("Assistente atualizado");
+      const next = normalizeLook(look, defaults);
+      await save(agent ? { agent: next } : next);
+      toast.success(agent ? "Agente atualizado" : "Assistente atualizado");
       setDraft(null);
       onDone?.();
     } catch (err) {
@@ -203,7 +214,12 @@ export function AssistantStudioPanel({ onDone }: { onDone?: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <AssistantStudio value={look} onChange={setDraft} />
+        <AssistantStudio
+          value={look}
+          onChange={setDraft}
+          defaults={defaults}
+          nameLabel={agent ? "Nome do agente" : "Nome do assistente"}
+        />
       </div>
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
         {draft && (

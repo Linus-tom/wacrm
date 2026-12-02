@@ -1,5 +1,6 @@
-// AG LABS: lean navigation for Modo Assistente (#39 refines it). The
-// assistant has its own row at the foot of the sidebar (AssistantNavLink).
+// AG LABS: lean navigation for Modo Assistente (assistente-sidebar.tsx).
+// The assistant and the customer-service agent have their own rows at the
+// foot of the sidebar (assistant-nav.tsx).
 import {
   Home,
   MessageSquare,
@@ -28,7 +29,7 @@ export const ASSISTENTE_NAV: AssistenteNavItem[] = [
     href: "/automacoes",
     label: "Automações",
     icon: Zap,
-    also: ["/automations", "/flows", "/agents", "/agente"],
+    also: ["/automations", "/flows", "/agents"],
   },
   { href: "/broadcasts", label: "Campanhas", icon: Radio },
 ];

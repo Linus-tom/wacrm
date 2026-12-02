@@ -112,11 +112,8 @@ interface SidebarProps {
 }
 
 import { useTranslations } from "next-intl";
-// AG LABS: Modo Assistente nav + mode switch (src/aglabs).
-import { useUiMode } from "@/aglabs/ui-mode";
+// AG LABS: branding (logo) and the switch to Modo Assistente (src/aglabs).
 import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
-import { ASSISTENTE_NAV, ASSISTENTE_BOTTOM_NAV } from "@/aglabs/nav";
-import { AssistantNavLink } from "@/aglabs/components/assistant-nav";
 import { Wordmark } from "@/aglabs/components/wordmark";
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
@@ -124,15 +121,6 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
-  // AG LABS: lean nav in Modo Assistente.
-  const { uiMode } = useUiMode();
-  const assistente = uiMode === "assistente";
-  const shownNav: Array<NavItem & { label?: string; also?: string[] }> = assistente
-    ? ASSISTENTE_NAV.map((i) => ({ ...i, labelKey: i.href }))
-    : navItems;
-  const shownBottomNav: Array<{ href: string; labelKey: string; icon: NavItem["icon"]; label?: string }> = assistente
-    ? ASSISTENTE_BOTTOM_NAV.map((i) => ({ ...i, labelKey: i.href }))
-    : bottomNavItems;
   const unreadNotifications = useUnreadNotifications();
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
@@ -202,9 +190,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <Link href={assistente ? "/inicio" : "/dashboard"} className="flex items-center gap-2 px-1" aria-label={t("title")}>
-            {/* AG LABS: the brand wordmark (src/aglabs/brand.ts) */}
-            <Wordmark height={20} />
+          <Link href="/dashboard" className="flex items-center gap-2 px-1" aria-label={t("title")}>
+            {/* AG LABS: the brand logo */}
+            <Wordmark height={26} />
           </Link>
           <button
             type="button"
@@ -219,11 +207,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
-            {shownNav.map((item) => {
+            {navItems.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(item.href)) ||
-                !!item.also?.some((p) => pathname.startsWith(p)); // AG LABS
+                (item.href !== "/dashboard" && pathname.startsWith(item.href));
 
               const showUnreadDot =
                 item.href === "/inbox" && totalUnread > 0 && !isActive;
@@ -248,7 +235,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     )}
                   >
                     <item.icon className="h-4 w-4" />
-                    <span className="flex-1">{item.label ?? t(item.labelKey as string) /* AG LABS */}</span>
+                    <span className="flex-1">{t(item.labelKey as string)}</span>
                     {item.beta && (
                       <span
                         aria-label={t("beta")}
@@ -280,11 +267,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             })}
           </ul>
 
-          {/* AG LABS: Configurações follows the list in Modo Assistente */}
-          <div className={assistente ? "mt-1" : "my-4 border-t border-border"} />
+          <div className="my-4 border-t border-border" />
 
           <ul className="flex flex-col gap-1">
-            {shownBottomNav.map((item) => {
+            {bottomNavItems.map((item) => {
               const isActive = pathname.startsWith(item.href);
               return (
                 <li key={item.href}>
@@ -298,20 +284,13 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     )}
                   >
                     <item.icon className="h-4 w-4" />
-                    {item.label ?? t(item.labelKey as string)}
+                    {t(item.labelKey as string)}
                   </Link>
                 </li>
               );
             })}
           </ul>
         </nav>
-
-        {/* AG LABS: the assistant sits at the foot, above the user menu */}
-        {assistente && (
-          <div className="shrink-0 px-3 pb-2">
-            <AssistantNavLink onNavigate={onClose} />
-          </div>
-        )}
 
         {/* User section */}
         <div className="shrink-0 border-t border-border p-3">
@@ -321,7 +300,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               match, so we hide it to avoid duplicating the user name
               below; for renamed or shared accounts it tells the user
               which account they're acting in. */}
-          {showAccountStrip && account?.name && !assistente /* AG LABS */ ? (
+          {showAccountStrip && account?.name ? (
             <div className="mb-2 flex items-center gap-2 px-3 text-xs text-muted-foreground">
               <UsersRound className="size-3.5 shrink-0" />
               {/* `title=` exposes the full name on hover when it
@@ -369,11 +348,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <p className="truncate text-sm font-medium text-foreground">
                   {profile?.full_name ?? t("defaultUser")}
                 </p>
-                {!assistente && ( // AG LABS: lean footer in Modo Assistente
-                  <p className="truncate text-xs text-muted-foreground">
-                    {profile?.email ?? ""}
-                  </p>
-                )}
+                <p className="truncate text-xs text-muted-foreground">
+                  {profile?.email ?? ""}
+                </p>
               </div>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -406,6 +383,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <Settings className="size-4" />
                 {t("menuSettings")}
               </DropdownMenuItem>
+              {/* AG LABS */}
               <UiModeMenuItem />
               <DropdownMenuSeparator className="bg-border" />
               <DropdownMenuItem

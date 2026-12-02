@@ -1,4 +1,10 @@
-# Avatar do assistente
+# Avatares e marca
+
+O Modo Assistente tem dois personagens, cada um com nome e aparência que a conta escolhe: o **Tom**, assistente da equipe (padrão: balão índigo), e o **agente de atendimento**, a IA que responde os clientes (padrão: "Atendimento", quadrado verde com olhos felizes; migração 9012). Os dois ficam no pé da barra lateral. O nome do agente aparece só para a equipe.
+
+A **marca** é o logo "tom CRM" do Antonio, vetorizado por `scripts/aglabs/brand/trace_logo.py`: os originais ficam em `public/brand/` (normal e adesivo) e o logo do app em `src/aglabs/brand.ts`, com as letras na cor do texto (claro e escuro) e o balão no índigo do logo. O tema de cor padrão é o "Índigo" (`src/aglabs/brand.css`); os outros temas do upstream continuam em Configurações → Aparência.
+
+## Avatar
 
 O Tom usa a geometria e a pelúcia da [bloub](https://github.com/NorbertBodziony/bloub) (MIT), a mesma base do avatar do OpenBot. O balão de mensagem vem do exemplo "chat" do [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT).
 

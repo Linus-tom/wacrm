@@ -1,7 +1,8 @@
 // AG LABS: the assistant's look (#35). Shapes and faces come from bloub
 // (avatar-data.ts), the same geometry OpenBot uses, plus open-bot-avatar's
 // speech bubble: Plano draws the outline in a solid color, Pelúcia lays a
-// tinted felt body over it. Values match the CHECKs in migration 9010; defaults in 9011.
+// tinted felt body over it. Values match the CHECKs in migration 9010 (and
+// 9012 for the customer-service agent); defaults in 9011 and 9012.
 import { EYE_IDS, SHAPE_PATHS, type EyesId, type ShapeId } from "./avatar-data";
 
 export type { EyesId, ShapeId };
@@ -23,6 +24,16 @@ export const DEFAULT_LOOK: AssistantLook = {
   shape: "bubble",
   eyes: "oval",
   color: "#6366F1",
+  finish: "plush",
+};
+
+/** The customer-service agent's default look (migration 9012): a second
+ *  character, told apart from the assistant at a glance. */
+export const DEFAULT_AGENT_LOOK: AssistantLook = {
+  name: "Atendimento",
+  shape: "squircle",
+  eyes: "happy",
+  color: "#10B981",
   finish: "plush",
 };
 
@@ -92,19 +103,23 @@ export const EYES: { id: EyesId; label: string }[] = EYE_IDS.map((id) => ({ id, 
 const isShape = (v: unknown): v is ShapeId => typeof v === "string" && Object.hasOwn(SHAPE_PATHS, v);
 const isEyes = (v: unknown): v is EyesId => typeof v === "string" && (EYE_IDS as readonly string[]).includes(v);
 
-/** A look read from the database or a form, with anything invalid reset. */
-export function normalizeLook(raw: Partial<Record<keyof AssistantLook, unknown>> | null | undefined): AssistantLook {
+/** A look read from the database or a form, with anything invalid reset
+ *  to `defaults` (the assistant's, unless told otherwise). */
+export function normalizeLook(
+  raw: Partial<Record<keyof AssistantLook, unknown>> | null | undefined,
+  defaults: AssistantLook = DEFAULT_LOOK
+): AssistantLook {
   const name = typeof raw?.name === "string" ? raw.name.trim().slice(0, NAME_MAX) : "";
-  const color = typeof raw?.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : DEFAULT_LOOK.color;
+  const color = typeof raw?.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : defaults.color;
   return {
-    name: name || DEFAULT_LOOK.name,
-    shape: isShape(raw?.shape) ? raw.shape : DEFAULT_LOOK.shape,
+    name: name || defaults.name,
+    shape: isShape(raw?.shape) ? raw.shape : defaults.shape,
     eyes: isEyes(raw?.eyes)
       ? raw.eyes
       : typeof raw?.eyes === "string" && Object.hasOwn(RETIRED_EYES, raw.eyes)
         ? RETIRED_EYES[raw.eyes]
-        : DEFAULT_LOOK.eyes,
+        : defaults.eyes,
     color,
-    finish: raw?.finish === "flat" ? "flat" : "plush",
+    finish: raw?.finish === "flat" ? "flat" : raw?.finish === "plush" ? "plush" : defaults.finish,
   };
 }

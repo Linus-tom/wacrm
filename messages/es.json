@@ -2052,9 +2052,13 @@
         "dark": "oscuro"
       },
       "themes": {
+        "indigo": {
+          "name": "Índigo",
+          "tagline": "El predeterminado de Tom CRM: firme, moderno y fácil de leer."
+        },
         "violet": {
           "name": "Violeta",
-          "tagline": "El predeterminado: transmite confianza con un toque divertido."
+          "tagline": "Transmite confianza con un toque divertido."
         },
         "emerald": {
           "name": "Esmeralda",

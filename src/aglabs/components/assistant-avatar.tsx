@@ -12,7 +12,7 @@ import { memo, useEffect, useId, useSyncExternalStore, type CSSProperties, type 
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { FACES, HOVER_FACE, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/assistant/avatar-data";
-import { normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
+import { DEFAULT_AGENT_LOOK, normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
 import { bodyUrl, loadPlush, padPieces, padUrl, plushReady, subscribePlush, tintTable } from "@/aglabs/assistant/plush";
 
 export type AvatarState = "idle" | "thinking" | "working" | "done";
@@ -38,6 +38,13 @@ const PHOTO = 158;
 export function AssistantAvatar({ look, ...rest }: Props) {
   const { profile } = useAssistant();
   const v = normalizeLook({ ...profile, ...look });
+  return <AvatarArt name={v.name} shape={v.shape} eyes={v.eyes} color={v.color} finish={v.finish} {...rest} />;
+}
+
+/** The customer-service agent's avatar: its own look (migration 9012). */
+export function AgentAvatar({ look, ...rest }: Props) {
+  const { profile } = useAssistant();
+  const v = normalizeLook({ ...profile.agent, ...look }, DEFAULT_AGENT_LOOK);
   return <AvatarArt name={v.name} shape={v.shape} eyes={v.eyes} color={v.color} finish={v.finish} {...rest} />;
 }
 

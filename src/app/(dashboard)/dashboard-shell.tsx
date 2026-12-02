@@ -10,7 +10,8 @@ import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 // AG LABS: Assistente / Avançado mode (src/aglabs).
-import { UiModeProvider } from "@/aglabs/ui-mode";
+import { UiModeProvider, useUiMode } from "@/aglabs/ui-mode";
+import { AssistenteSidebar } from "@/aglabs/components/assistente-sidebar";
 import { AssistantDock } from "@/aglabs/components/assistant-dock";
 import { AssistantProvider } from "@/aglabs/assistant/context";
 import { AssistantChatProvider } from "@/aglabs/assistant/chat";
@@ -25,6 +26,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname(); // AG LABS
+  const { uiMode } = useUiMode(); // AG LABS
   const t = useTranslations("DashboardShell");
 
   // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
@@ -64,7 +66,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       {/* Desktop alerts for new customer messages (opt-in via Settings →
           Your profile). Headless — renders nothing. */}
       <BrowserNotificationsListener />
-      <Sidebar open={sidebarOpen} onClose={closeSidebar} />
+      {/* AG LABS: Modo Assistente has its own sidebar; Avançado keeps upstream's. */}
+      {uiMode === "assistente" ? (
+        <AssistenteSidebar open={sidebarOpen} onClose={closeSidebar} />
+      ) : (
+        <Sidebar open={sidebarOpen} onClose={closeSidebar} />
+      )}
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header onOpenSidebar={() => setSidebarOpen(true)} />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}

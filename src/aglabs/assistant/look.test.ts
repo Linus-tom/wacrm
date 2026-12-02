@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOOK, EYES, SHAPES, normalizeLook } from "./look";
+import { DEFAULT_AGENT_LOOK, DEFAULT_LOOK, EYES, SHAPES, normalizeLook } from "./look";
 import { EYE_IDS, FACES, HOVER_FACE, PLUSH_FILES, SHAPE_PATHS } from "./avatar-data";
 import { tintRamp, tintTable } from "./plush";
 
@@ -25,6 +27,32 @@ describe("normalizeLook", () => {
 
   it("trims and caps the name", () => {
     expect(normalizeLook({ name: "  " + "a".repeat(40) }).name).toHaveLength(24);
+  });
+
+  it("resets to the given defaults, e.g. the customer-service agent's", () => {
+    expect(normalizeLook(null, DEFAULT_AGENT_LOOK)).toEqual(DEFAULT_AGENT_LOOK);
+    expect(normalizeLook({ name: "Bia", finish: "fur" }, DEFAULT_AGENT_LOOK)).toEqual({ ...DEFAULT_AGENT_LOOK, name: "Bia" });
+    expect(normalizeLook({ finish: "flat" }, DEFAULT_AGENT_LOOK).finish).toBe("flat");
+  });
+});
+
+describe("the customer-service agent's look in the database (9012)", () => {
+  const sql = readFileSync(join(process.cwd(), "supabase", "migrations", "9012_aglabs_agent_look.sql"), "utf8");
+  const listed = (column: string) =>
+    [...(sql.match(new RegExp(`${column} IN \\(([^)]*)\\)`))?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  const defaultOf = (column: string) => sql.match(new RegExp(`${column} TEXT NOT NULL DEFAULT '([^']+)'`))?.[1];
+
+  it("allows exactly the shapes and faces the studio offers", () => {
+    expect(listed("agent_shape")).toEqual(SHAPES.map((s) => s.id).sort());
+    expect(listed("agent_eyes")).toEqual(EYES.map((e) => e.id).sort());
+  });
+
+  it("defaults to DEFAULT_AGENT_LOOK", () => {
+    expect(defaultOf("agent_name")).toBe(DEFAULT_AGENT_LOOK.name);
+    expect(defaultOf("agent_shape")).toBe(DEFAULT_AGENT_LOOK.shape);
+    expect(defaultOf("agent_eyes")).toBe(DEFAULT_AGENT_LOOK.eyes);
+    expect(defaultOf("agent_color")).toBe(DEFAULT_AGENT_LOOK.color);
+    expect(defaultOf("agent_finish")).toBe(DEFAULT_AGENT_LOOK.finish);
   });
 });
 

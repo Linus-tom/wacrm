@@ -216,7 +216,7 @@ export function Onboarding() {
               {left.length > 0 && (
                 <li>
                   • Ficou para depois: {left.map((s) => (s === "whatsapp" ? "conectar o WhatsApp" : "conectar a IA")).join(" e ")}. O
-                  WhatsApp fica em Configurações e a IA em Automações → Treine seu agente.
+                  WhatsApp fica em Configurações e a IA no agente de atendimento, na barra lateral.
                 </li>
               )}
             </ul>

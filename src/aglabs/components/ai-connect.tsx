@@ -54,8 +54,16 @@ interface ChatGptInfo {
 }
 
 /** `about` (company: what it does) becomes the agent's context when the
- *  setup has none yet. */
-export function AiConnect({ onConnected, about }: { onConnected?: () => void; about?: string | null }) {
+ *  setup has none yet. `compact` stacks the choices for narrow panels. */
+export function AiConnect({
+  onConnected,
+  about,
+  compact = false,
+}: {
+  onConnected?: () => void;
+  about?: string | null;
+  compact?: boolean;
+}) {
   const { accountId } = useAuth();
   const [config, setConfig] = useState<AiConfigState | null>(null);
   const [chat, setChat] = useState<ChatGptInfo | null>(null);
@@ -250,7 +258,7 @@ export function AiConnect({ onConnected, about }: { onConnected?: () => void; ab
   const p = KEY_PROVIDERS[keyProvider];
   return (
     <div className="flex flex-col gap-4 text-left">
-      <div role="radiogroup" aria-label="Como conectar" className="grid gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-label="Como conectar" className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
         <Choice
           selected={way === "subscription"}
           onClick={() => setWay("subscription")}

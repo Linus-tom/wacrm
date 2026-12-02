@@ -2052,9 +2052,13 @@
         "dark": "다크"
       },
       "themes": {
+        "indigo": {
+          "name": "인디고",
+          "tagline": "Tom CRM 기본 테마입니다. 차분하고 현대적이며 읽기 쉽습니다."
+        },
         "violet": {
           "name": "바이올렛",
-          "tagline": "자신감에 경쾌함을 더한 기본 테마입니다."
+          "tagline": "자신감에 경쾌함을 더한 테마입니다."
         },
         "emerald": {
           "name": "에메랄드",
