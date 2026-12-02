@@ -4,6 +4,7 @@ import type { Deal, PipelineStage } from "@/types";
 import { Calendar, Check, X } from "lucide-react";
 import { formatCurrency } from "@/lib/currency";
 import { useLocale, useTranslations } from "next-intl";
+import { avatarInitial } from "@/lib/avatar-initial";
 
 interface DealCardProps {
   deal: Deal;
@@ -21,9 +22,7 @@ function formatDate(dateStr: string, locale: string) {
 }
 
 function initials(name?: string, fallback?: string) {
-  const source = (name || fallback || "?").trim();
-  if (!source) return "?";
-  return source.charAt(0).toUpperCase();
+  return avatarInitial(name || fallback);
 }
 
 export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {

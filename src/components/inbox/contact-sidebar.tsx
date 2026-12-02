@@ -35,6 +35,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
+import { avatarInitial } from "@/lib/avatar-initial";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -170,7 +171,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   }
 
   const displayName = contact.name || contactHandle(contact);
-  const initials = displayName.charAt(0).toUpperCase();
+  const initials = avatarInitial(displayName);
 
   return (
     <div className="flex h-full w-70 flex-col border-l border-border bg-card">

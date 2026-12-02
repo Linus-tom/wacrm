@@ -44,6 +44,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { avatarInitials } from '@/lib/avatar-initial';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -381,13 +382,7 @@ export function ContactDetailView({
   }
 
   function getInitials(name?: string | null) {
-    if (!name) return '?';
-    return name
-      .split(' ')
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
+    return avatarInitials(name);
   }
 
   return (

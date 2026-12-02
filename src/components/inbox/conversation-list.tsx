@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { avatarInitial } from "@/lib/avatar-initial";
 
 interface ConversationListProps {
   activeConversationId: string | null;
@@ -445,7 +446,7 @@ function ConversationItem({
   const dateLocale = getDateLocale(useLocale());
   const contact = conversation.contact;
   const displayName = contact?.name || contact?.phone || t("unknown");
-  const initials = displayName.charAt(0).toUpperCase();
+  const initials = avatarInitial(displayName);
 
   const handleClick = useCallback(() => {
     onSelect(conversation);
