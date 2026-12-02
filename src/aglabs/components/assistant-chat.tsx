@@ -42,6 +42,16 @@ const SUGGESTIONS = TOM_IDEAS.slice(0, 3);
 /** Within this distance of the bottom the list follows new messages. */
 const STICK_PX = 120;
 
+export function lastUserMessageId(messages: readonly { id: string; role: string }[]): string | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "user") return messages[i].id;
+  return undefined;
+}
+
+/** Whether new content scrolls the list to the end. */
+export function followScroll(atBottom: boolean, lastUserId: string | undefined, seenUserId: string | undefined): boolean {
+  return atBottom || (lastUserId !== undefined && lastUserId !== seenUserId);
+}
+
 export function AssistantChat({
   onNavigate,
   variant = "panel",
@@ -64,12 +74,18 @@ export function AssistantChat({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   };
 
-  // Follow new content only when the person is already at the bottom, or
-  // just sent something; reading older messages is never interrupted.
-  const last = messages[messages.length - 1];
+  // Follow new content only when the person is already at the bottom. A
+  // newly sent request scrolls down once; the chunks of the answer that
+  // follow respect whoever scrolled up to read the history.
+  const lastUserId = lastUserMessageId(messages);
+  const seenUserRef = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (stickRef.current || last?.role === "user") toBottom(false);
-  }, [messages, busy, draft, last?.role]);
+    if (followScroll(stickRef.current, lastUserId, seenUserRef.current)) {
+      stickRef.current = true;
+      toBottom(false);
+    }
+    seenUserRef.current = lastUserId;
+  }, [messages, busy, draft, lastUserId]);
 
   // The box grows with the text, up to a limit.
   useLayoutEffect(() => {
