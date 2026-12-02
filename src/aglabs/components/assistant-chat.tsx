@@ -501,6 +501,72 @@ function ActionCard({
     router.push("/settings?tab=templates");
   };
 
+  const footer = (
+    <>
+      {status === "done" ? (
+        <>
+          <span className="flex items-center gap-1 px-1 text-xs font-medium text-status-good">
+            <Check className="size-3.5" /> {item.auto ? `${text.doneLabel} por ${profile.name}` : text.doneLabel}
+          </span>
+          {undoable && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              disabled={undoing}
+              onClick={() => {
+                setUndoing(true);
+                void undo(messageId, index).finally(() => setUndoing(false));
+              }}
+            >
+              {undoing ? <Loader2 className="size-3.5 animate-spin" /> : <Undo2 className="size-3.5" />} Desfazer
+            </Button>
+          )}
+          {item.href && (
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/5"
+            >
+              {text.review} <ArrowRight className="size-3.5" />
+            </Link>
+          )}
+        </>
+      ) : status === "dismissed" ? (
+        <span className="px-1 text-xs text-muted-foreground">Descartado</span>
+      ) : status === "undone" ? (
+        <span className="px-1 text-xs text-muted-foreground">Desfeito</span>
+      ) : status === "running" && item.auto ? (
+        <span className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" /> Aplicando…
+        </span>
+      ) : (
+        <>
+          <Button size="sm" className="h-7 px-2.5 text-xs" onClick={() => void run()} disabled={status === "running"}>
+            {status === "running" ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : viaEditor ? (
+              <ExternalLink className="size-3.5" />
+            ) : (
+              <Check className="size-3.5" />
+            )}
+            {text.label}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-muted-foreground"
+            onClick={() => dismiss(messageId, index)}
+            disabled={status === "running"}
+          >
+            <X className="size-3.5" /> Descartar
+          </Button>
+          <span className="ml-auto truncate px-1 text-[11px] text-muted-foreground">{text.note}</span>
+        </>
+      )}
+    </>
+  );
+
   return (
     <div
       className={cn(
@@ -526,11 +592,17 @@ function ActionCard({
         <span className={cn("min-w-0 flex-1 truncate font-medium", (status === "dismissed" || status === "undone") && "text-muted-foreground line-through decoration-muted-foreground/40")}>
           {cardTitle(action)}
         </span>
-        <span className="shrink-0 text-[11px] text-muted-foreground">{kindLabel}</span>
+        <span className={cn("shrink-0 text-[11px] text-muted-foreground", settled && !open && "hidden sm:inline")}>
+          {kindLabel}
+        </span>
         {settled && (
           <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         )}
       </button>
+
+      {settled && !open && (
+        <div className="-mt-1 flex flex-wrap items-center gap-1.5 pr-2 pb-1.5 pl-10">{footer}</div>
+      )}
 
       {showBody && (
         <div className="px-3 pb-2.5">
@@ -538,69 +610,11 @@ function ActionCard({
         </div>
       )}
 
-      <div className={cn("flex min-h-9 flex-wrap items-center gap-1.5 border-t border-border/70 px-2 py-1.5", !settled && "bg-muted/30")}>
-        {status === "done" ? (
-          <>
-            <span className="flex items-center gap-1 px-1 text-xs font-medium text-status-good">
-              <Check className="size-3.5" /> {item.auto ? `${text.doneLabel} por ${profile.name}` : text.doneLabel}
-            </span>
-            {undoable && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                disabled={undoing}
-                onClick={() => {
-                  setUndoing(true);
-                  void undo(messageId, index).finally(() => setUndoing(false));
-                }}
-              >
-                {undoing ? <Loader2 className="size-3.5 animate-spin" /> : <Undo2 className="size-3.5" />} Desfazer
-              </Button>
-            )}
-            {item.href && (
-              <Link
-                href={item.href}
-                onClick={onNavigate}
-                className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/5"
-              >
-                {text.review} <ArrowRight className="size-3.5" />
-              </Link>
-            )}
-          </>
-        ) : status === "dismissed" ? (
-          <span className="px-1 text-xs text-muted-foreground">Descartado</span>
-        ) : status === "undone" ? (
-          <span className="px-1 text-xs text-muted-foreground">Desfeito</span>
-        ) : status === "running" && item.auto ? (
-          <span className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" /> Aplicando…
-          </span>
-        ) : (
-          <>
-            <Button size="sm" className="h-7 px-2.5 text-xs" onClick={() => void run()} disabled={status === "running"}>
-              {status === "running" ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : viaEditor ? (
-                <ExternalLink className="size-3.5" />
-              ) : (
-                <Check className="size-3.5" />
-              )}
-              {text.label}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs text-muted-foreground"
-              onClick={() => dismiss(messageId, index)}
-              disabled={status === "running"}
-            >
-              <X className="size-3.5" /> Descartar
-            </Button>
-            <span className="ml-auto truncate px-1 text-[11px] text-muted-foreground">{text.note}</span>
-          </>
-        )}
-      </div>
+      {!settled || open ? (
+        <div className={cn("flex min-h-9 flex-wrap items-center gap-1.5 border-t border-border/70 px-2 py-1.5", !settled && "bg-muted/30")}>
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }
