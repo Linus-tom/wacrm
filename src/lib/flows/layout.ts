@@ -138,7 +138,8 @@ export function autoLayout(
  * out right-to-left (option 3, 2, 1) under buttons listed 1, 2, 3. For
  * each node with several outgoing edges (given in slot order), when every
  * target sits on the same row, has this node as its only parent and owns
- * a subtree nothing else reaches (no node in it has a parent outside it),
+ * a subtree nothing else reaches (no node in it has a parent outside it;
+ * a node several branches lead to, like a shared "Fim", stays in place),
  * the subtrees are laid side by side in slot order within the span dagre
  * gave them. Shared or looping branches keep dagre's placement, and so
  * does any reorder that would land on a node outside the menu.
@@ -188,18 +189,18 @@ function orderBranches(
     const kids = children.get(source)!;
     const row = centerY(kids[0]);
     if (kids.some((k) => Math.abs(centerY(k) - row) > 1 || parents.get(k)?.size !== 1)) continue;
-    const trees = kids.map(subtree);
-    const all = new Set<string>();
-    let disjoint = true;
-    for (const tree of trees) {
-      for (const id of tree) {
-        if (all.has(id) || id === source) disjoint = false;
-        all.add(id);
-      }
-    }
-    if (!disjoint) continue;
+    // A node reached from more than one branch (the usual shared "Fim")
+    // belongs to none of them and stays where dagre put it; the rest of
+    // each branch moves as a block.
+    const reach = kids.map(subtree);
+    const count = new Map<string, number>();
+    for (const tree of reach) for (const id of tree) count.set(id, (count.get(id) ?? 0) + 1);
+    if (reach.some((tree) => tree.has(source))) continue;
+    const trees = reach.map((tree) => new Set([...tree].filter((id) => count.get(id) === 1)));
+    if (trees.some((tree, i) => !tree.has(kids[i]))) continue;
+    const all = new Set<string>(trees.flatMap((tree) => [...tree]));
     // Each branch must be fed only from inside itself (its root from the
-    // menu): a descendant joined by an outside node is shared after all.
+    // menu): a node joined by an outside node is shared after all.
     const selfContained = trees.every((tree, i) =>
       [...tree].every((id) =>
         [...(parents.get(id) ?? [])].every((p) => tree.has(p) || (id === kids[i] && p === source)),

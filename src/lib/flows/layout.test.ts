@@ -209,4 +209,35 @@ describe("autoLayout", () => {
     expect(x("o1")).toBeLessThan(x("o2"));
     expect(x("o2")).toBeLessThan(x("o3"));
   });
+
+  it("orders a menu whose replies end in one shared node", () => {
+    // The FAQ template: a list of four topics, three replies that all go
+    // to one "Fim", and a handoff. Dagre puts them right to left.
+    const ids = ["start", "list", "hours", "pricing", "refunds", "human", "end"];
+    const positions = autoLayout(
+      ids.map((id) => ({ id })),
+      [
+        { source: "start", target: "list" },
+        { source: "list", target: "hours" },
+        { source: "list", target: "pricing" },
+        { source: "list", target: "refunds" },
+        { source: "list", target: "human" },
+        { source: "hours", target: "end" },
+        { source: "pricing", target: "end" },
+        { source: "refunds", target: "end" },
+      ],
+    );
+    const x = (id: string) => positions.get(id)!.x;
+    expect(x("hours")).toBeLessThan(x("pricing"));
+    expect(x("pricing")).toBeLessThan(x("refunds"));
+    expect(x("refunds")).toBeLessThan(x("human"));
+    const boxes = [...positions].map(([id, p]) => ({ id, ...p }));
+    for (const a of boxes) {
+      for (const b of boxes) {
+        if (a.id >= b.id) continue;
+        const apart = Math.abs(a.x - b.x) >= 240 || Math.abs(a.y - b.y) >= 80;
+        expect(apart, `${a.id} overlaps ${b.id}`).toBe(true);
+      }
+    }
+  });
 });
