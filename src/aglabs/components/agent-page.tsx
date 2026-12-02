@@ -73,6 +73,8 @@ export function AgentPage() {
   const promptValue = prompt ?? config?.system_prompt ?? about;
   const handoffValue = handoff ?? config?.handoff_agent_id ?? "";
   const maxValue = max ?? config?.auto_reply_max_per_conversation ?? 3;
+  const handoffMember = members.find((m) => m.user_id === handoffValue);
+  const handoffLabel = !handoffValue ? "A fila da equipe" : handoffMember ? memberLabel(handoffMember) : "Atendente";
   const dirty =
     !!config &&
     (promptValue !== (config.system_prompt ?? "") ||
@@ -176,7 +178,7 @@ export function AgentPage() {
                     disabled={!connected}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue>{handoffLabel}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={QUEUE}>A fila da equipe</SelectItem>

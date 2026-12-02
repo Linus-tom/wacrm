@@ -89,6 +89,12 @@ export function AiConnect({ onConnected, about }: { onConnected?: () => void; ab
     });
   }, [load]);
 
+  // Kept in a ref so a parent that re-renders doesn't restart the polling.
+  const onConnectedRef = useRef(onConnected);
+  useEffect(() => {
+    onConnectedRef.current = onConnected;
+  }, [onConnected]);
+
   const connected = useCallback(async () => {
     if (accountId) invalidateAiAccountStatus(accountId);
     setDevice(null);
@@ -97,8 +103,8 @@ export function AiConnect({ onConnected, about }: { onConnected?: () => void; ab
     setEditing(false);
     await load().catch(() => undefined);
     toast.success("IA conectada");
-    onConnected?.();
-  }, [accountId, load, onConnected]);
+    onConnectedRef.current?.();
+  }, [accountId, load]);
 
   // The browser asks the server, which asks OpenAI once per call.
   const live = useRef(true);
