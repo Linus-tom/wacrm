@@ -2,9 +2,10 @@
 
 // AG LABS: the assistant studio (#35). Name, finish (Pelúcia/Plano),
 // shape, eyes and color, with a live preview. Compact grid of tiles, in
-// the spirit of the OpenBot and Rakazo avatar pickers. Used in the
-// onboarding, in the assistant page's side panel and in a dialog.
-import { useState, type ReactNode } from "react";
+// the spirit of the OpenBot and Rakazo avatar pickers, sized to fit the
+// screen without scrolling. Used in the assistant page's side panel and in
+// a dialog.
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,26 +28,27 @@ import {
   normalizeLook,
   type AssistantLook,
 } from "@/aglabs/assistant/look";
+import { PLUSH_FILES } from "@/aglabs/assistant/avatar-data";
+import { loadPlush } from "@/aglabs/assistant/plush";
 import { AssistantAvatar } from "./assistant-avatar";
 
 interface StudioProps {
   value: AssistantLook;
   onChange: (look: AssistantLook) => void;
-  /** Hide the big preview when the screen already shows one. */
-  hidePreview?: boolean;
 }
 
-export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
+export function AssistantStudio({ value, onChange }: StudioProps) {
   const set = (patch: Partial<AssistantLook>) => onChange({ ...value, ...patch });
-  return (
-    <div className="flex flex-col gap-5 text-left">
-      {!hidePreview && (
-        <div className="flex justify-center">
-          <AssistantAvatar size={104} look={value} />
-        </div>
-      )}
 
-      <Section title="Nome">
+  // Every shape tile shows at once instead of one by one.
+  useEffect(() => {
+    for (const s of SHAPES) loadPlush(PLUSH_FILES[s.id]).catch(() => undefined);
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-4 text-left">
+      <div className="flex items-center gap-3">
+        <AssistantAvatar size={64} look={value} />
         <Input
           id="aglabs-assistant-name"
           aria-label="Nome do assistente"
@@ -55,7 +57,7 @@ export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
           onChange={(e) => set({ name: e.target.value })}
           placeholder={DEFAULT_LOOK.name}
         />
-      </Section>
+      </div>
 
       <Section
         title="Forma"
@@ -92,17 +94,17 @@ export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
           </div>
         }
       >
-        <div className="grid grid-cols-5 gap-1.5">
+        <div className="grid grid-cols-7 gap-1">
           {SHAPES.map((s) => (
             <Tile key={s.id} label={s.label} selected={value.shape === s.id} onClick={() => set({ shape: s.id })}>
-              <AssistantAvatar size={56} fill decorative look={{ ...value, shape: s.id }} />
+              <AssistantAvatar size={52} fill decorative look={{ ...value, shape: s.id }} />
             </Tile>
           ))}
         </div>
       </Section>
 
       <Section title="Olhos">
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-6 gap-1">
           {EYES.map((e) => (
             <Tile key={e.id} label={e.label} selected={value.eyes === e.id} onClick={() => set({ eyes: e.id })}>
               <AssistantAvatar size={64} fill decorative look={{ ...value, eyes: e.id }} />
@@ -112,7 +114,7 @@ export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
       </Section>
 
       <Section title="Cor">
-        <div className="grid grid-cols-8 justify-items-center gap-y-2.5">
+        <div className="grid grid-cols-8 justify-items-center gap-y-2">
           {COLORS.map((c) => (
             <button
               key={c.value}
@@ -136,8 +138,8 @@ export function AssistantStudio({ value, onChange, hidePreview }: StudioProps) {
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex min-h-7 items-center justify-between">
+    <section className="flex flex-col gap-1.5">
+      <div className="flex h-7 items-center justify-between">
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
         {aside}
       </div>
@@ -165,7 +167,7 @@ function Tile({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "aglabs-avatar-host flex aspect-square items-center justify-center rounded-xl border p-1 transition",
+        "aglabs-avatar-host flex aspect-square items-center justify-center rounded-xl border p-0.5 transition",
         selected ? "border-foreground/30 bg-muted" : "border-transparent hover:bg-muted/60"
       )}
     >
@@ -197,20 +199,17 @@ export function AssistantStudioPanel({ onDone }: { onDone?: () => void }) {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <AssistantStudio value={look} onChange={setDraft} />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Vale para toda a equipe.</p>
-        <div className="flex gap-2">
-          {draft && (
-            <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>
-              Desfazer
-            </Button>
-          )}
-          <Button size="sm" onClick={submit} disabled={saving || !draft}>
-            {saving ? "Salvando…" : "Salvar"}
+      <div className="flex justify-end gap-2">
+        {draft && (
+          <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>
+            Desfazer
           </Button>
-        </div>
+        )}
+        <Button size="sm" onClick={submit} disabled={saving || !draft}>
+          {saving ? "Salvando…" : "Salvar"}
+        </Button>
       </div>
     </div>
   );
@@ -225,7 +224,7 @@ export function AssistantStudioDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-sm">
+      <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Personalizar assistente</DialogTitle>
         </DialogHeader>

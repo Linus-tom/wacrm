@@ -2,16 +2,18 @@
 
 // AG LABS: the assistant's avatar, OpenBot style (geometry and plush from
 // bloub, see src/aglabs/assistant/plush.ts). Plano is the outline in a
-// solid color with the eyes cut out. Pelúcia is a tinted felt body with
-// felt eye pads; until the body is painted the flat outline stands in.
-// Still by default: the eyes move on hover (after a beat) and while the
+// solid color with the eyes cut out. Pelúcia is a grey felt body tinted by
+// an SVG filter, with felt eye pads; it shows once its images are decoded,
+// so it never flashes the flat outline first.
+// Still by default. On hover, after a beat, the eyes ease into the face's
+// hover pose (or blink when it has none); they also move while the
 // assistant thinks or works. Reads the account's look unless one is passed.
-import { memo, useEffect, useId, useState } from "react";
+import { memo, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
-import { FACES, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/assistant/avatar-data";
+import { FACES, HOVER_FACE, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/assistant/avatar-data";
 import { normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
-import { PLUSH_BASE, padPieces, readyBody, tintedBody } from "@/aglabs/assistant/plush";
+import { bodyUrl, loadPlush, padPieces, padUrl, plushReady, tintTable } from "@/aglabs/assistant/plush";
 
 export type AvatarState = "idle" | "thinking" | "working" | "done";
 
@@ -53,12 +55,20 @@ const AvatarArt = memo(function AvatarArt({
   decorative,
 }: Omit<Props, "look"> & AssistantLook) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const plush = finish === "plush";
-  const body = usePlushBody(plush ? PLUSH_FILES[shape] : null, color);
-  const d = SHAPE_PATHS[shape];
+  const file = PLUSH_FILES[shape];
+  const plushShown = usePlushReady(finish === "plush" ? file : null);
   const face = FACES[shape][eyes];
+  const hoverKey = HOVER_FACE[eyes];
+  const hover = hoverKey ? FACES[shape][hoverKey] : null;
   // bloub grows the face on small avatars so the eyes stay readable.
   const k = size <= 40 ? 1.3 : size <= 64 ? 1.12 : 1;
+
+  const eyesOf = (draw: (eye: Eye) => ReactNode) =>
+    face.map((eye, i) => (
+      <EyeSpot key={i} eye={eye} hover={hover?.[i] ?? null} k={k}>
+        {draw(eye)}
+      </EyeSpot>
+    ));
 
   return (
     <svg
@@ -68,47 +78,83 @@ const AvatarArt = memo(function AvatarArt({
       role={decorative ? undefined : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : name}
-      className={cn("aglabs-avatar shrink-0 overflow-visible", `aglabs-avatar--${state}`, className)}
+      className={cn(
+        "aglabs-avatar shrink-0 overflow-visible",
+        `aglabs-avatar--${state}`,
+        hover && "aglabs-avatar--pose",
+        className
+      )}
     >
-      {plush ? (
-        <>
-          {body ? (
-            <image href={body} x={-PHOTO} y={-PHOTO} width={PHOTO * 2} height={PHOTO * 2} />
-          ) : (
-            <path d={d} fill={color} />
-          )}
-          {face.map((eye, i) => (
-            <EyeSpot key={i} eye={eye} k={k}>
+      {finish === "plush" ? (
+        plushShown && (
+          <>
+            <defs>
+              <Tint id={`tint-${uid}`} color={color} />
+            </defs>
+            <image
+              href={bodyUrl(file)}
+              x={-PHOTO}
+              y={-PHOTO}
+              width={PHOTO * 2}
+              height={PHOTO * 2}
+              filter={`url(#tint-${uid})`}
+            />
+            {eyesOf((eye) => (
               <Pad eye={eye} />
-            </EyeSpot>
-          ))}
-        </>
+            ))}
+          </>
+        )
       ) : (
         <>
           <defs>
             <mask id={`eyes-${uid}`} maskUnits="userSpaceOnUse" x={-PHOTO} y={-PHOTO} width={PHOTO * 2} height={PHOTO * 2}>
               <rect x={-PHOTO} y={-PHOTO} width={PHOTO * 2} height={PHOTO * 2} fill="#fff" />
-              {face.map((eye, i) => (
-                <EyeSpot key={i} eye={eye} k={k}>
-                  <Capsule eye={eye} />
-                </EyeSpot>
+              {eyesOf((eye) => (
+                <Capsule eye={eye} />
               ))}
             </mask>
           </defs>
-          <path d={d} fill={color} mask={`url(#eyes-${uid})`} />
+          <path d={SHAPE_PATHS[shape]} fill={color} mask={`url(#eyes-${uid})`} />
         </>
       )}
     </svg>
   );
 });
 
-/** Places an eye; the inner group is what blinks, around the eye's centre. */
-function EyeSpot({ eye, k, children }: { eye: Eye; k: number; children: React.ReactNode }) {
-  const [, , a, b, c, d, e, f] = eye;
+/** bloub's tint ramp as a transfer table: the grey body takes `color`. */
+function Tint({ id, color }: { id: string; color: string }) {
+  const t = tintTable(color);
   return (
-    <g transform={`translate(${e} ${f})${k === 1 ? "" : ` scale(${k})`}`}>
+    <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues={t.r} />
+        <feFuncG type="table" tableValues={t.g} />
+        <feFuncB type="table" tableValues={t.b} />
+      </feComponentTransfer>
+    </filter>
+  );
+}
+
+/**
+ * Places an eye. The outer group places it and the inner one turns it;
+ * both ease to the hover pose (aglabs.css). The middle group blinks, as a
+ * vertical squash around the eye's centre.
+ */
+function EyeSpot({ eye, hover, k, children }: { eye: Eye; hover: Eye | null; k: number; children: ReactNode }) {
+  const [w, h, a, b, c, d, e, f] = eye;
+  const place = (x: number, y: number) => `translate(${x}px, ${y}px)${k === 1 ? "" : ` scale(${k})`}`;
+  const turn = (m: number[], sx = 1, sy = 1) => `matrix(${m[0] * sx}, ${m[1] * sx}, ${m[2] * sy}, ${m[3] * sy}, 0, 0)`;
+  const at = { "--rest": place(e, f), ...(hover && { "--hover": place(hover[6], hover[7]) }) } as CSSProperties;
+  const spin = {
+    "--rest": turn([a, b, c, d]),
+    ...(hover && { "--hover": turn(hover.slice(2, 6), hover[0] / w, hover[1] / h) }),
+  } as CSSProperties;
+  return (
+    <g className="aglabs-avatar__pose" style={at}>
       <g className="aglabs-avatar__eye">
-        <g transform={`matrix(${a} ${b} ${c} ${d} 0 0)`}>{children}</g>
+        <g className="aglabs-avatar__pose" style={spin}>
+          {children}
+        </g>
       </g>
     </g>
   );
@@ -136,29 +182,26 @@ function Pad({ eye }: { eye: Eye }) {
           preserveAspectRatio="none"
           style={joined ? { mixBlendMode: "plus-lighter" } : undefined}
         >
-          <image href={`${PLUSH_BASE}/pad-${p.src}.webp`} width="1" height="1" preserveAspectRatio="none" />
+          <image href={padUrl(p.src)} width="1" height="1" preserveAspectRatio="none" />
         </svg>
       ))}
     </g>
   );
 }
 
-/** The tinted plush body, or null while it is painted (or for Plano). */
-function usePlushBody(file: string | null, color: string): string | null {
-  const [state, setState] = useState<{ key: string; url: string } | null>(null);
-  const key = file ? `${file} ${color}` : "";
+/** Whether the Pelúcia images are decoded; null file (Plano) is never waited on. */
+function usePlushReady(file: string | null): boolean {
+  const [loaded, setLoaded] = useState<string | null>(null);
   useEffect(() => {
-    if (!file) return;
+    if (!file || plushReady(file)) return;
     let live = true;
-    tintedBody(file, color).then(
-      (url) => live && setState({ key: `${file} ${color}`, url }),
-      (err) => console.error("[aglabs/avatar] plush body failed", err)
+    loadPlush(file).then(
+      () => live && setLoaded(file),
+      (err) => console.error("[aglabs/avatar] plush failed", err)
     );
     return () => {
       live = false;
     };
-  }, [file, color]);
-  if (!file) return null;
-  if (state?.key === key) return state.url;
-  return readyBody(file, color);
+  }, [file]);
+  return !!file && (loaded === file || plushReady(file));
 }

@@ -51,7 +51,7 @@ export function AssistantScreen() {
       </div>
 
       {studio && (
-        <aside className="flex w-full max-w-sm shrink-0 flex-col border-l border-border bg-background">
+        <aside className="flex w-full max-w-md shrink-0 flex-col border-l border-border bg-background">
           <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
             <p className="text-sm font-semibold text-foreground">Personalizar</p>
             <button

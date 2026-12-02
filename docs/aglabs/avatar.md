@@ -1,20 +1,22 @@
 # Avatar do assistente
 
-O Tom usa a geometria e a pelúcia da [bloub](https://github.com/NorbertBodziony/bloub) (MIT), a mesma base do avatar do OpenBot.
+O Tom usa a geometria e a pelúcia da [bloub](https://github.com/NorbertBodziony/bloub) (MIT), a mesma base do avatar do OpenBot. O balão de mensagem vem do exemplo "chat" do [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT).
 
 - **Plano**: o contorno da forma numa cor sólida, com os olhos recortados.
-- **Pelúcia**: o corpo é uma foto de feltro em cinza (`public/aglabs/plush/<forma>.webp`, 384 px, ~16 KB), tingida uma vez por cor num canvas (`src/aglabs/assistant/plush.ts`). Os olhos são um patim de feltro (`pad-x.webp`, `pad-y.webp`) montado em fatias sobre cada olho, sem esticar.
-- Parado por padrão. Os olhos piscam no hover (depois de 1 s), olham em volta enquanto o Tom pensa e piscam de vez em quando enquanto ele trabalha. Nada se move com "reduzir movimento".
+- **Pelúcia**: o corpo é uma foto de feltro em cinza (`public/aglabs/plush/<forma>.webp`, 384 px, ~15 KB), tingida por um filtro SVG (`feComponentTransfer`) com a mesma rampa de cor da bloub (`src/aglabs/assistant/plush.ts`). Trocar a cor só troca números do filtro: nada é recarregado nem repintado, então não pisca. O avatar só aparece quando a imagem está decodificada, nunca mostra o Plano antes. Os olhos são um patim de feltro (`pad-x.webp`, `pad-y.webp`) montado em fatias sobre cada olho, sem esticar.
+- **Bordas**: os corpos da bloub passam por `scripts/aglabs/avatar/bodies.py`, que tira os fios soltos longe do corpo e dá à franja o tom do corpo, para a borda ficar macia sem halo claro.
+- **Olhos**: 12 estilos. Quatro que eram quase iguais a outros (neutro, orgulhoso, bravo, assustado) viraram a pose de hover do gêmeo: no hover, depois de 1 s, os olhos mudam de ângulo para essa pose. Os estilos sem pose piscam. Enquanto o Tom pensa, os olhos olham em volta; enquanto trabalha, piscam de vez em quando. Nada se move com "reduzir movimento".
 
-Só o corpo da forma escolhida é baixado. A licença da bloub está em `public/aglabs/plush/LICENSE-bloub.txt`.
+Só o corpo da forma escolhida é baixado (o estúdio baixa todos de uma vez). As licenças estão em `public/aglabs/plush/LICENSE-bloub.txt`.
 
 ## Gerar de novo
 
 `src/aglabs/assistant/avatar-data.ts` é gerado; não edite à mão.
 
 1. Clone a bloub, salve o script abaixo como `tools/aglabs/export.ts` e rode `MIX=1 npx jiti tools/aglabs/export.ts > bloub.json` (`MIX=1` centraliza o olhar, como no OpenBot).
-2. `python3 scripts/aglabs/avatar/avatar_data.py bloub.json src/aglabs/assistant/avatar-data.ts`.
-3. Imagens: `magick src/plush/assets/forme-<forma>.webp -resize 384x384 -quality 82 public/aglabs/plush/<forma>.webp`; patins com `-resize 33%`.
+2. `python3 scripts/aglabs/avatar/avatar_data.py bloub.json src/aglabs/assistant/avatar-data.ts` (inclui o balão e as poses de hover).
+3. Balão: renderize o exemplo `chat` do open-bot-avatar com o material `fluffy`, de frente (`view` = −`BASE_YAW`/−`BASE_PITCH`), `depth` 9, cinza `#8c8c8c`, sem olhos, e salve o PNG e o enquadramento (`cx`, `cy`, `radius`) que o material devolve.
+4. `uv run --with numpy --with pillow --with scipy python scripts/aglabs/avatar/bodies.py <bloub>/src/plush/assets balao.png balao.json public/aglabs/plush`. Patins: `magick src/plush/assets/<patim>.webp -resize 33% ...`.
 
 ```ts
 import { BotEngine } from '../../src/bot/engine.js'

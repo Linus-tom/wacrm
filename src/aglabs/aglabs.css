@@ -1,11 +1,21 @@
-/* AG LABS: avatar motion and splash. Avatars are still by default: the
-   eyes blink once on hover after a beat, look around while thinking and
-   blink now and then while working. Nothing moves under reduced motion. */
+/* AG LABS: avatar motion and splash. Avatars are still by default. On
+   hover, after a beat, the eyes ease into the face's hover pose, or blink
+   once when the face has none; they look around while thinking and blink
+   now and then while working. Nothing moves under reduced motion. */
+.aglabs-avatar__pose {
+  transform: var(--rest);
+  transition: transform 0.35s ease;
+}
+:is(.aglabs-avatar, .aglabs-avatar-host):hover .aglabs-avatar__pose {
+  transform: var(--hover, var(--rest));
+  transition-delay: 1s;
+}
 .aglabs-avatar__eye {
   transform-box: fill-box;
   transform-origin: center;
 }
-:is(.aglabs-avatar, .aglabs-avatar-host):hover .aglabs-avatar__eye {
+:is(.aglabs-avatar, .aglabs-avatar-host):hover .aglabs-avatar:not(.aglabs-avatar--pose) .aglabs-avatar__eye,
+.aglabs-avatar:not(.aglabs-avatar--pose):hover .aglabs-avatar__eye {
   animation: aglabs-blink 0.45s ease-in-out 1s 1;
 }
 .aglabs-avatar--thinking .aglabs-avatar__eye {
@@ -44,4 +54,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .aglabs-avatar, .aglabs-avatar__eye, .aglabs-splash { animation: none !important; }
+  .aglabs-avatar__pose { transition: none; }
 }

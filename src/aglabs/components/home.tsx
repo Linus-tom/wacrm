@@ -1,8 +1,9 @@
 "use client";
 
-// AG LABS: Início of Modo Assistente (#37). Greeting, a Claude-style
-// request box, task cards and, near the fold, a few indicators with a
-// link to the full overview (the upstream dashboard).
+// AG LABS: Início of Modo Assistente (#37). Greeting, one line from the
+// assistant about the day, a Claude-style request box, task cards and,
+// near the fold, a few indicators with a link to the full overview (the
+// upstream dashboard).
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,8 +19,10 @@ import { AssistantAvatar } from "./assistant-avatar";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat } from "@/aglabs/assistant/chat";
 import { TASKS } from "@/aglabs/tasks";
-import { SalesBriefing } from "./sales-briefing";
+import { TomSpeech } from "./sales-briefing";
 import { ONBOARDING_PATH, useOnboardingStatus } from "./onboarding-gate";
+
+const MISSING_LABEL = { empresa: "contar sobre a empresa", whatsapp: "conectar o WhatsApp", ia: "a chave de IA" } as const;
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -44,7 +47,7 @@ export function AssistenteHome() {
   }, []);
 
   const company = account?.name || profile?.full_name?.split(" ")[0] || "";
-  const waiting = overview?.attention.waiting ?? 0;
+  const missing = onboarding.progress.missing.map((s) => MISSING_LABEL[s]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,12 +61,15 @@ export function AssistenteHome() {
   return (
     <div className="mx-auto flex min-h-full max-w-3xl flex-col">
       <section className="flex flex-col items-center gap-6 pt-[12vh] pb-10">
-        <div className="flex items-center gap-3">
-          <AssistantAvatar size={44} />
-          <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            {greeting()}
-            {company ? `, ${company}` : ""}. O que temos para hoje?
-          </h2>
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex items-center gap-3">
+            <AssistantAvatar size={44} />
+            <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              {greeting()}
+              {company ? `, ${company}` : ""}. O que temos para hoje?
+            </h2>
+          </div>
+          <TomSpeech />
         </div>
 
         <form
@@ -92,17 +98,6 @@ export function AssistenteHome() {
           </div>
         </form>
 
-        {waiting > 0 && (
-          <Link
-            href="/inbox"
-            className="rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary hover:bg-primary/15"
-          >
-            {waiting === 1
-              ? "1 conversa aguardando resposta"
-              : `${waiting} conversas aguardando resposta`}
-          </Link>
-        )}
-
         {onboarding.pending && (
           <Link
             href={ONBOARDING_PATH}
@@ -112,7 +107,7 @@ export function AssistenteHome() {
             <div className="flex-1">
               <p className="text-sm font-medium text-foreground">Terminar a configuração</p>
               <p className="text-xs text-muted-foreground">
-                Conte sobre a empresa e personalize seu assistente. Leva 2 minutos.
+                Falta {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} e ${missing.at(-1)}` : missing[0]}.
               </p>
             </div>
             <ChevronRight className="size-4 text-muted-foreground" />
@@ -135,7 +130,6 @@ export function AssistenteHome() {
           ))}
         </div>
 
-        <SalesBriefing className="w-full" quiet />
       </section>
 
       {overview && (

@@ -1,12 +1,13 @@
 "use client";
 
 // AG LABS: immersive onboarding (#36). Full screen, one question at a
-// time, asked by the assistant itself. Five steps, each one skippable
-// except the first; everything else becomes a card on Início.
+// time, asked by the assistant itself: the company, the WhatsApp and the
+// AI key, then done. It opens on the first step not done yet; steps done
+// elsewhere (WhatsApp connected, key saved in settings) are skipped.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,90 +15,158 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
-import { useAssistant } from "@/aglabs/assistant/context";
-import { normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
+import { invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
+import { useAssistant, type OnboardingStep } from "@/aglabs/assistant/context";
 import { AssistantAvatar, type AvatarState } from "./assistant-avatar";
-import { AssistantStudio } from "./assistant-studio";
-import { useOnboardingStatus } from "./onboarding-gate";
+import { refreshSetup, useOnboardingStatus } from "./onboarding-gate";
 import { WhatsAppProviderPanel } from "@/components/settings/evolution/whatsapp-provider-panel";
 
-export const GOALS: { id: string; label: string; hint: string }[] = [
-  { id: "duvidas", label: "Tirar dúvidas", hint: "Horários, preços, endereço" },
-  { id: "agendar", label: "Agendar horários", hint: "Marcar, remarcar, lembrar" },
-  { id: "vender", label: "Orçamentos e vendas", hint: "Qualificar e acompanhar" },
-  { id: "suporte", label: "Pós-venda e suporte", hint: "Pedidos, trocas, problemas" },
-  { id: "organizar", label: "Só organizar", hint: "Eu respondo, você organiza" },
+/** What the AI helps with in customer service; all on by default. */
+export const GOALS: { id: string; label: string }[] = [
+  { id: "duvidas", label: "Tirar dúvidas" },
+  { id: "agendar", label: "Agendar horários" },
+  { id: "vender", label: "Orçamentos e vendas" },
+  { id: "suporte", label: "Pós-venda e suporte" },
 ];
 
-const STEPS = ["empresa", "assistente", "whatsapp", "atendimento", "pronto"] as const;
+const STEPS = ["empresa", "whatsapp", "ia", "pronto"] as const;
 type Step = (typeof STEPS)[number];
+
+type ProviderId = "openai" | "anthropic" | "openrouter";
+const PROVIDERS: Record<
+  ProviderId,
+  { label: string; provider: "openai" | "anthropic" | "openai_compatible"; model: string; baseUrl?: string; keys: string; placeholder: string }
+> = {
+  openai: { label: "OpenAI", provider: "openai", model: "gpt-5.4-mini", keys: "https://platform.openai.com/api-keys", placeholder: "sk-..." },
+  anthropic: {
+    label: "Anthropic",
+    provider: "anthropic",
+    model: "claude-haiku-4-5-20251001",
+    keys: "https://console.anthropic.com/settings/keys",
+    placeholder: "sk-ant-...",
+  },
+  openrouter: {
+    label: "OpenRouter",
+    provider: "openai_compatible",
+    model: "openai/gpt-5.4-mini",
+    baseUrl: "https://openrouter.ai/api/v1",
+    keys: "https://openrouter.ai/keys",
+    placeholder: "sk-or-...",
+  },
+};
 
 export function Onboarding() {
   const router = useRouter();
   const { account, accountId, refreshProfile } = useAuth();
   const { profile, save } = useAssistant();
-  const { loaded, pending, later } = useOnboardingStatus();
+  const { loaded, pending, later, progress } = useOnboardingStatus();
+
+  const [step, setStep] = useState<Step | null>(null);
 
   // Direct visits: only admins of accounts with the onboarding pending.
+  // Once started it stays open, even when the last step completes the setup.
   useEffect(() => {
-    if (loaded && !pending) router.replace("/inicio");
-  }, [loaded, pending, router]);
-
-  const [step, setStep] = useState<Step>("empresa");
+    if (loaded && !pending && step === null) router.replace("/inicio");
+  }, [loaded, pending, step, router]);
   const [company, setCompany] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
-  const [look, setLook] = useState<AssistantLook | null>(null);
-  const [goals, setGoals] = useState<string[] | null>(null);
+  const [providerId, setProviderId] = useState<ProviderId>("openai");
+  const [apiKey, setApiKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Open on the first step not done yet, once.
+  useEffect(() => {
+    if (step === null && loaded && pending) setStep(progress.missing[0] ?? "pronto");
+  }, [step, loaded, pending, progress.missing]);
 
   const companyValue = company ?? account?.name ?? "";
   const summaryValue = summary ?? profile.businessSummary;
-  const lookValue = look ?? normalizeLook(profile);
-  const goalsValue = goals ?? profile.goals;
+  const name = profile.name;
+
+  if (step === null) return null;
+
   const index = STEPS.indexOf(step);
-  const name = lookValue.name || "Tom";
+  // Forward skips what is already done; back goes one step.
+  const forward = () => {
+    const next = STEPS.slice(index + 1).find((s) => s === "pronto" || !progress.done[s]);
+    setStep(next ?? "pronto");
+  };
+  const mark = (s: OnboardingStep) =>
+    profile.onboardingDone.includes(s) ? [...profile.onboardingDone] : [...profile.onboardingDone, s];
 
-  const go = (delta: number) => setStep(STEPS[Math.min(Math.max(index + delta, 0), STEPS.length - 1)]);
-
-  const run = async (work: () => Promise<void>) => {
+  const run = async (work: () => Promise<void>, onError = "Não consegui salvar. Tente de novo.") => {
     setBusy(true);
     try {
       await work();
-      go(1);
+      forward();
     } catch (err) {
-      console.error("[aglabs/onboarding] save failed", err);
-      toast.error("Não consegui salvar. Tente de novo.");
+      console.error("[aglabs/onboarding] step failed", err);
+      toast.error(err instanceof Error && err.message ? err.message : onError);
     } finally {
       setBusy(false);
     }
   };
 
+  const saveCompany = () =>
+    run(async () => {
+      const trimmed = companyValue.trim();
+      if (accountId && trimmed && trimmed !== account?.name) {
+        const { error } = await createClient().from("accounts").update({ name: trimmed }).eq("id", accountId);
+        if (error) throw new Error("Não consegui salvar o nome da empresa.");
+        await refreshProfile();
+      }
+      await save({ businessSummary: summaryValue.trim(), onboardingDone: mark("empresa") });
+    });
+
+  const saveKey = () =>
+    run(async () => {
+      const p = PROVIDERS[providerId];
+      const res = await fetch("/api/ai/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: p.provider,
+          model: p.model,
+          ...(p.baseUrl ? { base_url: p.baseUrl } : {}),
+          api_key: apiKey.trim(),
+          // the business summary is what the customer-facing AI knows about the company
+          system_prompt: summaryValue.trim() ? `${companyValue.trim()}: ${summaryValue.trim()}` : null,
+          is_active: true,
+          auto_reply_enabled: false,
+          auto_reply_max_per_conversation: 3,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || "A chave não funcionou. Confira e tente de novo.");
+      }
+      if (accountId) invalidateAiAccountStatus(accountId);
+      await save({ onboardingDone: mark("ia") });
+      setApiKey("");
+      refreshSetup();
+    });
+
+  const finish = () =>
+    run(async () => {
+      await save({
+        onboardingCompletedAt: new Date().toISOString(),
+        ...(profile.goals.length === 0 && { goals: GOALS.map((g) => g.id) }),
+      });
+      router.replace("/inicio");
+    });
+
   const next = () => {
     switch (step) {
       case "empresa":
-        return run(async () => {
-          const trimmed = companyValue.trim();
-          if (accountId && trimmed && trimmed !== account?.name) {
-            const { error } = await createClient()
-              .from("accounts")
-              .update({ name: trimmed })
-              .eq("id", accountId);
-            if (error) throw error;
-            await refreshProfile();
-          }
-          await save({ businessSummary: summaryValue.trim() });
-        });
-      case "assistente":
-        return run(() => save(normalizeLook(lookValue)));
+        return saveCompany();
       case "whatsapp":
-        return go(1);
-      case "atendimento":
-        return run(() => save({ goals: goalsValue }));
+        refreshSetup();
+        return forward();
+      case "ia":
+        return saveKey();
       case "pronto":
-        return run(async () => {
-          await save({ onboardingCompletedAt: new Date().toISOString() });
-          router.replace("/inicio");
-        });
+        return finish();
     }
   };
 
@@ -106,9 +175,11 @@ export function Onboarding() {
     router.replace("/inicio");
   };
 
-  if (!loaded || !pending) return null;
-
   const avatarState: AvatarState = busy ? "working" : step === "pronto" ? "done" : "idle";
+  const provider = PROVIDERS[providerId];
+  const canContinue =
+    !busy && (step !== "empresa" || !!companyValue.trim()) && (step !== "ia" || apiKey.trim().length >= 10);
+  const left = progress.missing.filter((s) => s !== "empresa");
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -120,10 +191,7 @@ export function Onboarding() {
         )}
       </div>
       <div
-        className={cn(
-          "mx-auto flex w-full flex-1 flex-col px-6 pb-10",
-          step === "whatsapp" ? "max-w-4xl" : "max-w-xl"
-        )}
+        className={cn("mx-auto flex w-full flex-1 flex-col px-6 pb-10", step === "whatsapp" ? "max-w-4xl" : "max-w-xl")}
       >
         <div className="mb-10 flex items-center justify-center gap-2" aria-label={`Passo ${index + 1} de ${STEPS.length}`}>
           {STEPS.map((s, i) => (
@@ -138,11 +206,11 @@ export function Onboarding() {
         </div>
 
         <div className="flex flex-col items-center gap-4 text-center">
-          <AssistantAvatar size={step === "pronto" ? 120 : 88} state={avatarState} look={lookValue} />
+          <AssistantAvatar size={step === "pronto" ? 120 : 88} state={avatarState} />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             {TITLES[step](name, companyValue)}
           </h1>
-          <p className="max-w-md text-muted-foreground">{SUBTITLES[step](name)}</p>
+          {SUBTITLES[step] && <p className="max-w-md text-muted-foreground">{SUBTITLES[step]}</p>}
         </div>
 
         <div className="mt-8 flex-1">
@@ -173,79 +241,101 @@ export function Onboarding() {
             </div>
           )}
 
-          {step === "assistente" && <AssistantStudio value={lookValue} onChange={setLook} hidePreview />}
-
           {step === "whatsapp" && (
             <div className="rounded-2xl border border-border p-4 text-left">
               <WhatsAppProviderPanel />
             </div>
           )}
 
-          {step === "atendimento" && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {GOALS.map((g) => {
-                const on = goalsValue.includes(g.id);
-                return (
+          {step === "ia" && (
+            <div className="flex flex-col gap-5 text-left">
+              <div role="radiogroup" aria-label="Provedor" className="grid grid-cols-3 gap-2">
+                {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => (
                   <button
-                    key={g.id}
+                    key={id}
                     type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setGoals(on ? goalsValue.filter((x) => x !== g.id) : [...goalsValue, g.id])
-                    }
+                    role="radio"
+                    aria-checked={providerId === id}
+                    onClick={() => setProviderId(id)}
                     className={cn(
-                      "flex items-start gap-3 rounded-xl border p-4 text-left transition",
-                      on ? "border-primary bg-primary/5" : "border-border hover:bg-muted"
+                      "rounded-xl border px-3 py-2.5 text-sm font-medium transition",
+                      providerId === id ? "border-primary bg-primary/5 text-foreground" : "border-border text-muted-foreground hover:bg-muted"
                     )}
                   >
-                    <span
-                      className={cn(
-                        "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border",
-                        on ? "border-primary bg-primary text-primary-foreground" : "border-border"
-                      )}
-                    >
-                      {on && <Check className="size-3.5" />}
-                    </span>
-                    <span>
-                      <span className="block font-medium text-foreground">{g.label}</span>
-                      <span className="block text-sm text-muted-foreground">{g.hint}</span>
-                    </span>
+                    {PROVIDERS[id].label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="aglabs-ai-key">Chave de API</Label>
+                  <a
+                    href={provider.keys}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    Onde consigo a chave? <ExternalLink className="size-3" />
+                  </a>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="aglabs-ai-key"
+                    type={showKey ? "text" : "password"}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder={provider.placeholder}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showKey ? "Esconder chave" : "Mostrar chave"}
+                    onClick={() => setShowKey((v) => !v)}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  >
+                    {showKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Modelo {provider.model}. Dá para trocar depois em Agentes de IA.
+                </p>
+              </div>
             </div>
           )}
 
           {step === "pronto" && (
             <ul className="mx-auto flex max-w-sm flex-col gap-2 text-sm text-muted-foreground">
-              <li>• Peça o que precisar na tela de Início ou no meu atalho, no canto da tela.</li>
-              <li>• Quer todas as ferramentas? Troque para o Modo Avançado no menu do seu perfil.</li>
-              <li>• Os próximos passos ficam como cartões no Início.</li>
+              <li>• Peça o que precisar no Início ou na tela do {name}.</li>
+              <li>• Todas as ferramentas ficam no Modo avançado, no menu do seu perfil.</li>
+              {left.length > 0 && (
+                <li>
+                  • Ficou para depois: {left.map((s) => (s === "whatsapp" ? "conectar o WhatsApp" : "a chave de IA")).join(" e ")}. Está
+                  em Configurações.
+                </li>
+              )}
             </ul>
           )}
         </div>
 
         <div className="mt-10 flex items-center justify-between gap-3">
           {index > 0 ? (
-            <Button variant="ghost" onClick={() => go(-1)} disabled={busy}>
+            <Button variant="ghost" onClick={() => setStep(STEPS[index - 1])} disabled={busy}>
               <ArrowLeft className="size-4" /> Voltar
             </Button>
           ) : (
             <span />
           )}
           <div className="flex items-center gap-2">
-            {(step === "whatsapp" || step === "atendimento") && (
-              <Button variant="ghost" onClick={() => go(1)} disabled={busy}>
+            {(step === "whatsapp" || step === "ia") && (
+              <Button variant="ghost" onClick={forward} disabled={busy}>
                 Pular
               </Button>
             )}
-            <Button
-              onClick={next}
-              disabled={busy || (step === "empresa" && !companyValue.trim())}
-              size="lg"
-            >
-              {step === "pronto" ? "Começar" : "Continuar"}
-              {step !== "pronto" && <ArrowRight className="size-4" />}
+            <Button onClick={next} disabled={!canContinue} size="lg">
+              {step === "pronto" ? "Começar" : busy && step === "ia" ? "Testando a chave…" : "Continuar"}
+              {step !== "pronto" && !busy && <ArrowRight className="size-4" />}
             </Button>
           </div>
         </div>
@@ -256,16 +346,14 @@ export function Onboarding() {
 
 const TITLES: Record<Step, (name: string, company: string) => string> = {
   empresa: (name) => `Oi, eu me chamo ${name}! Qual é a sua empresa?`,
-  assistente: () => "Agora me deixa com a sua cara",
   whatsapp: () => "Vamos conectar o seu WhatsApp",
-  atendimento: () => "No atendimento, como posso ajudar?",
+  ia: () => "Agora, a inteligência do atendimento",
   pronto: (_name, company) => (company ? `Tudo pronto, ${company}!` : "Tudo pronto!"),
 };
 
-const SUBTITLES: Record<Step, (name: string) => string> = {
-  empresa: () => "Com isso eu já consigo te ajudar melhor desde o primeiro dia.",
-  assistente: () => "Escolha meu nome, formato e cor. Dá para mudar depois.",
-  whatsapp: () => "Leia o QR Code com o celular da empresa. Se preferir, faça isso depois.",
-  atendimento: () => "Escolha uma ou mais opções. Eu preparo o atendimento com base nelas.",
-  pronto: () => "Vou ficar com você em todas as telas.",
+const SUBTITLES: Record<Step, string | null> = {
+  empresa: "Com isso eu já consigo te ajudar melhor desde o primeiro dia.",
+  whatsapp: "Leia o QR Code com o celular da empresa. Se preferir, faça isso depois.",
+  ia: "Cole a chave de API do seu provedor de IA. Ela fica guardada com criptografia.",
+  pronto: null,
 };

@@ -1,193 +1,215 @@
 "use client";
 
 // AG LABS: Briefing do dia (#47). What deserves attention in sales today,
-// computed by the CRM (no AI, instant). Each item can go to the assistant,
-// which reads the conversation and prepares a follow-up to review.
-import { useEffect, useState } from "react";
+// computed by the CRM (no AI, instant). Início only gets one line from the
+// assistant (TomSpeech); the list lives on the assistant's screen, short
+// and compact. Each item can go to the assistant, which reads the
+// conversation and prepares a follow-up to review.
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat } from "@/aglabs/assistant/chat";
 import { money, type Insights } from "@/aglabs/sales/insights";
+import { briefingItems, plural, speechText, type BriefingItem } from "@/aglabs/sales/briefing";
 
-interface Item {
-  key: string;
-  who: string;
-  what: string;
-  conversationId: string | null;
-  ask: string | null;
-}
+// One read serves Início and the assistant's screen; the API caches 60 s too.
+const TTL_MS = 60_000;
+let cache: { accountId: string; at: number; data: Insights } | null = null;
 
-const PER_GROUP = 3;
-
-function items(i: Insights): { title: string; rows: Item[] }[] {
-  const c = i.stats.currency;
-  return [
-    {
-      title: "Negócios parados",
-      rows: i.stalled.map((s) => ({
-        key: `s-${s.dealId}`,
-        who: s.contactName,
-        what: `${s.title} · ${money(s.value, s.currency)} · ${s.idleDays} dias sem atualização`,
-        conversationId: s.conversationId,
-        ask: `Prepare um follow-up para ${s.contactName} sobre "${s.title}" (parado há ${s.idleDays} dias). Use o histórico e diga o próximo passo.`,
-      })),
-    },
-    {
-      title: "Pararam de responder",
-      rows: i.followUps.map((f) => ({
-        key: `f-${f.conversationId}`,
-        who: f.contactName,
-        what: `sem resposta há ${f.silentDays} dias${f.openValue ? ` · ${money(f.openValue, c)} em aberto` : ""}`,
-        conversationId: f.conversationId,
-        ask: `${f.contactName} parou de responder há ${f.silentDays} dias. Analise o histórico e prepare uma mensagem para retomar.`,
-      })),
-    },
-    {
-      title: "Leads quentes",
-      rows: i.leads
-        .filter((l) => l.heat === "quente")
-        .map((l) => ({
-          key: `l-${l.contactId}`,
-          who: l.contactName,
-          what: l.reasons.slice(0, 2).join(" · "),
-          conversationId: l.conversationId,
-          ask: `Como avanço com ${l.contactName}? Sugira argumentos e a próxima mensagem.`,
-        })),
-    },
-    {
-      title: "Para reativar",
-      rows: i.reactivation.map((r) => ({
-        key: `r-${r.contactId}`,
-        who: r.contactName,
-        what: `comprou ${money(r.wonValue, c)} · ${r.quietDays} dias sem contato`,
-        conversationId: r.conversationId,
-        ask: `${r.contactName} é cliente antigo e está há ${r.quietDays} dias sem contato. Prepare uma mensagem de reativação.`,
-      })),
-    },
-  ].filter((g) => g.rows.length > 0);
-}
-
-/** `quiet`: render nothing while loading, on failure or with nothing to show (Início). */
-export function SalesBriefing({ className, quiet }: { className?: string; quiet?: boolean }) {
-  const { accountId, isViewer } = useAuth();
-  const { profile } = useAssistant();
-  const { send, busy } = useAssistantChat();
-  const router = useRouter();
-  const [data, setData] = useState<Insights | null>(null);
-  const [failed, setFailed] = useState(false);
+/** The day's sales insights, or null while loading; `failed` after an error. */
+export function useSalesInsights() {
+  const { accountId } = useAuth();
+  const [state, setState] = useState<{ accountId: string; data: Insights | null; failed: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!accountId) return;
+    if (attempt === 0 && cache?.accountId === accountId && Date.now() - cache.at < TTL_MS) return;
     let live = true;
     fetch("/api/aglabs/sales", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d: Insights) => {
-        if (!live) return;
-        setData(d);
-        setFailed(false);
+      .then((data: Insights) => {
+        cache = { accountId, at: Date.now(), data };
+        if (live) setState({ accountId, data, failed: false });
       })
       .catch((err) => {
-        console.error("[aglabs/sales] briefing failed", err);
-        if (live) setFailed(true);
+        console.error("[aglabs/sales] insights failed", err);
+        if (live) setState({ accountId, data: null, failed: true });
       });
     return () => {
       live = false;
     };
   }, [accountId, attempt]);
 
-  if (quiet && (failed || !data || (items(data).length === 0 && data.stats.openDeals === 0))) return null;
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // A recent read shows at once, while a stale one refreshes behind it.
+  const mine = state?.accountId === accountId ? state : null;
+  const cached = cache?.accountId === accountId ? cache.data : null;
+  return { data: mine?.data ?? (mine?.failed ? null : cached), failed: mine?.failed ?? false, retry };
+}
+
+const DISMISS_EVENT = "aglabs-speech-dismissed";
+const today = () => new Date().toLocaleDateString("en-CA");
+const dismissKey = (accountId: string) => `aglabs-speech:${accountId}:${today()}`;
+function subscribeDismiss(cb: () => void) {
+  window.addEventListener(DISMISS_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(DISMISS_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+/** Início: what the assistant would tell you today, in one line. Closed until tomorrow with ×. */
+export function TomSpeech({ className }: { className?: string }) {
+  const { accountId } = useAuth();
+  const { data } = useSalesInsights();
+  const dismissed = useSyncExternalStore(
+    subscribeDismiss,
+    () => {
+      if (!accountId) return true;
+      try {
+        return localStorage.getItem(dismissKey(accountId)) === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => true
+  );
+  const text = data ? speechText(data) : null;
+  if (!text || dismissed || !accountId) return null;
+
+  const close = () => {
+    try {
+      localStorage.setItem(dismissKey(accountId), "1");
+    } catch {
+      // private browsing: it comes back on the next visit
+    }
+    window.dispatchEvent(new Event(DISMISS_EVENT));
+  };
+
+  return (
+    <div
+      role="status"
+      className={cn(
+        // the tail points up at the assistant
+        "relative flex max-w-full items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-3.5 text-sm text-foreground shadow-sm",
+        "before:absolute before:-top-[7px] before:left-1/2 before:size-3 before:-translate-x-1/2 before:rotate-45 before:border-t before:border-l before:border-border before:bg-card",
+        className
+      )}
+    >
+      <span>{text}</span>
+      <Link href="/assistente" className="shrink-0 rounded-lg px-2 py-1 font-medium text-primary hover:bg-primary/10">
+        Ver
+      </Link>
+      <button
+        type="button"
+        aria-label="Fechar até amanhã"
+        onClick={close}
+        className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <X className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
+const SHOWN = 3;
+
+/** The assistant's screen: the day's list, a few lines, more on demand. */
+export function SalesBriefing({ className }: { className?: string }) {
+  const { isViewer } = useAuth();
+  const { profile } = useAssistant();
+  const { send, busy } = useAssistantChat();
+  const router = useRouter();
+  const { data, failed, retry } = useSalesInsights();
+  const [all, setAll] = useState(false);
+
   if (failed) {
     return (
-      <section className={cn("rounded-xl border border-border p-4 text-sm text-muted-foreground", className)}>
+      <p className={cn("text-xs text-muted-foreground", className)}>
         Não consegui montar o briefing agora.{" "}
-        <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-          <RefreshCw className="size-3.5" /> Tentar de novo
+        <button type="button" onClick={retry} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+          <RefreshCw className="size-3" /> Tentar de novo
         </button>
-      </section>
+      </p>
     );
   }
-  if (!data) return <section aria-busy className={cn("h-24 animate-pulse rounded-xl bg-muted/50", className)} />;
+  if (!data) return null;
+  const items = briefingItems(data);
+  if (items.length === 0 && data.stats.openDeals === 0) return null;
 
-  const groups = items(data);
+  const { stats } = data;
   const canAsk = !isViewer;
-  const ask = (item: Item) => {
-    if (!item.ask || busy) return;
+  const ask = (item: BriefingItem) => {
+    if (busy) return;
     void send(item.ask, item.conversationId ? { focus: { conversationId: item.conversationId } } : undefined);
     router.push("/assistente");
   };
-  const { stats } = data;
+  const shown = all ? items : items.slice(0, SHOWN);
 
   return (
-    <section className={cn("rounded-xl border border-border", className)}>
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Briefing do dia</h2>
-          <p className="text-xs text-muted-foreground">
-            {stats.openDeals === 1 ? "1 negócio aberto" : `${stats.openDeals} negócios abertos`} · {money(stats.openValue, stats.currency)}
-            {stats.winRate !== null && ` · conversão ${stats.winRate}% em ${stats.windowDays} dias`}
-            {stats.bottleneck && ` · gargalo em ${stats.bottleneck.stage}`}
-          </p>
-        </div>
+    <section aria-label="Briefing do dia" className={cn("rounded-xl border border-border text-left", className)}>
+      <header className="flex items-center justify-between gap-2 px-3 py-2">
+        <p className="min-w-0 truncate text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">Hoje</span> ·{" "}
+          {plural(stats.openDeals, "negócio aberto", "negócios abertos")} · {money(stats.openValue, stats.currency)}
+          {stats.winRate !== null && ` · conversão ${stats.winRate}%`}
+          {stats.bottleneck && ` · gargalo em ${stats.bottleneck.stage}`}
+        </p>
         {canAsk && (
           <button
             type="button"
             disabled={busy}
-            onClick={() => {
-              void send("Faça meu briefing comercial de hoje: prioridades, riscos e o próximo passo de cada negócio.");
-              router.push("/assistente");
-            }}
-            className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
+            onClick={() => void send("Faça meu briefing comercial de hoje: prioridades, riscos e o próximo passo de cada negócio.")}
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
           >
             Analisar com {profile.name}
           </button>
         )}
       </header>
-      {groups.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">
-          Nada parado no funil. {data.awaitingReply > 0 ? `${data.awaitingReply} conversa(s) esperando resposta.` : "Tudo em dia."}
-        </p>
-      ) : (
-        <div className="divide-y divide-border">
-          {groups.map((g) => (
-            <div key={g.title} className="px-4 py-3">
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title}</p>
-              <ul className="space-y-1">
-                {g.rows.slice(0, PER_GROUP).map((item) => (
-                  <li key={item.key} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">{item.who}</p>
-                      <p className="truncate text-xs text-muted-foreground">{item.what}</p>
-                    </div>
-                    {canAsk && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => ask(item)}
-                        className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
-                      >
-                        Preparar mensagem
-                      </button>
-                    )}
-                    {item.conversationId && (
-                      <Link
-                        href={`/inbox?c=${item.conversationId}`}
-                        aria-label={`Abrir conversa com ${item.who}`}
-                        className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      >
-                        <ChevronRight className="size-4" />
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+      {items.length > 0 && (
+        <ul className="border-t border-border py-1">
+          {shown.map((item) => (
+            <li key={item.key} className="group flex items-center gap-2 px-3 py-1 hover:bg-muted/50">
+              <span className="w-[5.5rem] shrink-0 text-[11px] font-medium text-muted-foreground">{item.kind}</span>
+              <p className="min-w-0 flex-1 truncate text-sm">
+                <span className="font-medium text-foreground">{item.who}</span>
+                {item.what && <span className="text-muted-foreground"> · {item.what}</span>}
+              </p>
+              {canAsk && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => ask(item)}
+                  className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium text-primary opacity-70 group-hover:opacity-100 hover:bg-primary/10 disabled:opacity-40"
+                >
+                  Preparar
+                </button>
+              )}
+              {item.conversationId && (
+                <Link
+                  href={`/inbox?c=${item.conversationId}`}
+                  aria-label={`Abrir conversa com ${item.who}`}
+                  className="shrink-0 rounded-md p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              )}
+            </li>
           ))}
-        </div>
+          {items.length > SHOWN && (
+            <li className="px-3 py-1">
+              <button type="button" onClick={() => setAll((v) => !v)} className="text-xs font-medium text-primary hover:underline">
+                {all ? "Mostrar menos" : `Ver mais ${items.length - SHOWN}`}
+              </button>
+            </li>
+          )}
+        </ul>
       )}
     </section>
   );

@@ -2,10 +2,10 @@
 // github.com/NorbertBodziony/bloub, src/plush/tint.ts and slices.ts).
 //
 // A plush body is a grey felt photo per shape (public/aglabs/plush),
-// tinted to the chosen color once per (shape, color) on a canvas and
-// kept as an object URL: nothing is filtered while rendering, so a
-// still avatar costs one <image>. The eyes are a felt pad laid on each
-// eye capsule in slices, never stretched (stretched felt streaks).
+// tinted by an SVG feComponentTransfer whose tables are bloub's tint ramp:
+// the same colors as bloub's canvas tint, with nothing to repaint or encode
+// when the color changes. The eyes are a felt pad laid on each eye capsule
+// in slices, never stretched (stretched felt streaks).
 import { PAD_K } from "./avatar-data";
 
 export const PLUSH_BASE = "/aglabs/plush";
@@ -35,78 +35,65 @@ export function tintRamp(hex: string): Uint8ClampedArray {
   return out;
 }
 
-// Small LRU of tinted bodies. The studio tints every shape in the chosen
-// color, so clicking through colors would otherwise pile up blobs.
-const MAX_BODIES = 48;
-interface Body {
-  pending: Promise<string>;
-  url: string | null;
-}
-const bodies = new Map<string, Body>();
-const keyOf = (file: string, hex: string) => `${file} ${hex.toLowerCase()}`;
+// Bodies are tinted by the SVG filter built from tintTable: a color change
+// swaps a few numbers, never reloads or repaints an image. The grey bodies
+// and the pads are fetched once and shared by every avatar.
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`plush: missing ${src}`));
-    img.src = src;
-  });
-}
+/** Points of the transfer table: the ramp is smooth, 32 straight runs follow it closely. */
+const TABLE_POINTS = 33;
+const tables = new Map<string, { r: string; g: string; b: string }>();
 
-async function paint(file: string, hex: string): Promise<string> {
-  const img = await loadImage(`${PLUSH_BASE}/${file}.webp`);
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("plush: no 2d context");
-  ctx.drawImage(img, 0, 0);
-  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const ramp = tintRamp(hex);
-  const px = data.data;
-  // The body is grey (R = G = B), so red alone indexes the ramp.
-  for (let i = 0; i < px.length; i += 4) {
-    const g = px[i] * 3;
-    px[i] = ramp[g];
-    px[i + 1] = ramp[g + 1];
-    px[i + 2] = ramp[g + 2];
+/** feFuncR/G/B tableValues that turn a grey body into `hex` (the ramp, sampled). */
+export function tintTable(hex: string): { r: string; g: string; b: string } {
+  const key = hex.toLowerCase();
+  const hit = tables.get(key);
+  if (hit) return hit;
+  const ramp = tintRamp(key);
+  const cols: [string[], string[], string[]] = [[], [], []];
+  for (let i = 0; i < TABLE_POINTS; i++) {
+    const g = Math.round((i / (TABLE_POINTS - 1)) * 255);
+    for (let c = 0; c < 3; c++) cols[c].push((ramp[g * 3 + c] / 255).toFixed(4).replace(/0+$/, "").replace(/\.$/, ""));
   }
-  ctx.putImageData(data, 0, 0);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
-  if (!blob) throw new Error("plush: encode failed");
-  return URL.createObjectURL(blob);
+  const out = { r: cols[0].join(" "), g: cols[1].join(" "), b: cols[2].join(" ") };
+  if (tables.size >= 64) tables.delete(tables.keys().next().value as string);
+  tables.set(key, out);
+  return out;
 }
 
-/** The tinted body if it is already painted, to render without a flash. */
-export function readyBody(file: string, hex: string): string | null {
-  return bodies.get(keyOf(file, hex))?.url ?? null;
+export const bodyUrl = (file: string) => `${PLUSH_BASE}/${file}.webp`;
+export const padUrl = (axis: "x" | "y") => `${PLUSH_BASE}/pad-${axis}.webp`;
+
+const ready = new Set<string>();
+const loading = new Map<string, Promise<void>>();
+
+function fetchImage(url: string): Promise<void> {
+  const hit = loading.get(url);
+  if (hit) return hit;
+  const img = new Image();
+  img.decoding = "async";
+  img.src = url;
+  const pending = img
+    .decode()
+    .then(() => {
+      ready.add(url);
+    })
+    .catch(() => {
+      // Not cached: the next avatar tries again.
+      loading.delete(url);
+      throw new Error(`plush: missing ${url}`);
+    });
+  loading.set(url, pending);
+  return pending;
 }
 
-/** Object URL of `file` tinted to `hex`, painted once. Browser only. */
-export function tintedBody(file: string, hex: string): Promise<string> {
-  const key = keyOf(file, hex);
-  const hit = bodies.get(key);
-  if (hit) {
-    bodies.delete(key);
-    bodies.set(key, hit);
-    return hit.pending;
-  }
-  const body: Body = { pending: paint(file, hex), url: null };
-  body.pending.then(
-    (url) => (body.url = url),
-    // A failure is not cached: the next render tries again.
-    () => bodies.delete(key)
-  );
-  bodies.set(key, body);
-  while (bodies.size > MAX_BODIES) {
-    const [oldKey, old] = bodies.entries().next().value as [string, Body];
-    bodies.delete(oldKey);
-    // Painted <image>s keep their pixels after the URL is revoked.
-    void old.pending.then(URL.revokeObjectURL, () => undefined);
-  }
-  return body.pending;
+/** Whether a Pelúcia body and its eye pads are decoded, so it can show at once. */
+export function plushReady(file: string): boolean {
+  return ready.has(bodyUrl(file)) && ready.has(padUrl("x")) && ready.has(padUrl("y"));
+}
+
+/** Fetches and decodes a body and the pads. Browser only. */
+export function loadPlush(file: string): Promise<void> {
+  return Promise.all([fetchImage(bodyUrl(file)), fetchImage(padUrl("x")), fetchImage(padUrl("y"))]).then(() => undefined);
 }
 
 export interface PadPiece {

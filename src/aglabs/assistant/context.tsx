@@ -16,10 +16,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_LOOK, normalizeLook, type AssistantLook } from "./look";
 
+/** Onboarding steps the admin went through (migration 9010). */
+export type OnboardingStep = "empresa" | "whatsapp" | "ia";
+
 export interface AssistantProfile extends AssistantLook {
   businessSummary: string;
   goals: string[];
   onboardingCompletedAt: string | null;
+  onboardingDone: OnboardingStep[];
 }
 
 interface AssistantContextValue {
@@ -37,6 +41,7 @@ const DEFAULT_PROFILE: AssistantProfile = {
   businessSummary: "",
   goals: [],
   onboardingCompletedAt: null,
+  onboardingDone: [],
 };
 
 const AssistantContext = createContext<AssistantContextValue>({
@@ -55,7 +60,11 @@ interface Row {
   business_summary: string | null;
   goals: string[] | null;
   onboarding_completed_at: string | null;
+  onboarding_done: string[] | null;
 }
+
+const STEPS: readonly string[] = ["empresa", "whatsapp", "ia"];
+const COLUMNS = "name, shape, eyes, color, finish, business_summary, goals, onboarding_completed_at, onboarding_done";
 
 function fromRow(row: Row): AssistantProfile {
   return {
@@ -63,6 +72,7 @@ function fromRow(row: Row): AssistantProfile {
     businessSummary: row.business_summary ?? "",
     goals: row.goals ?? [],
     onboardingCompletedAt: row.onboarding_completed_at,
+    onboardingDone: (row.onboarding_done ?? []).filter((s): s is OnboardingStep => STEPS.includes(s)),
   };
 }
 
@@ -76,6 +86,7 @@ function toRow(patch: Partial<AssistantProfile>): Record<string, unknown> {
   if (patch.businessSummary !== undefined) row.business_summary = patch.businessSummary || null;
   if (patch.goals !== undefined) row.goals = patch.goals;
   if (patch.onboardingCompletedAt !== undefined) row.onboarding_completed_at = patch.onboardingCompletedAt;
+  if (patch.onboardingDone !== undefined) row.onboarding_done = patch.onboardingDone;
   return row;
 }
 
@@ -93,7 +104,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     void (async () => {
       const { data, error } = await createClient()
         .from("aglabs_assistant")
-        .select("name, shape, eyes, color, finish, business_summary, goals, onboarding_completed_at")
+        .select(COLUMNS)
         .eq("account_id", accountId)
         .maybeSingle();
       if (cancelled) return;
@@ -125,7 +136,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const { data, error } = await createClient()
         .from("aglabs_assistant")
         .upsert({ account_id: accountId, ...toRow(patch) }, { onConflict: "account_id" })
-        .select("name, shape, eyes, color, finish, business_summary, goals, onboarding_completed_at")
+        .select(COLUMNS)
         .single();
       if (error) throw error;
       setState({ accountId, profile: fromRow(data as Row), exists: true });

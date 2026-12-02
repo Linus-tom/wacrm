@@ -1,7 +1,7 @@
 // AG LABS: the assistant's look (#35). Shapes and faces come from bloub
-// (avatar-data.ts), the same geometry OpenBot uses: Plano draws the
-// outline in a solid color, Pelúcia lays a tinted felt body over it.
-// Values match the CHECKs in migration 9008.
+// (avatar-data.ts), the same geometry OpenBot uses, plus open-bot-avatar's
+// speech bubble: Plano draws the outline in a solid color, Pelúcia lays a
+// tinted felt body over it. Values match the CHECKs in migration 9010.
 import { EYE_IDS, SHAPE_PATHS, type EyesId, type ShapeId } from "./avatar-data";
 
 export type { EyesId, ShapeId };
@@ -53,6 +53,7 @@ export const COLORS: { value: string; label: string }[] = [
 
 export const SHAPES: { id: ShapeId; label: string }[] = [
   { id: "squircle", label: "Quadrado" },
+  { id: "bubble", label: "Balão" },
   { id: "circle", label: "Círculo" },
   { id: "pebble", label: "Seixo" },
   { id: "capsule", label: "Cápsula" },
@@ -69,22 +70,21 @@ export const SHAPES: { id: ShapeId; label: string }[] = [
 
 const EYE_LABELS: Record<EyesId, string> = {
   oval: "Atento",
-  neutral: "Neutro",
   round: "Surpreso",
   wide: "Animado",
   happy: "Feliz",
   laugh: "Rindo",
-  angry: "Bravo",
   sad: "Triste",
-  scared: "Assustado",
   suspicious: "Desconfiado",
   confused: "Confuso",
   curious: "Curioso",
-  proud: "Orgulhoso",
   shy: "Tímido",
   bored: "Entediado",
   sleepy: "Sonolento",
 };
+
+/** Faces no longer offered, now the hover pose of their twin (migration 9010). */
+const RETIRED_EYES: Record<string, EyesId> = { neutral: "oval", proud: "happy", angry: "laugh", scared: "wide" };
 
 export const EYES: { id: EyesId; label: string }[] = EYE_IDS.map((id) => ({ id, label: EYE_LABELS[id] }));
 
@@ -98,7 +98,11 @@ export function normalizeLook(raw: Partial<Record<keyof AssistantLook, unknown>>
   return {
     name: name || DEFAULT_LOOK.name,
     shape: isShape(raw?.shape) ? raw.shape : DEFAULT_LOOK.shape,
-    eyes: isEyes(raw?.eyes) ? raw.eyes : DEFAULT_LOOK.eyes,
+    eyes: isEyes(raw?.eyes)
+      ? raw.eyes
+      : typeof raw?.eyes === "string" && Object.hasOwn(RETIRED_EYES, raw.eyes)
+        ? RETIRED_EYES[raw.eyes]
+        : DEFAULT_LOOK.eyes,
     color,
     finish: raw?.finish === "flat" ? "flat" : "plush",
   };
