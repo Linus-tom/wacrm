@@ -157,7 +157,7 @@ export function AssistantChat({
             (draft ? (
               // aria-busy on the list keeps screen readers from reading
               // every piece; the whole answer is read once it is done.
-              <Rich text={draft} />
+              <Rich text={tidyDraft(draft)} />
             ) : (
               <Thinking name={profile.name} />
             ))}
@@ -217,6 +217,15 @@ export function AssistantChat({
       </div>
     </div>
   );
+}
+
+/** A reply still being written: a bold opened but not yet closed would
+ *  show its asterisks until the closing pair arrives. */
+export function tidyDraft(text: string): string {
+  const marks = text.split("**").length - 1;
+  if (marks % 2 === 0) return text;
+  const cut = text.lastIndexOf("**");
+  return text.slice(0, cut) + text.slice(cut + 2);
 }
 
 function Thinking({ name }: { name: string }) {
