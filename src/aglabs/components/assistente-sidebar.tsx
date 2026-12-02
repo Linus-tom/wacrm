@@ -6,7 +6,7 @@
 // collapses into a rail of icons and avatars, Rakazo style: the logo gives
 // way to the expand button. The choice is kept per device. The mobile
 // drawer always shows the full menu.
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -23,11 +23,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ASSISTENTE_BOTTOM_NAV, ASSISTENTE_NAV, type AssistenteNavItem } from "@/aglabs/nav";
+import { ASSISTENTE_BOTTOM_NAV, ASSISTENTE_NAV, isRouteWithin, type AssistenteNavItem } from "@/aglabs/nav";
 import { UiModeMenuItem } from "./ui-mode-menu-item";
 import { AgentsNav } from "./assistant-nav";
 import { RailTip } from "./rail-tip";
 import { Wordmark } from "./wordmark";
+import { BRAND_NAME } from "@/aglabs/brand";
+import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 
 const COLLAPSED_KEY = "aglabs-sidebar-collapsed";
 const COLLAPSED_EVENT = "aglabs-sidebar-change";
@@ -69,36 +71,15 @@ const ITEM_RAIL = "lg:mx-auto lg:size-10 lg:justify-center lg:gap-0 lg:p-0";
 export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const closeButton = useMobileSidebar(open, onClose);
   const { profile, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   const [collapsed, toggle] = useSidebarCollapsed();
   // Animate the width only when the user toggles, never on page load.
   const [animate, setAnimate] = useState(false);
 
-  // Same drawer behavior as upstream's sidebar: close on navigation, lock
-  // the page scroll and close on Escape while open (mobile only).
-  useEffect(() => {
-    onClose?.();
-    // Only the route drives this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose?.();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
   const isActive = (item: AssistenteNavItem) =>
-    pathname === item.href || pathname.startsWith(`${item.href}/`) || !!item.also?.some((p) => pathname.startsWith(p));
+    isRouteWithin(pathname, item.href) || !!item.also?.some((route) => isRouteWithin(pathname, route));
 
   const navLink = (item: AssistenteNavItem) => {
     const active = isActive(item);
@@ -109,7 +90,7 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
           <Link
             href={item.href}
             aria-label={collapsed ? item.label : undefined}
-            aria-current={active ? "page" : undefined}
+            aria-current={pathname === item.href ? "page" : active ? "location" : undefined}
             className={cn(
               ITEM,
               collapsed && ITEM_RAIL,
@@ -136,7 +117,8 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
     <>
       <button
         type="button"
-        aria-label={t("closeMenu")}
+        aria-hidden="true"
+        tabIndex={-1}
         onClick={onClose}
         className={cn(
           "fixed inset-0 z-30 bg-background/70 backdrop-blur-sm transition-opacity lg:hidden",
@@ -145,21 +127,23 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
       />
 
       <aside
+        id="wacrm-sidebar"
         aria-label={t("primaryNav")}
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col overflow-hidden whitespace-nowrap border-r border-border bg-card",
           "transition-transform duration-200 ease-out will-change-transform",
-          open ? "translate-x-0" : "-translate-x-full",
+          open ? "translate-x-0" : "invisible -translate-x-full lg:visible",
           "lg:static lg:z-0 lg:translate-x-0",
           animate ? "lg:transition-[width]" : "lg:transition-none",
-          collapsed ? "lg:w-[68px]" : "lg:w-60"
+          collapsed ? "lg:w-[68px]" : "lg:w-60",
+          "motion-reduce:transition-none"
         )}
       >
         <TooltipProvider delay={250}>
           <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
             <Link
               href="/inicio"
-              aria-label={t("title")}
+              aria-label={BRAND_NAME}
               className={cn("flex min-w-0 flex-1 items-center px-1.5", collapsed && "lg:hidden")}
             >
               <Wordmark height={26} />
@@ -182,6 +166,7 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
               </button>
             </RailTip>
             <button
+              ref={closeButton}
               type="button"
               onClick={onClose}
               aria-label={t("closeMenu")}

@@ -43,8 +43,6 @@ export interface ChatMessage {
 interface ChatContextValue {
   messages: ChatMessage[];
   busy: boolean;
-  open: boolean;
-  setOpen: (open: boolean) => void;
   /** `focus`: a conversation the assistant should read before answering. */
   send: (text: string, opts?: { focus?: { conversationId: string } }) => Promise<void>;
   /** Resolves true when the card was applied. */
@@ -198,7 +196,6 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
     messages: [],
   });
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
   const messagesRef = useRef<ChatMessage[]>([]);
 
   // Load this person's conversation once the account is known.
@@ -240,7 +237,6 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
       const userMsg: ChatMessage = { id: newId(), role: "user", content };
       const history = [...messagesRef.current.filter((m) => !m.error), userMsg];
       update((prev) => [...prev, userMsg]);
-      setOpen(true);
       setBusy(true);
       try {
         const turns: ChatTurn[] = history.slice(-TURNS_SENT).map((m) => ({ role: m.role, content: turnText(m) }));
@@ -333,8 +329,8 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => update(() => []), [update]);
 
   const value = useMemo<ChatContextValue>(
-    () => ({ messages, busy, open, setOpen, send, confirm, dismiss, reset }),
-    [messages, busy, open, send, confirm, dismiss, reset]
+    () => ({ messages, busy, send, confirm, dismiss, reset }),
+    [messages, busy, send, confirm, dismiss, reset]
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

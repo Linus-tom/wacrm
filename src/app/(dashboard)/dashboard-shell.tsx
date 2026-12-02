@@ -12,7 +12,6 @@ import { BrowserNotificationsListener } from "@/components/notifications/browser
 // AG LABS: Assistente / Avançado mode (src/aglabs).
 import { UiModeProvider, useUiMode } from "@/aglabs/ui-mode";
 import { AssistenteSidebar } from "@/aglabs/components/assistente-sidebar";
-import { AssistantDock } from "@/aglabs/components/assistant-dock";
 import { AssistantProvider } from "@/aglabs/assistant/context";
 import { AssistantChatProvider } from "@/aglabs/assistant/chat";
 import { OnboardingGate, ONBOARDING_PATH } from "@/aglabs/components/onboarding-gate";
@@ -72,8 +71,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       ) : (
         <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       )}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <Header onOpenSidebar={() => setSidebarOpen(true)} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden" inert={sidebarOpen}>
+        <Header onOpenSidebar={() => setSidebarOpen(true)} sidebarOpen={sidebarOpen} />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           {/* Above every page: writes are being rejected and here's why.
@@ -95,7 +94,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <AssistantChatProvider>
         <UiModeProvider>
           <DashboardShellInner>{children}</DashboardShellInner>
-          <AssistantDock />
           <OnboardingGate />
         </UiModeProvider>
         </AssistantChatProvider>

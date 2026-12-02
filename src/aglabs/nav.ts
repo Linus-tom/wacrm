@@ -21,7 +21,7 @@ export interface AssistenteNavItem {
 }
 
 export const ASSISTENTE_NAV: AssistenteNavItem[] = [
-  { href: "/inicio", label: "Início", icon: Home },
+  { href: "/inicio", label: "Início", icon: Home, also: ["/dashboard"] },
   { href: "/inbox", label: "Conversas", icon: MessageSquare },
   { href: "/contacts", label: "Contatos", icon: Users },
   { href: "/pipelines", label: "Funil", icon: GitBranch },
@@ -38,10 +38,27 @@ export const ASSISTENTE_BOTTOM_NAV: AssistenteNavItem[] = [
   { href: "/settings", label: "Configurações", icon: Settings },
 ];
 
-export const ASSISTENTE_TITLES: Record<string, string> = {
+const ASSISTENTE_TITLES: Record<string, string> = {
   "/inicio": "Início",
-  "/assistente": "Assistente",
   "/assistente/conectar": "Conectar IA",
+  "/assistente": "Assistente",
   "/automacoes": "Automações",
   "/agente": "Agente de atendimento",
+  "/dashboard": "Visão geral",
+  "/inbox": "Conversas",
+  "/contacts": "Contatos",
+  "/pipelines": "Funil",
+  "/broadcasts": "Campanhas",
+  "/automations": "Automações",
+  "/flows": "Fluxos",
+  "/agents": "Agentes de atendimento",
+  "/settings": "Configurações",
 };
+
+export function isRouteWithin(pathname: string, route: string): boolean {
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+export function assistenteTitle(pathname: string): string | undefined {
+  return Object.entries(ASSISTENTE_TITLES).find(([route]) => isRouteWithin(pathname, route))?.[1];
+}
