@@ -116,7 +116,7 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
               active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
-            <item.icon className="size-4 shrink-0" />
+            <item.icon className={cn("size-4 shrink-0", collapsed && "lg:size-5")} />
             <span className={cn("flex-1 truncate", collapsed && "lg:hidden")}>{item.label}</span>
             {unread && (
               <span
@@ -178,7 +178,7 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
                   collapsed && "lg:mx-auto"
                 )}
               >
-                <PanelLeft className="size-[18px]" />
+                <PanelLeft className={cn("size-[18px]", collapsed && "lg:size-5")} />
               </button>
             </RailTip>
             <button

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat, type ChatAction, type ChatMessage } from "@/aglabs/assistant/chat";
 import type { AssistantAction, AutomationStep, AutomationTrigger } from "@/aglabs/assistant/protocol";
-import { AssistantAvatar } from "./assistant-avatar";
+import { AssistantAvatar, AVATAR_HERO_SIZE } from "./assistant-avatar";
 import { SalesBriefing } from "./sales-briefing";
 
 const SUGGESTIONS = [
@@ -50,7 +50,7 @@ export function AssistantChat({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2">
         {messages.length === 0 && variant === "page" && (
           <div className="flex flex-col items-center gap-3 pt-[8vh] text-center">
-            <AssistantAvatar size={56} decorative />
+            <AssistantAvatar size={AVATAR_HERO_SIZE} decorative />
             <div className="space-y-0.5">
               <p className="text-lg font-semibold text-foreground">Oi, eu sou {profile.name}.</p>
               <p className="text-sm text-muted-foreground">

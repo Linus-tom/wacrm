@@ -16,6 +16,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { TOM_AI_PATH } from "@/aglabs/ai/setup-paths";
 import { parseAction, type AssistantAction, type ChatTurn } from "./protocol";
 
 export type ActionStatus = "pending" | "running" | "done" | "dismissed";
@@ -83,6 +84,10 @@ function turnText(m: ChatMessage): string {
   return `${m.content}\n${notes.join("\n")}`;
 }
 
+const CONNECT_LABEL = "Conectar a IA";
+const CONNECT_HELP = "Para eu funcionar, um administrador precisa conectar a IA da empresa.";
+const TOM_CONNECT_ACTION = { kind: "open", href: TOM_AI_PATH, label: CONNECT_LABEL } as const;
+
 const STATUSES = new Set<ActionStatus>(["pending", "running", "done", "dismissed"]);
 
 function newActionId(): string {
@@ -101,7 +106,7 @@ export function newActions(actions: AssistantAction[]): ChatAction[] {
  * the panel. A card left "running" by a closed tab goes back to pending;
  * applying it again returns the item if it was already created.
  */
-export function restoreMessages(raw: unknown): ChatMessage[] {
+export function restoreMessages(raw: unknown, canConnect = true): ChatMessage[] {
   if (!Array.isArray(raw)) return [];
   const out: ChatMessage[] = [];
   for (const m of raw) {
@@ -109,10 +114,16 @@ export function restoreMessages(raw: unknown): ChatMessage[] {
     const r = m as Record<string, unknown>;
     if (typeof r.id !== "string" || typeof r.content !== "string") continue;
     if (r.role !== "user" && r.role !== "assistant") continue;
+    let connecting = false;
     const actions = Array.isArray(r.actions)
       ? (r.actions as unknown[]).flatMap((a): ChatAction[] => {
           const x = a as Record<string, unknown> | null;
-          const action = parseAction(x?.action);
+          const prior = x?.action as { kind?: unknown; href?: unknown; label?: unknown } | undefined;
+          const needsConnection = r.error === true && r.role === "assistant" && prior?.kind === "open" &&
+            prior.label === CONNECT_LABEL && (prior.href === "/agente" || prior.href === TOM_AI_PATH);
+          if (needsConnection) connecting = true;
+          if (needsConnection && !canConnect) return [];
+          const action = needsConnection ? TOM_CONNECT_ACTION : parseAction(x?.action);
           if (!x || !action) return [];
           const status = STATUSES.has(x.status as ActionStatus) ? (x.status as ActionStatus) : "pending";
           const href = typeof x.href === "string" && x.href.startsWith("/") && !x.href.startsWith("//") ? x.href : undefined;
@@ -127,7 +138,7 @@ export function restoreMessages(raw: unknown): ChatMessage[] {
           ];
         })
       : undefined;
-    out.push({ id: r.id, role: r.role, content: r.content, actions, error: r.error === true });
+    out.push({ id: r.id, role: r.role, content: connecting ? CONNECT_HELP : r.content, actions, error: r.error === true });
   }
   return out;
 }
@@ -179,7 +190,7 @@ const DONE_TOAST: Record<AssistantAction["kind"], string | null> = {
 };
 
 export function AssistantChatProvider({ children }: { children: ReactNode }) {
-  const { accountId, user } = useAuth();
+  const { accountId, user, canEditSettings } = useAuth();
   const key = accountId && user?.id ? `aglabs-assistant-chat:${accountId}:${user.id}` : null;
   const [store, setStore] = useState<{ key: string | null; messages: ChatMessage[] }>({
     key: null,
@@ -194,12 +205,12 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
     if (!key) return;
     let saved: ChatMessage[] = [];
     try {
-      saved = restoreMessages(JSON.parse(localStorage.getItem(key) ?? "[]"));
+      saved = restoreMessages(JSON.parse(localStorage.getItem(key) ?? "[]"), canEditSettings);
     } catch {
       saved = [];
     }
     setStore({ key, messages: saved });
-  }, [key]);
+  }, [key, canEditSettings]);
 
   const messages = useMemo(() => (store.key === key ? store.messages : []), [store, key]);
   messagesRef.current = messages;
@@ -245,9 +256,8 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
               id: newId(),
               role: "assistant",
               error: true,
-              content:
-                "Para eu funcionar, preciso de uma IA conectada. Um administrador conecta no agente de atendimento (barra lateral, abaixo de mim), com a assinatura do ChatGPT ou uma chave de API (OpenAI, Anthropic ou OpenRouter).",
-              actions: newActions([{ kind: "open", href: "/agente", label: "Conectar a IA" }]),
+              content: CONNECT_HELP,
+              actions: canEditSettings ? newActions([TOM_CONNECT_ACTION]) : [],
             },
           ]);
           return;
@@ -279,7 +289,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [busy, update]
+    [busy, update, canEditSettings]
   );
 
   const setActionStatus = useCallback(

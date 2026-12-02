@@ -216,7 +216,7 @@ export function Onboarding() {
               {left.length > 0 && (
                 <li>
                   • Ficou para depois: {left.map((s) => (s === "whatsapp" ? "conectar o WhatsApp" : "conectar a IA")).join(" e ")}. O
-                  WhatsApp fica em Configurações e a IA no agente de atendimento, na barra lateral.
+                  Você pode retomar pelo aviso no Início.
                 </li>
               )}
             </ul>
@@ -251,7 +251,7 @@ export function Onboarding() {
 const TITLES: Record<Step, (name: string, company: string) => string> = {
   empresa: (name) => `Oi, eu me chamo ${name}! Qual é a sua empresa?`,
   whatsapp: () => "Vamos conectar o seu WhatsApp",
-  ia: () => "Agora, a inteligência do atendimento",
+  ia: () => "Vamos conectar a IA",
   pronto: (_name, company) => (company ? `Tudo pronto, ${company}!` : "Tudo pronto!"),
 };
 

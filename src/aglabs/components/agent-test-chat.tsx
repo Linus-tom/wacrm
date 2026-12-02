@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUp, Loader2, Plus, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AgentAvatar } from "./assistant-avatar";
+import { AgentAvatar, AVATAR_HERO_SIZE } from "./assistant-avatar";
 
 export interface TestTurn {
   role: "user" | "assistant";
@@ -77,7 +77,7 @@ export function AgentTestChat({
       <div ref={scroll} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2">
         {turns.length === 0 && (
           <div className="flex flex-col items-center gap-3 pt-[8vh] text-center">
-            <AgentAvatar size={64} />
+            <AgentAvatar size={AVATAR_HERO_SIZE} />
             <div className="space-y-0.5">
               <p className="text-lg font-semibold text-foreground">Oi! Me teste como se fosse um cliente.</p>
               <p className="max-w-md text-sm text-muted-foreground">

@@ -65,6 +65,7 @@ export function AiConnect({
   compact?: boolean;
 }) {
   const { accountId } = useAuth();
+  const [loadFailed, setLoadFailed] = useState(false);
   const [config, setConfig] = useState<AiConfigState | null>(null);
   const [chat, setChat] = useState<ChatGptInfo | null>(null);
   const [editing, setEditing] = useState(false);
@@ -90,12 +91,18 @@ export function AiConnect({
     return next;
   }, []);
 
-  useEffect(() => {
-    load().catch((err) => {
-      console.error("[aglabs/ai-connect] load failed", err);
-      setConfig({ configured: false });
-    });
+  const loadOrShowError = useCallback(async () => {
+    setLoadFailed(false);
+    try {
+      await load();
+    } catch {
+      setLoadFailed(true);
+    }
   }, [load]);
+
+  useEffect(() => {
+    void loadOrShowError();
+  }, [loadOrShowError]);
 
   // Kept in a ref so a parent that re-renders doesn't restart the polling.
   const onConnectedRef = useRef(onConnected);
@@ -109,25 +116,19 @@ export function AiConnect({
     setSignin("idle");
     setApiKey("");
     setEditing(false);
-    await load().catch(() => undefined);
+    await loadOrShowError();
     toast.success("IA conectada");
     onConnectedRef.current?.();
-  }, [accountId, load]);
+  }, [accountId, loadOrShowError]);
 
   // The browser asks the server, which asks OpenAI once per call.
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
   useEffect(() => {
     if (signin !== "waiting" || !device) return;
+    let stopped = false;
     let delay = device.intervalMs;
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
-      if (!live.current) return;
+      if (stopped) return;
       if (Date.now() > device.expiresAt) return setSignin("expired");
       try {
         const res = await fetch("/api/aglabs/ai/chatgpt", {
@@ -136,7 +137,7 @@ export function AiConnect({
           body: JSON.stringify({ action: "poll", ticket: device.ticket }),
         });
         const data = await res.json().catch(() => null);
-        if (!live.current) return;
+        if (stopped) return;
         if (res.ok && data?.status === "connected") return void connected();
         if (data?.status === "expired") return setSignin("expired");
         if (!res.ok) {
@@ -147,10 +148,13 @@ export function AiConnect({
       } catch {
         // offline for a moment: keep waiting
       }
-      timer = setTimeout(tick, delay);
+      if (!stopped) timer = setTimeout(tick, delay);
     };
     timer = setTimeout(tick, delay);
-    return () => clearTimeout(timer);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [signin, device, connected]);
 
   const start = async () => {
@@ -213,6 +217,15 @@ export function AiConnect({
       setSaving(false);
     }
   };
+
+  if (loadFailed) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        Não consegui carregar a conexão da IA.
+        <Button type="button" variant="outline" size="sm" onClick={loadOrShowError}>Tentar de novo</Button>
+      </div>
+    );
+  }
 
   if (!config) {
     return (

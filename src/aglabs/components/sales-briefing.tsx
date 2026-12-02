@@ -68,7 +68,7 @@ function subscribeDismiss(cb: () => void) {
  *  speech bubble above it. A pending setup comes first. It floats
  *  (absolute, placed by the caller), so showing or closing it never moves
  *  the page. Closed until tomorrow with ×. */
-export function TomSpeech({ className, setup }: { className?: string; setup?: string | null }) {
+export function TomSpeech({ className, setup }: { className?: string; setup?: { text: string; href: string } | null }) {
   const { accountId } = useAuth();
   const { data } = useSalesInsights();
   const dismissed = useSyncExternalStore(
@@ -83,7 +83,7 @@ export function TomSpeech({ className, setup }: { className?: string; setup?: st
     },
     () => true
   );
-  const text = setup || (data ? speechText(data) : null);
+  const text = setup?.text || (data ? speechText(data) : null);
   if (!text || dismissed || !accountId) return null;
 
   const close = () => {
@@ -115,7 +115,7 @@ export function TomSpeech({ className, setup }: { className?: string; setup?: st
     >
       <span>{text}</span>
       <Link
-        href={setup ? "/bem-vindo" : "/assistente"}
+        href={setup?.href ?? "/assistente"}
         className="shrink-0 rounded-lg px-2 py-1 font-medium text-primary hover:bg-primary/10"
       >
         {setup ? "Continuar" : "Ver"}

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AiKnowledgeCard } from "@/components/settings/ai-knowledge";
 import { cn } from "@/lib/utils";
 import { AGENT_STEPS, isConnected, type AgentState, type AgentStep } from "@/aglabs/agent/use-agent";
-import { AgentAvatar } from "./assistant-avatar";
+import { AgentAvatar, AVATAR_HERO_SIZE } from "./assistant-avatar";
 import { AiConnect } from "./ai-connect";
 import { HandoffSelect } from "./agent-controls";
 
@@ -86,7 +86,7 @@ export function AgentSetup({
       </div>
 
       <div className="flex flex-col items-center gap-4 text-center">
-        <AgentAvatar size={88} state={saving ? "working" : "idle"} />
+        <AgentAvatar size={AVATAR_HERO_SIZE} state={saving ? "working" : "idle"} />
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{TITLES[step]}</h1>
         <p className="max-w-md text-muted-foreground">{SUBTITLES[step]}</p>
       </div>

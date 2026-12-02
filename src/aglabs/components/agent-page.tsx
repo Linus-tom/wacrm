@@ -75,13 +75,13 @@ export function AgentPage() {
     );
   }
 
-  const autoReply = isConnected(config) && config.auto_reply_enabled === true;
+  const autoReply = isConnected(config) && config.is_active === true && config.auto_reply_enabled === true;
   const handoffId = config.handoff_agent_id ?? "";
   const handoffMember = members.find((m) => m.user_id === handoffId);
   const handoffLabel = !handoffId ? "a fila da equipe" : handoffMember ? memberLabel(handoffMember) : "um atendente";
 
   return (
-    <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0 sm:-m-6 sm:h-[calc(100%+3rem)]">
+    <div className="relative -m-4 flex h-[calc(100%+2rem)] min-h-0 sm:-m-6 sm:h-[calc(100%+3rem)]">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 px-4 pt-3 sm:px-6">
           <button
@@ -147,7 +147,7 @@ export function AgentPage() {
       </div>
 
       {panel && (
-        <aside className="flex w-full shrink-0 flex-col border-l border-border bg-background sm:w-[320px]">
+        <aside className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background sm:static sm:z-auto sm:w-[320px] sm:shrink-0 sm:border-l sm:border-border">
           <AgentSettings agent={agent} accountId={accountId} onClose={() => setPanel(false)} />
         </aside>
       )}

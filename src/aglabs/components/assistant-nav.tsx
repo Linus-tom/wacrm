@@ -14,9 +14,10 @@ import { RailTip } from "./rail-tip";
 export function AgentsNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { profile } = useAssistant();
   const pathname = usePathname();
+  const size = collapsed ? 34 : 30;
   const rows = [
-    { href: "/assistente", name: profile.name, avatar: <AssistantAvatar size={30} decorative /> },
-    { href: "/agente", name: profile.agent.name, avatar: <AgentAvatar size={30} decorative /> },
+    { href: "/assistente", name: profile.name, avatar: <AssistantAvatar size={size} decorative /> },
+    { href: "/agente", name: profile.agent.name, avatar: <AgentAvatar size={size} decorative /> },
   ];
   return (
     <ul className="flex flex-col gap-0.5">

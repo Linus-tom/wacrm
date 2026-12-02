@@ -15,6 +15,8 @@ import { FACES, HOVER_FACE, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/
 import { DEFAULT_AGENT_LOOK, normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
 import { bodyUrl, loadPlush, padPieces, padUrl, plushReady, subscribePlush, tintTable } from "@/aglabs/assistant/plush";
 
+export const AVATAR_HERO_SIZE = 88;
+
 export type AvatarState = "idle" | "thinking" | "working" | "done";
 
 interface Props {

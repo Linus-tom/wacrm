@@ -41,6 +41,7 @@ export const ASSISTENTE_BOTTOM_NAV: AssistenteNavItem[] = [
 export const ASSISTENTE_TITLES: Record<string, string> = {
   "/inicio": "Início",
   "/assistente": "Assistente",
+  "/assistente/conectar": "Conectar IA",
   "/automacoes": "Automações",
   "/agente": "Agente de atendimento",
 };

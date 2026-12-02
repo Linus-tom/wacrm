@@ -67,3 +67,27 @@ describe("restoreMessages", () => {
     expect(out[0].actions?.[0].id).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
+
+describe("connection cards", () => {
+  const oldCard = {
+    id: "needs-key",
+    role: "assistant",
+    content: "Conecte no Atendimento.",
+    error: true,
+    actions: [{ id: "connect", action: { kind: "open", href: "/agente", label: "Conectar a IA" } }],
+  };
+
+  it("takes old connection cards to Tom rather than Atendimento", () => {
+    const [turn] = restoreMessages([oldCard]);
+    expect(turn.actions?.[0].action).toMatchObject({ href: "/assistente/conectar" });
+    expect(turn.content).not.toContain("Atendimento");
+  });
+
+  it("hides the connect button when the member cannot edit settings", () => {
+    expect(restoreMessages([oldCard], false)[0].actions).toEqual([]);
+  });
+
+  it("does not change an ordinary link to Atendimento in a successful answer", () => {
+    expect(restoreMessages([{ ...oldCard, error: false }])[0].actions?.[0].action).toMatchObject({ href: "/agente" });
+  });
+});

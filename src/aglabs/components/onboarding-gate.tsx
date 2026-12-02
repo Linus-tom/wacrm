@@ -11,10 +11,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
 import { useAssistant, type OnboardingStep } from "@/aglabs/assistant/context";
+import { getOnboardingStatus, ONBOARDING_PATH } from "@/aglabs/ai/setup-paths";
+import { loadAiConfigState } from "@/aglabs/agent/ai-config-client";
 import { useUiMode } from "@/aglabs/ui-mode";
 
-export const ONBOARDING_PATH = "/bem-vindo";
-export const ONBOARDING_STEPS: readonly OnboardingStep[] = ["empresa", "whatsapp", "ia"];
+export { ONBOARDING_PATH };
 const LATER_EVENT = "aglabs-onboarding-later";
 const SETUP_EVENT = "aglabs-setup-changed";
 
@@ -51,8 +52,9 @@ function readConnectionsShared(accountId: string): Promise<Connections> {
   if (shared?.key !== key) {
     const promise = readConnections(accountId);
     shared = { key, promise };
-    // a failed read is not kept: the next reader tries again
-    promise.catch(() => shared?.promise === promise && (shared = null));
+    // Deduplicate concurrent reads, not stale settings after navigating back.
+    const release = () => { if (shared?.promise === promise) shared = null; };
+    void promise.then(release, release);
   }
   return shared.promise;
 }
@@ -60,10 +62,9 @@ function readConnectionsShared(accountId: string): Promise<Connections> {
 async function readConnections(accountId: string): Promise<Connections> {
   const [wa, ai] = await Promise.all([
     createClient().from("whatsapp_config").select("status").eq("account_id", accountId).maybeSingle(),
-    fetch("/api/ai/config", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null),
+    loadAiConfigState(),
   ]);
+  if (wa.error) throw wa.error;
   return {
     whatsapp: wa.data?.status === "connected",
     ia: Boolean(ai?.configured && ai?.has_key),
@@ -72,7 +73,7 @@ async function readConnections(accountId: string): Promise<Connections> {
 
 /**
  * Which onboarding steps are done, from the settings themselves where they
- * live. `enabled` false skips the reads (members, finished onboarding).
+ * live. `enabled` false skips reads for other screens and members.
  */
 export function useSetupProgress(enabled = true) {
   const { accountId } = useAuth();
@@ -104,15 +105,20 @@ export function useSetupProgress(enabled = true) {
     whatsapp: current?.whatsapp ?? false,
     ia: current?.ia ?? false,
   };
-  const missing = ONBOARDING_STEPS.filter((s) => !done[s]);
-  return { loaded: profileLoaded && current !== null, done, missing };
+  const status = getOnboardingStatus({
+    completed: !!profile.onboardingCompletedAt,
+    companyDone: done.empresa,
+    whatsappConnected: done.whatsapp,
+    aiConnected: done.ia,
+  });
+  return { loaded: profileLoaded && current !== null, done, ...status };
 }
 
 /** Whether the onboarding is pending for this admin, and how to snooze it. */
-export function useOnboardingStatus() {
+export function useOnboardingStatus(enabled = true) {
   const { accountId, canManageMembers } = useAuth();
   const { loaded: profileLoaded, profile } = useAssistant();
-  const open = profileLoaded && canManageMembers && !profile.onboardingCompletedAt;
+  const open = enabled && profileLoaded && canManageMembers && profile.onboardingCompletedAt !== "unknown";
   const progress = useSetupProgress(open);
   const snoozed = useSyncExternalStore(
     subscribe,
@@ -143,13 +149,12 @@ export function OnboardingGate() {
   const router = useRouter();
   const pathname = usePathname();
   const { uiMode } = useUiMode();
-  const { pending, snoozed } = useOnboardingStatus();
+  const atHome = uiMode === "assistente" && pathname === "/inicio";
+  const { pending, snoozed, progress } = useOnboardingStatus(atHome);
 
   useEffect(() => {
-    if (pending && !snoozed && uiMode === "assistente" && pathname === "/inicio") {
-      router.replace(ONBOARDING_PATH);
-    }
-  }, [pending, snoozed, uiMode, pathname, router]);
+    if (atHome && pending && progress.autoStart && !snoozed) router.replace(ONBOARDING_PATH);
+  }, [pending, snoozed, atHome, progress.autoStart, router]);
 
   return null;
 }

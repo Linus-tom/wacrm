@@ -24,7 +24,7 @@ export function AssistantDock() {
 
   // Not over the characters' own screens: their chats and side panels
   // use that corner.
-  if (uiMode !== "assistente" || pathname === ONBOARDING_PATH || pathname === "/assistente" || pathname === "/agente") {
+  if (uiMode !== "assistente" || pathname === ONBOARDING_PATH || pathname.startsWith("/assistente") || pathname === "/agente") {
     return null;
   }
   const onHome = pathname === "/inicio";

@@ -71,7 +71,7 @@ export function AssistenteHome() {
             {greeting()}
             {company ? `, ${company}` : ""}. O que temos para hoje?
           </h2>
-          <TomSpeech setup={setup} className="absolute bottom-full left-0 mb-3" />
+          <TomSpeech setup={setup ? { text: setup, href: onboarding.progress.href } : null} className="absolute bottom-full left-0 mb-3" />
         </div>
 
         <form
