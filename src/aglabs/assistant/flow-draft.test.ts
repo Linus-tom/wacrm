@@ -52,3 +52,20 @@ describe("Tom's workflow draft", () => {
     expect(buildFlowDraft(input)).toBeNull();
   });
 });
+
+describe("flow card from the model", () => {
+  it("parses a bounded menu and rebuilds the same draft on the server", async () => {
+    const { parseAction } = await import("./protocol");
+    const action = parseAction({ kind: "flow", ...menu });
+    expect(action).toMatchObject({ kind: "flow", name: "Primeira conversa", options: [{ label: "Horário" }, { label: "Atendente" }] });
+    expect(buildFlowDraft(action)?.nodes).toHaveLength(6);
+  });
+
+  it("rejects menus the editor would not accept", async () => {
+    const { parseAction } = await import("./protocol");
+    const four = Array.from({ length: 4 }, (_, i) => ({ label: `Opção ${i}`, reply: "Ok", destination: "end" }));
+    expect(parseAction({ kind: "flow", ...menu, options: four })).toBeNull();
+    expect(parseAction({ kind: "flow", ...menu, options: [{ label: "Um rótulo longo demais aqui", reply: "Ok", destination: "end" }] })).toBeNull();
+    expect(parseAction({ kind: "flow", ...menu, options: [{ label: "Site", reply: "Ok", destination: "http_fetch" }] })).toBeNull();
+  });
+});
