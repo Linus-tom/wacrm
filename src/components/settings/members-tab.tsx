@@ -75,6 +75,7 @@ import {
 import { InviteMemberDialog } from './invite-member-dialog';
 import { SettingsPanelHead } from './settings-panel-head';
 import { ROLE_META } from './role-meta';
+import { APP_FORMAT_LOCALE } from '@/lib/i18n/format-locale';
 
 interface Member {
   user_id: string;
@@ -108,7 +109,7 @@ const EDITABLE_ROLES: { value: AccountRole }[] = [
 function fmtDate(iso: string): string {
   // Match the rest of the dashboard's locale-light formatting.
   const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(APP_FORMAT_LOCALE, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
