@@ -204,7 +204,7 @@ export async function POST(request: Request) {
           : ''
     const autonomy = snapshot.autonomy && role !== 'viewer'
     const autonomyNote = autonomy
-      ? '\n\nAutonomia ligada: notas ("note") e mudanças de etapa ("stage") são aplicadas na hora, e a pessoa pode desfazer. Para essas, diga o que você fez ("anotei", "movi"). Proponha só quando os dados sustentam. As demais continuam esperando confirmação.'
+      ? '\n\nAutonomia ligada: notas ("note") e mudanças de etapa ("stage") são aplicadas na hora, e a pessoa pode desfazer. Inclua esses cartões só quando for fazer agora, e diga o que fez ("anotei", "movi"). Se preferir perguntar antes, pergunte sem incluir o cartão. As demais continuam esperando confirmação.'
       : ''
     const systemPrompt = `${snapshot.text}${extras ? `\n\n${extras}` : ''}\n\n${CRM_GUIDE}\n\n${PROTOCOL_PROMPT}${roleNote}${autonomyNote}\n\nHoje é ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`
 

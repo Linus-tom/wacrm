@@ -7,6 +7,7 @@ import { insightTargets, insightsForPrompt, type Insights } from "@/aglabs/sales
 
 const DEAL = "22222222-2222-4222-8222-222222222222";
 const STAGE = "33333333-3333-4333-8333-333333333333";
+const OTHER = "44444444-4444-4444-8444-444444444444";
 
 describe("Tom's autonomy (#47)", () => {
   it("acts alone only on internal, undoable kinds", () => {
@@ -27,22 +28,22 @@ describe("Tom's autonomy (#47)", () => {
   it("lets a deal move only to stages of its own pipeline", () => {
     const insights = {
       awaitingReply: 0,
-      stalledCount: 1,
-      stalled: [
-        {
-          dealId: DEAL, title: "Plano", value: 100, currency: "BRL", contactId: null, contactName: "Ana",
-          conversationId: null, stage: "Novo", idleDays: 5, next: "Ligar",
-          stageOptions: [{ id: STAGE, name: "Proposta" }],
-        },
-      ],
+      stalledCount: 0,
+      stalled: [],
       followUps: [], leads: [], reactivation: [],
       stats: { windowDays: 90, won: 0, wonValue: 0, lost: 0, winRate: null, avgDaysToWin: null, openDeals: 1, openValue: 100, bottleneck: null, lostAt: [], currency: "BRL" },
+      openDeals: [{ dealId: DEAL, title: "Plano", contactName: "Ana", pipelineId: "p1", stage: "Novo" }],
+      pipelines: [
+        { id: "p1", name: "Vendas", stages: [{ id: STAGE, name: "Proposta" }] },
+        { id: "p2", name: "Pós-venda", stages: [{ id: OTHER, name: "Onboarding" }] },
+      ],
     } as Insights;
     const targets = insightTargets(insights);
     expect(targets.deals.get(DEAL)?.has(STAGE)).toBe(true);
-    expect(targets.deals.get(DEAL)?.has(DEAL)).toBe(false);
-    expect(insightsForPrompt(insights)).toContain(`[negócio ${DEAL}]`);
-    expect(insightsForPrompt(insights)).toContain(`"Proposta" [etapa ${STAGE}]`);
+    expect(targets.deals.get(DEAL)?.has(OTHER)).toBe(false);
+    const prompt = insightsForPrompt(insights);
+    expect(prompt).toContain(`[negócio ${DEAL}]`);
+    expect(prompt).toContain(`"Proposta" [etapa ${STAGE}]`);
   });
 
   it("keeps undone and self-applied cards when restoring the chat", () => {
