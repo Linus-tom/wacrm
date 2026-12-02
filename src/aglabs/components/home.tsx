@@ -1,9 +1,9 @@
 "use client";
 
 // AG LABS: Início of Modo Assistente (#37). Greeting, one line from the
-// assistant about the day, a Claude-style request box, task cards and,
-// near the fold, a few indicators with a link to the full overview (the
-// upstream dashboard).
+// assistant floating above it (a pending setup first, else the day), a
+// Claude-style request box, task cards and, near the fold, a few
+// indicators with a link to the full overview (the upstream dashboard).
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,9 +20,9 @@ import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat } from "@/aglabs/assistant/chat";
 import { TASKS } from "@/aglabs/tasks";
 import { TomSpeech } from "./sales-briefing";
-import { ONBOARDING_PATH, useOnboardingStatus } from "./onboarding-gate";
+import { useOnboardingStatus } from "./onboarding-gate";
 
-const MISSING_LABEL = { empresa: "contar sobre a empresa", whatsapp: "conectar o WhatsApp", ia: "a chave de IA" } as const;
+const MISSING_LABEL = { empresa: "contar sobre a empresa", whatsapp: "conectar o WhatsApp", ia: "conectar a IA" } as const;
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -48,6 +48,9 @@ export function AssistenteHome() {
 
   const company = account?.name || profile?.full_name?.split(" ")[0] || "";
   const missing = onboarding.progress.missing.map((s) => MISSING_LABEL[s]);
+  const setup = onboarding.pending && missing.length > 0
+    ? `Falta ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} e ${missing.at(-1)}` : missing[0]}.`
+    : null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,16 +64,14 @@ export function AssistenteHome() {
   return (
     <div className="mx-auto flex min-h-full max-w-3xl flex-col">
       <section className="flex flex-col items-center gap-6 pt-[12vh] pb-10">
-        {/* The assistant's line sits under it, as a speech bubble pointing at it. */}
-        <div className="flex flex-col items-start gap-2.5">
-          <div className="flex items-center gap-3">
-            <AssistantAvatar size={44} />
-            <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {greeting()}
-              {company ? `, ${company}` : ""}. O que temos para hoje?
-            </h2>
-          </div>
-          <TomSpeech />
+        {/* The assistant's line floats above it, so it never moves the page. */}
+        <div className="relative flex items-center gap-3">
+          <AssistantAvatar size={44} />
+          <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            {greeting()}
+            {company ? `, ${company}` : ""}. O que temos para hoje?
+          </h2>
+          <TomSpeech setup={setup} className="absolute bottom-full left-0 mb-3" />
         </div>
 
         <form
@@ -98,22 +99,6 @@ export function AssistenteHome() {
             </button>
           </div>
         </form>
-
-        {onboarding.pending && (
-          <Link
-            href={ONBOARDING_PATH}
-            className="flex w-full items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 hover:bg-primary/10"
-          >
-            <AssistantAvatar size={32} decorative />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">Terminar a configuração</p>
-              <p className="text-xs text-muted-foreground">
-                Falta {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} e ${missing.at(-1)}` : missing[0]}.
-              </p>
-            </div>
-            <ChevronRight className="size-4 text-muted-foreground" />
-          </Link>
-        )}
 
         <div className="grid w-full gap-3 sm:grid-cols-2">
           {TASKS.map((task) => (

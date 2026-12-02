@@ -14,6 +14,7 @@ import { aiRequestTimeoutMs } from '@/lib/ai/defaults'
 import { generateAnthropic } from '@/lib/ai/providers/anthropic'
 import { generateOpenAi } from '@/lib/ai/providers/openai'
 import { generateOpenAiCompatible } from '@/lib/ai/providers/openai-compatible'
+import { generateChatGpt } from '@/aglabs/ai/chatgpt-store'
 import { AiError, type AiConfig } from '@/lib/ai/types'
 import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
@@ -132,6 +133,8 @@ async function callModel(config: AiConfig, systemPrompt: string, messages: ChatT
       return generateOpenAiCompatible(args)
     case 'anthropic':
       return generateAnthropic(args)
+    case 'chatgpt':
+      return generateChatGpt(args)
     default:
       throw new AiError(`Unsupported AI provider: ${config.provider}`, {
         code: 'unsupported_provider',

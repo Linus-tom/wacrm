@@ -1,5 +1,5 @@
-// AG LABS: Automações hub (Modo Assistente). Flows, automations and
-// AI agents stay the upstream screens; this page only routes to them.
+// AG LABS: Automações hub (Modo Assistente). Flows and automations stay
+// the upstream screens; the agent has its own lean page (/agente).
 import Link from "next/link";
 import { Workflow, Zap, Bot } from "lucide-react";
 
@@ -17,10 +17,10 @@ const CARDS = [
     text: "Quando algo acontece, faça algo: etiquetar, mover no funil, enviar mensagem.",
   },
   {
-    href: "/agents",
+    href: "/agente",
     icon: Bot,
-    title: "Agentes de atendimento",
-    text: "IA que responde seus clientes no WhatsApp com a voz da sua empresa.",
+    title: "Treine seu agente",
+    text: "A IA que responde seus clientes no WhatsApp com a voz da sua empresa.",
   },
 ];
 

@@ -64,8 +64,11 @@ function subscribeDismiss(cb: () => void) {
   };
 }
 
-/** Início: what the assistant would tell you today, in one line. Closed until tomorrow with ×. */
-export function TomSpeech({ className }: { className?: string }) {
+/** Início: what the assistant would tell you today, in one line, in a
+ *  speech bubble above it. A pending setup comes first. It floats
+ *  (absolute, placed by the caller), so showing or closing it never moves
+ *  the page. Closed until tomorrow with ×. */
+export function TomSpeech({ className, setup }: { className?: string; setup?: string | null }) {
   const { accountId } = useAuth();
   const { data } = useSalesInsights();
   const dismissed = useSyncExternalStore(
@@ -80,7 +83,7 @@ export function TomSpeech({ className }: { className?: string }) {
     },
     () => true
   );
-  const text = data ? speechText(data) : null;
+  const text = setup || (data ? speechText(data) : null);
   if (!text || dismissed || !accountId) return null;
 
   const close = () => {
@@ -103,15 +106,19 @@ export function TomSpeech({ className }: { className?: string }) {
     <div
       role="status"
       className={cn(
-        // the tail points up at the avatar above its left edge (44 px wide)
-        "relative flex max-w-full items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-3.5 text-sm text-foreground shadow-sm",
-        "before:absolute before:-top-[7px] before:left-4 before:size-3 before:rotate-45 before:border-t before:border-l before:border-border before:bg-card",
+        // the tail points down at the avatar below its left edge (44 px wide)
+        "relative flex w-max max-w-[min(28rem,calc(100vw-3rem))] items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-3.5 text-sm text-foreground shadow-sm",
+        "animate-in fade-in-0 slide-in-from-bottom-1 duration-300",
+        "before:absolute before:-bottom-[7px] before:left-4 before:size-3 before:rotate-45 before:border-r before:border-b before:border-border before:bg-card",
         className
       )}
     >
       <span>{text}</span>
-      <Link href="/assistente" className="shrink-0 rounded-lg px-2 py-1 font-medium text-primary hover:bg-primary/10">
-        Ver
+      <Link
+        href={setup ? "/bem-vindo" : "/assistente"}
+        className="shrink-0 rounded-lg px-2 py-1 font-medium text-primary hover:bg-primary/10"
+      >
+        {setup ? "Continuar" : "Ver"}
       </Link>
       <button
         type="button"

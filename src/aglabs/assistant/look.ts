@@ -1,7 +1,7 @@
 // AG LABS: the assistant's look (#35). Shapes and faces come from bloub
 // (avatar-data.ts), the same geometry OpenBot uses, plus open-bot-avatar's
 // speech bubble: Plano draws the outline in a solid color, Pelúcia lays a
-// tinted felt body over it. Values match the CHECKs in migration 9010.
+// tinted felt body over it. Values match the CHECKs in migration 9010; defaults in 9011.
 import { EYE_IDS, SHAPE_PATHS, type EyesId, type ShapeId } from "./avatar-data";
 
 export type { EyesId, ShapeId };
@@ -17,11 +17,12 @@ export interface AssistantLook {
   finish: FinishId;
 }
 
+/** The official look: the speech bubble in indigo (migration 9011). */
 export const DEFAULT_LOOK: AssistantLook = {
   name: "Tom",
-  shape: "squircle",
+  shape: "bubble",
   eyes: "oval",
-  color: "#2F6FED",
+  color: "#6366F1",
   finish: "plush",
 };
 
@@ -52,8 +53,8 @@ export const COLORS: { value: string; label: string }[] = [
 ];
 
 export const SHAPES: { id: ShapeId; label: string }[] = [
-  { id: "squircle", label: "Quadrado" },
   { id: "bubble", label: "Balão" },
+  { id: "squircle", label: "Quadrado" },
   { id: "circle", label: "Círculo" },
   { id: "pebble", label: "Seixo" },
   { id: "capsule", label: "Cápsula" },

@@ -28,7 +28,7 @@ export const ASSISTENTE_NAV: AssistenteNavItem[] = [
     href: "/automacoes",
     label: "Automações",
     icon: Zap,
-    also: ["/automations", "/flows", "/agents"],
+    also: ["/automations", "/flows", "/agents", "/agente"],
   },
   { href: "/broadcasts", label: "Campanhas", icon: Radio },
 ];
@@ -41,4 +41,5 @@ export const ASSISTENTE_TITLES: Record<string, string> = {
   "/inicio": "Início",
   "/assistente": "Assistente",
   "/automacoes": "Automações",
+  "/agente": "Agente de atendimento",
 };

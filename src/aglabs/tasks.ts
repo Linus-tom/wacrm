@@ -30,9 +30,9 @@ export const TASKS: Task[] = [
     icon: Radio,
   },
   {
-    title: "Montar um agente de atendimento",
+    title: "Treinar o agente de atendimento",
     description: "Responde seus clientes com IA",
-    href: "/agents",
+    href: "/agente",
     icon: Bot,
   },
 ];

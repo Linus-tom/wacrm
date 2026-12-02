@@ -246,8 +246,8 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
               role: "assistant",
               error: true,
               content:
-                "Para eu funcionar, preciso de uma IA conectada. Um administrador configura isso em Agentes de IA → Configuração, com a chave da OpenAI, da Anthropic ou de um provedor compatível (como o OpenRouter).",
-              actions: newActions([{ kind: "open", href: "/agents", label: "Abrir Agentes de IA" }]),
+                "Para eu funcionar, preciso de uma IA conectada. Um administrador conecta em Treine seu agente, com a assinatura do ChatGPT ou uma chave de API (OpenAI, Anthropic ou OpenRouter).",
+              actions: newActions([{ kind: "open", href: "/agente", label: "Conectar a IA" }]),
             },
           ]);
           return;

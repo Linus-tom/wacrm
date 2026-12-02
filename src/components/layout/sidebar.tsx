@@ -117,6 +117,7 @@ import { useUiMode } from "@/aglabs/ui-mode";
 import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { ASSISTENTE_NAV, ASSISTENTE_BOTTOM_NAV } from "@/aglabs/nav";
 import { AssistantNavLink } from "@/aglabs/components/assistant-nav";
+import { Wordmark } from "@/aglabs/components/wordmark";
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
@@ -201,13 +202,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <Link href={assistente ? "/inicio" : "/dashboard"} className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <MessageSquare className="h-4 w-4" />
-            </div>
-            <span className="text-sm font-semibold text-foreground">
-              {t("title")}
-            </span>
+          <Link href={assistente ? "/inicio" : "/dashboard"} className="flex items-center gap-2 px-1" aria-label={t("title")}>
+            {/* AG LABS: the brand wordmark (src/aglabs/brand.ts) */}
+            <Wordmark height={20} />
           </Link>
           <button
             type="button"

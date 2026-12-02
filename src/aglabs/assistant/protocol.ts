@@ -57,6 +57,7 @@ export const OPEN_PATHS = [
   "/automations",
   "/flows",
   "/agents",
+  "/agente",
   "/broadcasts",
   "/settings",
   "/dashboard",

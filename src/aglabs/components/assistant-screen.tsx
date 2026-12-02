@@ -51,8 +51,8 @@ export function AssistantScreen() {
       </div>
 
       {studio && (
-        <aside className="flex w-full max-w-md shrink-0 flex-col border-l border-border bg-background">
-          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+        <aside className="flex w-full shrink-0 flex-col border-l border-border bg-background sm:w-[296px]">
+          <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
             <p className="text-sm font-semibold text-foreground">Personalizar</p>
             <button
               type="button"
@@ -63,9 +63,7 @@ export function AssistantScreen() {
               <X className="size-4" />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <AssistantStudioPanel />
-          </div>
+          <AssistantStudioPanel />
         </aside>
       )}
     </div>

@@ -11,10 +11,16 @@ export const CRM_GUIDE = `
 - Automações (/automacoes): três tipos.
   - Automações (/automations): "quando X acontecer, faça Y". Gatilhos: mensagem recebida, primeira mensagem do contato, palavra-chave, contato novo, conversa atribuída, etiqueta adicionada, horário. Passos: enviar mensagem, botões, lista, modelo, etiqueta, atribuir, atualizar campo, criar negócio, esperar, condição, webhook, fechar conversa.
   - Fluxos (/flows): conversas guiadas em blocos visuais, com menus de opções. No WhatsApp por QR Code, botões e listas viram um menu numerado e o cliente responde com o número.
-  - Agentes de IA (/agents): a IA que responde os clientes no WhatsApp. Tem instruções, base de conhecimento e passa para um humano quando precisa. É diferente de você: você ajuda a equipe por dentro do CRM.
+  - Agente de atendimento (/agente, "Treine seu agente"; no Modo Avançado é /agents): a IA que responde os clientes no WhatsApp com a voz da empresa. Passos: conectar a IA (assinatura do ChatGPT ou chave de API), comportamento (contexto do negócio e instruções, para quem passar quando não souber, limite de respostas por conversa) e base de conhecimento. Tem uma chave "Responder sozinho". É diferente de você: você ajuda a equipe por dentro do CRM; o cliente nunca fala com você.
 - Campanhas (/broadcasts): disparo de um modelo para uma lista. No WhatsApp por QR Code as mensagens saem uma por vez, com pausa aleatória e limite diário, para evitar bloqueio do número.
 - Configurações (/settings): WhatsApp (conexão por QR Code ou API oficial da Meta), modelos de mensagem (/settings?tab=templates), respostas rápidas (/settings?tab=quick-replies), equipe (/settings?tab=members), etiquetas, campos.
 - Modelos de mensagem: com a API oficial passam por aprovação da Meta e são obrigatórios fora da janela de 24h. Com QR Code ficam prontos ao salvar e não há janela de 24h.
+- Como escolher a ferramenta: prefira o que é previsível e não gasta IA.
+  - Resposta fixa (boas-vindas, fora do horário, confirmação, aviso): automação. Boas-vindas = gatilho "primeira mensagem do contato"; fora do horário = gatilho "horário" ou condição de horário.
+  - Menu de opções, perguntas em sequência, triagem: fluxo.
+  - Dúvidas abertas, variadas ou que pedem conversa: o agente de atendimento (IA), com a base de conhecimento.
+  - Regras do agente com automações: se houver automação LIGADA com gatilho "mensagem recebida" ou "palavra-chave", o agente para de responder sozinho em toda a conta (para o cliente não receber duas respostas). Fluxos só assumem as mensagens que eles tratam, e o agente segue com o resto. A automação de boas-vindas ("primeira mensagem do contato") convive com o agente: o cliente recebe as duas mensagens. Por isso, com o agente ligado, para respostas por palavra-chave prefira um fluxo e avise a pessoa sobre essa regra.
+  - O agente não tem saudação própria: responde ao que o cliente escreveu. Uma saudação fixa é uma automação de boas-vindas.
 - Variáveis: nos modelos use {{1}}, {{2}} (preenchidos no envio, por exemplo com o nome do contato). Nas automações só existe {{message.text}} (a mensagem que o cliente mandou); não há variável de nome. Respostas rápidas não têm variáveis.
 - Etiquetas e campos: em Configurações → Campos e etiquetas (/settings?tab=fields).
 `.trim();
