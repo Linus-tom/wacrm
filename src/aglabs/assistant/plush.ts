@@ -64,10 +64,11 @@ export const bodyUrl = (file: string) => `${PLUSH_BASE}/${file}.webp`;
 export const padUrl = (axis: "x" | "y") => `${PLUSH_BASE}/pad-${axis}.webp`;
 
 const ready = new Set<string>();
+const failed = new Set<string>();
 const loading = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
-/** Called whenever another image finishes decoding (useSyncExternalStore). */
+/** Called whenever an image finishes loading or fails to decode. */
 export function subscribePlush(cb: () => void): () => void {
   listeners.add(cb);
   return () => {
@@ -85,25 +86,33 @@ function fetchImage(url: string): Promise<void> {
     .decode()
     .then(() => {
       ready.add(url);
+      failed.delete(url);
       for (const cb of listeners) cb();
     })
     .catch(() => {
       // Not cached: the next avatar tries again.
       loading.delete(url);
+      failed.add(url);
+      for (const cb of listeners) cb();
       throw new Error(`plush: missing ${url}`);
     });
   loading.set(url, pending);
   return pending;
 }
 
-/** Whether a Pelúcia body and its eye pads are decoded, so it can show at once. */
-export function plushReady(file: string): boolean {
-  return ready.has(bodyUrl(file)) && ready.has(padUrl("x")) && ready.has(padUrl("y"));
+function plushUrls(file: string) {
+  return [bodyUrl(file), padUrl("x"), padUrl("y")];
+}
+
+export function plushStatus(file: string): "loading" | "ready" | "failed" {
+  const urls = plushUrls(file);
+  if (urls.every((url) => ready.has(url))) return "ready";
+  return urls.some((url) => failed.has(url)) ? "failed" : "loading";
 }
 
 /** Fetches and decodes a body and the pads. Browser only. */
 export function loadPlush(file: string): Promise<void> {
-  return Promise.all([fetchImage(bodyUrl(file)), fetchImage(padUrl("x")), fetchImage(padUrl("y"))]).then(() => undefined);
+  return Promise.all(plushUrls(file).map(fetchImage)).then(() => undefined);
 }
 
 export interface PadPiece {

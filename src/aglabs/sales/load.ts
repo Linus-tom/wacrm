@@ -2,12 +2,19 @@
 // (RLS keeps it inside the account; the account filter is explicit too).
 // Bounded queries: the briefing must stay fast on big accounts.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { INTENT_WORDS, WINDOW_DAYS, computeInsights, type ConversationRow, type DealRow, type Insights } from "./insights";
+import { INTENT_WORDS, WINDOW_DAYS, STALLED_DAYS, INSIGHT_LIST_SIZE, computeInsights, type ConversationRow, type DealRow, type Insights, type SalesStats } from "./insights";
 
 const DAY = 86_400_000;
 const MAX_DEALS = 1000;
 const MAX_CONVERSATIONS = 1000;
 const MAX_INTENT = 300;
+const DEAL_FIELDS = "id, title, value, currency, status, stage_id, pipeline_id, conversation_id, created_at, updated_at, closed_at, expected_close_date, contact:contacts(id, name, phone)";
+
+interface SalesMetrics {
+  awaitingReply: number;
+  stalledCount: number;
+  stats: Omit<SalesStats, "windowDays">;
+}
 
 type Contact = { id: string; name: string | null; phone: string | null } | null;
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
@@ -17,12 +24,25 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
   const intentStart = new Date(now.getTime() - 14 * DAY).toISOString();
   const intentFilter = INTENT_WORDS.map((w) => `content_text.ilike.%${w}%`).join(",");
 
-  const [deals, stages, conversations, intent] = await Promise.all([
+  const stalledBefore = new Date(now.getTime() - STALLED_DAYS * DAY).toISOString();
+  const [metrics, stalled, deals, stages, conversations, intent] = await Promise.all([
+    db.rpc("aglabs_sales_metrics", {
+      p_account_id: accountId,
+      p_window_start: new Date(now.getTime() - WINDOW_DAYS * DAY).toISOString(),
+      p_stalled_before: stalledBefore,
+    }),
+    db.from("deals")
+      .select(DEAL_FIELDS)
+      .eq("account_id", accountId)
+      .eq("status", "open")
+      .lte("updated_at", stalledBefore)
+      .order("value", { ascending: false })
+      .order("updated_at")
+      .order("id")
+      .limit(INSIGHT_LIST_SIZE),
     db
       .from("deals")
-      .select(
-        "id, title, value, currency, status, stage_id, pipeline_id, conversation_id, created_at, updated_at, closed_at, expected_close_date, contact:contacts(id, name, phone)"
-      )
+      .select(DEAL_FIELDS)
       .eq("account_id", accountId)
       // Open deals of any age; closed ones only as far back as reactivation looks.
       .or(`status.eq.open,updated_at.gte.${windowStart}`)
@@ -44,7 +64,11 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
       .or(intentFilter)
       .limit(MAX_INTENT),
   ]);
-  for (const r of [deals, stages, conversations, intent]) if (r.error) throw r.error;
+  for (const result of [metrics, stalled, deals, stages, conversations, intent]) {
+    if (result.error) throw result.error;
+  }
+  if (!metrics.data) throw new Error("Missing sales metrics");
+  const exact = metrics.data as SalesMetrics;
 
   const byPipeline = new Map<string, { id: string; name: string; position: number }[]>();
   for (const s of stages.data ?? []) {
@@ -58,7 +82,7 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
     list.forEach((s, i) => stageInfo.set(s.id, { name: s.name, position: i, total: list.length }));
   }
 
-  const dealRows: DealRow[] = (deals.data ?? []).map((d) => ({
+  const toDealRow = (d: NonNullable<typeof deals.data>[number]): DealRow => ({
     id: d.id,
     title: d.title,
     value: Number(d.value) || 0,
@@ -71,7 +95,7 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
     updatedAt: d.updated_at,
     closedAt: d.closed_at,
     expectedCloseDate: d.expected_close_date,
-  }));
+  });
   const convRows: ConversationRow[] = (conversations.data ?? []).map((c) => ({
     id: c.id,
     status: c.status,
@@ -82,12 +106,14 @@ export async function loadInsights(db: SupabaseClient, accountId: string, now = 
     lastReplyAt: c.last_reply_at,
   }));
 
-  return computeInsights({
+  const insights = computeInsights({
     now,
-    deals: dealRows,
+    deals: (deals.data ?? []).map(toDealRow),
+    stalledDeals: (stalled.data ?? []).map(toDealRow),
     conversations: convRows,
     intentConversationIds: [...new Set((intent.data ?? []).map((m) => m.conversation_id as string))],
   });
+  return { ...insights, ...exact, stats: { ...exact.stats, windowDays: WINDOW_DAYS } };
 }
 
 // Each assistant message reads the facts again; a short cache per account
@@ -100,7 +126,9 @@ export function loadInsightsCached(db: SupabaseClient, accountId: string): Promi
   const hit = cache.get(accountId);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   const value = loadInsights(db, accountId);
-  value.catch(() => cache.delete(accountId));
+  value.catch(() => {
+    if (cache.get(accountId)?.value === value) cache.delete(accountId);
+  });
   cache.set(accountId, { at: Date.now(), value });
   if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value as string);
   return value;

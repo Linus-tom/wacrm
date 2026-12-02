@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { useAssistantChat } from "@/aglabs/assistant/chat";
-import { money, type Insights } from "@/aglabs/sales/insights";
+import { money, STALLED_DAYS, type Insights } from "@/aglabs/sales/insights";
 import { briefingItems, plural, speechText, type BriefingItem } from "@/aglabs/sales/briefing";
 
 // One read serves Início and the assistant's screen; the API caches 60 s too.
@@ -109,7 +109,7 @@ export function TomSpeech({ className, setup }: { className?: string; setup?: { 
       className={cn(
         // the tail points down at the avatar below its left edge (44 px wide)
         "relative flex w-max max-w-[min(28rem,calc(100vw-3rem))] items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-3.5 text-sm text-foreground shadow-sm",
-        "animate-in fade-in-0 slide-in-from-bottom-1 duration-300",
+        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300",
         "before:absolute before:-bottom-[7px] before:left-4 before:size-3 before:rotate-45 before:border-r before:border-b before:border-border before:bg-card",
         className
       )}
@@ -187,6 +187,11 @@ export function SalesBriefing({ className }: { className?: string }) {
           </button>
         )}
       </header>
+      {data.stalledCount > 0 && (
+        <p className="px-3 pb-2 text-xs text-muted-foreground">
+          {plural(data.stalledCount, "negócio", "negócios")} há {STALLED_DAYS} dias ou mais sem atualização
+        </p>
+      )}
       {items.length > 0 && (
         <ul className="border-t border-border py-1">
           {shown.map((item) => (

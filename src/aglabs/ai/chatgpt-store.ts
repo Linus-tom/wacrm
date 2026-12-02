@@ -1,7 +1,5 @@
-// AG LABS: keeps the ChatGPT credential (chatgpt.ts) fresh. Access tokens
-// expire and refresh tokens are single-use, so a refresh holds a
-// per-account lease (migration 9011) and saves the new credential before
-// it is used; a request that finds the lease taken waits for that save.
+// AG LABS: serializes refreshes per account and updates the credential
+// only if it is still the one used to request the new token.
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { AiError, type ProviderResult } from '@/lib/ai/types'
@@ -15,80 +13,91 @@ import {
   type ChatGptCredential,
 } from './chatgpt'
 
-/** Refresh this long before the access token expires. */
 const MARGIN_MS = 5 * 60_000
-const LEASE_SECONDS = 30
+const LEASE_SECONDS = 60
 const WAIT_MS = 15_000
 
-async function readStored(accountId: string): Promise<ChatGptCredential | null> {
-  const { data } = await supabaseAdmin()
+const renewalUnavailable = () =>
+  new AiError('Não consegui renovar o acesso ao ChatGPT agora. Tente de novo.', {
+    code: 'timeout',
+    status: 504,
+  })
+
+async function readStored(accountId: string): Promise<{ credential: ChatGptCredential; encrypted: string }> {
+  const { data, error } = await supabaseAdmin()
     .from('ai_configs')
     .select('provider, api_key')
     .eq('account_id', accountId)
     .maybeSingle()
-  if (!data || data.provider !== 'chatgpt' || !data.api_key) return null
+  if (error) throw renewalUnavailable()
+  if (!data || data.provider !== 'chatgpt' || !data.api_key) {
+    throw new AiError('A conexão com o ChatGPT mudou. Atualize a página e tente de novo.', {
+      code: 'invalid_key',
+      status: 401,
+    })
+  }
   try {
-    return parseCredential(decrypt(data.api_key))
+    return { credential: parseCredential(decrypt(data.api_key)), encrypted: data.api_key }
   } catch {
-    return null
+    throw new AiError('Não consegui ler a credencial. Conecte o ChatGPT de novo.', {
+      code: 'invalid_key',
+      status: 401,
+    })
   }
 }
 
-/** The credential encrypted, as ai_configs.api_key holds it. */
 export function sealCredential(credential: ChatGptCredential): string {
   return encrypt(serializeCredential(credential))
 }
 
-async function saveCredential(credential: ChatGptCredential): Promise<void> {
-  const { error } = await supabaseAdmin()
-    .from('ai_configs')
-    .update({ api_key: sealCredential(credential) })
-    .eq('account_id', credential.accountId)
-    .eq('provider', 'chatgpt')
-  if (error) throw error
+async function refreshAndSave(accountId: string): Promise<ChatGptCredential> {
+  const { credential, encrypted } = await readStored(accountId)
+  if (credential.expires - Date.now() > MARGIN_MS) return credential
+
+  const next = credentialFromTokens(await refreshTokens(credential.refresh), accountId, credential)
+  const { data: saved, error } = await supabaseAdmin().rpc('aglabs_save_chatgpt_refresh', {
+    p_account_id: accountId,
+    p_previous: encrypted,
+    p_replacement: sealCredential(next),
+  })
+  if (error) throw renewalUnavailable()
+  if (saved === true) return next
+
+  // An admin reconnected while the provider was issuing the new token.
+  const current = (await readStored(accountId)).credential
+  if (current.expires > Date.now()) return current
+  throw renewalUnavailable()
 }
 
-async function refreshAndSave(credential: ChatGptCredential): Promise<ChatGptCredential> {
-  // Another request may have refreshed it just before.
-  const stored = (await readStored(credential.accountId)) ?? credential
-  if (stored.expires - Date.now() > MARGIN_MS) return stored
-  const next = credentialFromTokens(await refreshTokens(stored.refresh), stored.accountId, stored)
-  await saveCredential(next)
-  return next
-}
-
-/** The credential, refreshed first when it is about to expire. */
 export async function freshCredential(credential: ChatGptCredential): Promise<ChatGptCredential> {
   if (credential.expires - Date.now() > MARGIN_MS) return credential
-  const db = supabaseAdmin()
-  const { data: leased, error } = await db.rpc('aglabs_ai_oauth_lease', {
+  const { data: leased, error } = await supabaseAdmin().rpc('aglabs_ai_oauth_lease', {
     p_account_id: credential.accountId,
     p_seconds: LEASE_SECONDS,
   })
   if (error) {
-    // Without the lease (migration missing) a refresh still beats failing.
-    console.error('[aglabs/chatgpt] lease failed; refreshing without it', error.message)
-    return refreshAndSave(credential)
+    // Single-use refresh tokens must never be spent without the lease.
+    if (credential.expires > Date.now()) return credential
+    throw renewalUnavailable()
   }
-  if (leased === true) {
-    try {
-      return await refreshAndSave(credential)
-    } finally {
-      await db.from('aglabs_ai_oauth_leases').delete().eq('account_id', credential.accountId)
-    }
-  }
+  // Let the lease expire. Deleting it by account could clear a newer lease
+  // if this request outlives its own.
+  if (leased === true) return refreshAndSave(credential.accountId)
+
   const deadline = Date.now() + WAIT_MS
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 500))
-    const stored = await readStored(credential.accountId)
-    if (stored && stored.expires - Date.now() > 60_000) return stored
+    const current = (await readStored(credential.accountId)).credential
+    if (current.expires > Date.now() && (current.access !== credential.access || current.expires - Date.now() > 60_000)) {
+      return current
+    }
   }
-  if (credential.expires > Date.now()) return credential
-  throw new AiError('O ChatGPT demorou para renovar o acesso. Tente de novo.', { code: 'timeout', status: 504 })
+  const current = (await readStored(credential.accountId)).credential
+  if (current.expires > Date.now()) return current
+  throw renewalUnavailable()
 }
 
-/** Provider entry for generateReply and the assistant: `apiKey` is the
- *  decrypted credential JSON. */
+/** Provider entry for generateReply: apiKey is the decrypted credential. */
 export async function generateChatGpt(args: ProviderArgs): Promise<ProviderResult> {
   const credential = await freshCredential(parseCredential(args.apiKey))
   return generateWithCredential(credential, args)

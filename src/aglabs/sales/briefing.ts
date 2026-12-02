@@ -59,7 +59,7 @@ export function speechText(i: Insights): string | null {
   const hot = i.leads.filter((l) => l.heat === "quente").length;
   const parts = [
     i.awaitingReply > 0 && plural(i.awaitingReply, "conversa esperando resposta", "conversas esperando resposta"),
-    i.stalled.length > 0 && plural(i.stalled.length, "negócio parado", "negócios parados"),
+    i.stalledCount > 0 && plural(i.stalledCount, "negócio parado", "negócios parados"),
     i.followUps.length > 0 && plural(i.followUps.length, "cliente sem retorno", "clientes sem retorno"),
     hot > 0 && plural(hot, "lead quente", "leads quentes"),
     i.reactivation.length > 0 && plural(i.reactivation.length, "cliente para reativar", "clientes para reativar"),
@@ -69,4 +69,3 @@ export function speechText(i: Insights): string | null {
   const list = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} e ${shown.at(-1)}`;
   return `Hoje tem ${list}.`;
 }
-

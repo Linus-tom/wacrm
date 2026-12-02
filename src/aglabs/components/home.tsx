@@ -72,7 +72,7 @@ export function AssistenteHome() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-7 pb-8 sm:space-y-9">
-      <section className="pt-14 sm:pt-20" aria-labelledby="home-greeting">
+      <section className="pt-24 sm:pt-20" aria-labelledby="home-greeting">
         <div className="relative flex items-center gap-3 sm:gap-4">
           <AssistantAvatar size={54} decorative />
           <h2
@@ -96,6 +96,7 @@ export function AssistenteHome() {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
             }}
             rows={2}
+            maxLength={4000}
             placeholder="Ex.: crie uma mensagem de boas-vindas"
             className="placeholder:text-muted-foreground w-full resize-none bg-transparent px-1 text-base outline-none"
           />

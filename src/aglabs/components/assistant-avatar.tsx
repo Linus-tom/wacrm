@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { FACES, HOVER_FACE, PLUSH_FILES, SHAPE_PATHS, type Eye } from "@/aglabs/assistant/avatar-data";
 import { DEFAULT_AGENT_LOOK, normalizeLook, type AssistantLook } from "@/aglabs/assistant/look";
-import { bodyUrl, loadPlush, padPieces, padUrl, plushReady, subscribePlush, tintTable } from "@/aglabs/assistant/plush";
+import { bodyUrl, loadPlush, padPieces, padUrl, plushStatus, subscribePlush, tintTable } from "@/aglabs/assistant/plush";
 
 export const AVATAR_HERO_SIZE = 88;
 
@@ -65,7 +65,7 @@ const AvatarArt = memo(function AvatarArt({
 }: Omit<Props, "look"> & AssistantLook) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const file = PLUSH_FILES[shape];
-  const plushShown = usePlushReady(finish === "plush" ? file : null);
+  const plush = usePlushStatus(finish === "plush" ? file : null);
   const face = FACES[shape][eyes];
   const hoverKey = HOVER_FACE[eyes];
   const hover = hoverKey ? FACES[shape][hoverKey] : null;
@@ -94,8 +94,8 @@ const AvatarArt = memo(function AvatarArt({
         className
       )}
     >
-      {finish === "plush" ? (
-        plushShown && (
+      {finish === "plush" && plush !== "failed" ? (
+        plush === "ready" && (
           <>
             <defs>
               <Tint id={`tint-${uid}`} color={color} />
@@ -198,18 +198,15 @@ function Pad({ eye }: { eye: Eye }) {
   );
 }
 
-/**
- * Whether the Pelúcia images are decoded; null file (Plano) is never waited on.
- * The server and hydration render it hidden, so the HTML always matches.
- */
-function usePlushReady(file: string | null): boolean {
-  const shown = useSyncExternalStore(
+/** Keep the first paint stable and use the flat artwork if a WebP fails. */
+function usePlushStatus(file: string | null) {
+  const status = useSyncExternalStore(
     subscribePlush,
-    () => !!file && plushReady(file),
-    () => false
+    () => file ? plushStatus(file) : "loading",
+    () => "loading" as const
   );
   useEffect(() => {
-    if (file && !plushReady(file)) loadPlush(file).catch((err) => console.error("[aglabs/avatar] plush failed", err));
+    if (file && plushStatus(file) !== "ready") void loadPlush(file).catch(() => undefined);
   }, [file]);
-  return shown;
+  return status;
 }

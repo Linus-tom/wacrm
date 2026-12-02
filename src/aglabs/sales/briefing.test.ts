@@ -4,6 +4,7 @@ import type { Insights } from "./insights";
 
 const empty: Insights = {
   awaitingReply: 0,
+  stalledCount: 0,
   stalled: [],
   followUps: [],
   leads: [],
@@ -42,11 +43,12 @@ describe("speechText", () => {
   });
 
   it("says the day in one line, at most three things", () => {
-    expect(speechText({ ...empty, stalled: [stalled] })).toBe("Hoje tem 1 negócio parado.");
+    expect(speechText({ ...empty, stalledCount: 1, stalled: [stalled] })).toBe("Hoje tem 1 negócio parado.");
     expect(
       speechText({
         ...empty,
         awaitingReply: 2,
+        stalledCount: 2,
         stalled: [stalled, { ...stalled, dealId: "d2" }],
         followUps: [{ conversationId: "v2", contactId: null, contactName: "Bia", silentDays: 3, lastMessage: null, openValue: 0 }],
         reactivation: [{ contactId: "c3", contactName: "Caio", conversationId: null, wonValue: 900, quietDays: 80 }],

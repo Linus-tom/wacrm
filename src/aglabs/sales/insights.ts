@@ -31,6 +31,7 @@ export interface ConversationRow {
 export interface InsightInput {
   now: Date;
   deals: DealRow[];
+  stalledDeals?: DealRow[];
   conversations: ConversationRow[];
   /** Conversations whose customer recently showed buying intent. */
   intentConversationIds: string[];
@@ -95,6 +96,7 @@ export interface SalesStats {
 
 export interface Insights {
   awaitingReply: number;
+  stalledCount: number;
   stalled: StalledDeal[];
   followUps: FollowUp[];
   leads: Lead[];
@@ -111,7 +113,7 @@ export const FOLLOW_UP_MAX_DAYS = 30;
 /** Customers quiet for this long are worth reactivating. */
 export const REACTIVATE_DAYS = 60;
 export const WINDOW_DAYS = 90;
-const TOP = 5;
+export const INSIGHT_LIST_SIZE = 5;
 
 const DAY = 86_400_000;
 const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : NaN);
@@ -148,7 +150,7 @@ function weSpokeLast(c: ConversationRow): boolean {
   return !c.lastInboundAt || ms(c.lastReplyAt) > ms(c.lastInboundAt);
 }
 
-export function computeInsights({ now, deals, conversations, intentConversationIds }: InsightInput): Insights {
+export function computeInsights({ now, deals, conversations, intentConversationIds, stalledDeals }: InsightInput): Insights {
   const convById = new Map(conversations.map((c) => [c.id, c]));
   const latestConvByContact = new Map<string, ConversationRow>();
   for (const c of conversations) {
@@ -163,12 +165,12 @@ export function computeInsights({ now, deals, conversations, intentConversationI
   const currency = open[0]?.currency ?? deals[0]?.currency ?? null;
 
   // Stalled deals, most valuable first, then the longest idle.
-  const stalledAll = open
+  const stalledAll = (stalledDeals ?? open)
     .map((d) => ({ d, idle: daysSince(now, d.updatedAt) }))
     .filter((x) => x.idle >= STALLED_DAYS);
   const stalled: StalledDeal[] = stalledAll
-    .sort((a, b) => b.d.value - a.d.value || b.idle - a.idle)
-    .slice(0, TOP)
+    .sort((a, b) => b.d.value - a.d.value || ms(a.d.updatedAt) - ms(b.d.updatedAt))
+    .slice(0, INSIGHT_LIST_SIZE)
     .map(({ d, idle }) => {
       const conv = convOf(d);
       let next = "Mandar uma mensagem para retomar a conversa";
@@ -205,7 +207,7 @@ export function computeInsights({ now, deals, conversations, intentConversationI
       openValue: (c.contact && openValueByContact.get(c.contact.id)) || 0,
     }))
     .sort((a, b) => b.openValue - a.openValue || a.silentDays - b.silentDays)
-    .slice(0, TOP);
+    .slice(0, INSIGHT_LIST_SIZE);
 
   // Lead qualification: simple, explainable signals.
   const intent = new Set(intentConversationIds);
@@ -318,10 +320,11 @@ export function computeInsights({ now, deals, conversations, intentConversationI
 
   return {
     awaitingReply: conversations.filter(awaitingUs).length,
+    stalledCount: stalledAll.length,
     stalled,
     followUps,
-    leads: leads.slice(0, TOP),
-    reactivation: reactivation.slice(0, TOP),
+    leads: leads.slice(0, INSIGHT_LIST_SIZE),
+    reactivation: reactivation.slice(0, INSIGHT_LIST_SIZE),
     stats,
   };
 }
