@@ -56,3 +56,16 @@
   .aglabs-avatar, .aglabs-avatar__eye, .aglabs-splash { animation: none !important; }
   .aglabs-avatar__pose { transition: none; }
 }
+
+/* Thin, quiet scrollbars for the Assistente screens. */
+.aglabs-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 18%, transparent) transparent;
+}
+.aglabs-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.aglabs-scroll::-webkit-scrollbar-track { background: transparent; }
+.aglabs-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, currentColor 18%, transparent);
+  border-radius: 999px;
+}
+.aglabs-scroll:hover::-webkit-scrollbar-thumb { background: color-mix(in oklab, currentColor 30%, transparent); }
