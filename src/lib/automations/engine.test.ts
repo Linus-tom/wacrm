@@ -1141,6 +1141,28 @@ describe("wait_for_reply", () => {
       expect(h.state.pending[0].status).toBe("expired");
     });
 
+    it("keeps only the newest run parked at the same wait for a contact", async () => {
+      h.state.steps = waitInBranch();
+      await trigger("Hii");
+      await trigger("Hii again");
+
+      expect(h.state.pending.map((r) => r.status)).toEqual(["superseded", "pending"]);
+      expect(h.state.logUpdates).toContainEqual(
+        expect.objectContaining({
+          error_message: "superseded: the same contact started this automation again before the wait ended",
+        }),
+      );
+    });
+
+    it("leaves other contacts' waits alone", async () => {
+      h.state.steps = waitInBranch();
+      await trigger("Hii");
+      h.state.pending[0].contact_id = "someone-else";
+      await trigger("Hii");
+
+      expect(h.state.pending.map((r) => r.status)).toEqual(["pending", "pending"]);
+    });
+
     it("fails the log when the time wait cannot be scheduled", async () => {
       h.state.steps = waitInBranch();
       h.state.pendingInsertError = { message: "db down" };

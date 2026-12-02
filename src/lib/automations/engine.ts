@@ -530,6 +530,11 @@ async function executeStepsFrom(args: ExecuteArgs): Promise<ScopeOutcome> {
     if (step.step_type === 'wait') {
       const cfg = step.step_config as WaitStepConfig
       const ms = waitMs(cfg)
+      // AG LABS: a contact already parked at this same wait (an earlier
+      // message started the same automation) would get the steps after it
+      // twice. The newest run wins, so a "follow up a day later" fires once,
+      // a day after the latest message, like parkForReply's newest menu.
+      if (args.contactId) await supersedeTimeWaits(step, args)
       const { error: waitErr } = await db.from('automation_pending_executions').insert({
         automation_id: args.automation.id,
         // Tenancy: account_id required NOT NULL post-017.
@@ -691,6 +696,29 @@ async function runResumed(args: ExecuteArgs): Promise<void> {
   // has to be promoted here or the log stays `partial` forever.
   if (outcome === 'failed' && owner !== null) {
     await setLogStatus(args.logId, 'failed')
+  }
+}
+
+/**
+ * AG LABS: retire the contact's older runs parked at this time wait. Best
+ * effort: if it fails, both runs continue as before this change.
+ */
+async function supersedeTimeWaits(step: AutomationStep, args: ExecuteArgs): Promise<void> {
+  const { data, error } = await supabaseAdmin()
+    .from('automation_pending_executions')
+    .update({ status: 'superseded' })
+    .eq('account_id', args.automation.account_id)
+    .eq('automation_id', args.automation.id)
+    .eq('contact_id', args.contactId)
+    .eq('parked_step_id', step.id)
+    .eq('status', 'pending')
+    .select('log_id')
+  if (error) {
+    console.error('[automations] superseding older waits failed:', error)
+    return
+  }
+  for (const row of (data ?? []) as { log_id: string | null }[]) {
+    await setLogError(row.log_id, tErr('supersededByNewerRun'))
   }
 }
 
