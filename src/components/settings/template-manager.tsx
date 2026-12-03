@@ -190,6 +190,10 @@ export function TemplateManager() {
   // doesn't take the template off Meta as well as locally.
   const [templateToDelete, setTemplateToDelete] =
     useState<MessageTemplate | null>(null);
+  // AG LABS: what the dialog shows while it fades out, so the text
+  // doesn't turn into '"" será excluído' after the click.
+  const [deleteShown, setDeleteShown] = useState<MessageTemplate | null>(null);
+  if (templateToDelete && templateToDelete !== deleteShown) setDeleteShown(templateToDelete);
   // Header-media upload (image #230; video/document #562). Uploads to the
   // account-scoped chat-media bucket and stores the public URL in
   // header_media_url; the submit route turns that into a Meta
@@ -1204,9 +1208,9 @@ export function TemplateManager() {
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">{t('deleteDialogTitle')}</DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              {templateToDelete && isOnMeta(templateToDelete)
-                ? t('deleteMetaDesc', { name: templateToDelete.name })
-                : t('deleteLocalDesc', { name: templateToDelete?.name || '' })}
+              {deleteShown && isOnMeta(deleteShown)
+                ? t('deleteMetaDesc', { name: deleteShown.name })
+                : t('deleteLocalDesc', { name: deleteShown?.name || '' })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="bg-popover border-border">
