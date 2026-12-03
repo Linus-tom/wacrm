@@ -917,9 +917,9 @@
     },
     "status": {
       "draft": "Rascunho",
-      "scheduled": "Agendado",
+      "scheduled": "Agendada",
       "sending": "Enviando",
-      "sent": "Enviado",
+      "sent": "Enviada",
       "failed": "Falhou",
       "pending": "Pendente",
       "delivered": "Entregue",
