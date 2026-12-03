@@ -1619,7 +1619,7 @@
   },
   "Settings": {
     "pageTitle": "Configurações",
-    "pageDesc": "Tudo em um só lugar — sua conta e seu espaço de trabalho. Escolha uma seção para gerenciá-la.",
+    "pageDesc": "Configurações da conta e da equipe.",
     "sectionsNav": "Seções de configurações",
     "overview": {
       "notSetup": "Ainda não configurado",
@@ -2049,42 +2049,32 @@
     },
     "appearance": {
       "title": "Aparência",
-      "description": "Defina o modo e a cor de destaque usados no app. As preferências são salvas neste dispositivo e aplicadas imediatamente.",
+      "description": "Modo e cor de destaque, salvos neste dispositivo.",
       "mode": "Modo",
       "colorMode": "Modo de cor",
-      "useMode": "Usar o modo {mode}",
-      "active": "Ativo",
       "accentColor": "Cor de destaque",
-      "useTheme": "Usar o tema {name}",
-      "themeId": "ID do tema: {id}",
       "modes": {
         "light": "claro",
         "dark": "escuro"
       },
       "themes": {
         "indigo": {
-          "name": "Índigo",
-          "tagline": "O padrão do Tom CRM — firme, moderno e fácil de ler."
+          "name": "Índigo"
         },
         "violet": {
-          "name": "Violeta",
-          "tagline": "Transmite confiança com um toque descontraído."
+          "name": "Violeta"
         },
         "emerald": {
-          "name": "Esmeralda",
-          "tagline": "Evoca crescimento e aplicativos de mensagens, sem copiar o verde do WhatsApp."
+          "name": "Esmeralda"
         },
         "cobalt": {
-          "name": "Azul-cobalto",
-          "tagline": "Um azul sóbrio e tranquilo para aplicativos empresariais."
+          "name": "Azul-cobalto"
         },
         "amber": {
-          "name": "Âmbar",
-          "tagline": "Acolhedor e simpático — ideal para equipes de pequenas e médias empresas."
+          "name": "Âmbar"
         },
         "rose": {
-          "name": "Rosa",
-          "tagline": "Marcante e moderno — para marcas de consumo, criadores de conteúdo e estilo de vida."
+          "name": "Rosa"
         }
       }
     },

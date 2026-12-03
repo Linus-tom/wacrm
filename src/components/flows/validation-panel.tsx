@@ -49,9 +49,9 @@ export function ValidationPanel() {
     >
       <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
         {errors.length > 0 ? (
-          <CircleAlert className="h-4 w-4 text-red-400" />
+          <CircleAlert className="h-4 w-4 text-red-600 dark:text-red-400" />
         ) : (
-          <CircleAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <CircleAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" />
         )}
         {t("summary", { errorCount: errors.length, warningCount: warnings.length })}
       </div>
@@ -82,7 +82,7 @@ export function IssueLine({
   const tone =
     issue.severity === "error" ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300";
   const iconTone =
-    issue.severity === "error" ? "text-red-400" : "text-amber-600 dark:text-amber-400";
+    issue.severity === "error" ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-400";
   const body = (
     <>
       <CircleAlert className={cn("mt-0.5 h-3 w-3 shrink-0", iconTone)} />

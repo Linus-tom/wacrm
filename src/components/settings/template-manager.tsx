@@ -67,9 +67,9 @@ type HeaderFormat = 'none' | 'text' | 'image' | 'video' | 'document';
 const HEADER_FORMATS: HeaderFormat[] = ['none', 'text', 'image', 'video', 'document'];
 
 const categoryColors: Record<string, string> = {
-  Marketing: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
-  Utility: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
-  Authentication: 'bg-amber-600/20 text-amber-600 dark:text-amber-400 border-amber-600/30',
+  Marketing: 'bg-purple-600/20 text-purple-700 dark:text-purple-400 border-purple-600/30',
+  Utility: 'bg-blue-600/20 text-blue-700 dark:text-blue-400 border-blue-600/30',
+  Authentication: 'bg-amber-600/20 text-amber-800 dark:text-amber-400 border-amber-600/30',
 };
 
 interface TemplateFormData {
@@ -587,10 +587,10 @@ export function TemplateManager() {
                         <span
                           className={`text-[10px] uppercase font-medium ${
                             template.quality_score === 'GREEN'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : template.quality_score === 'YELLOW'
-                                ? 'text-yellow-400'
-                                : 'text-red-400'
+                                ? 'text-yellow-800 dark:text-yellow-400'
+                                : 'text-red-700 dark:text-red-400'
                           }`}
                           title={t('qualityScoreTitle')}
                         >
@@ -607,7 +607,7 @@ export function TemplateManager() {
                       </p>
                     )}
                     {(template.rejection_reason || template.submission_error) && (
-                      <div className="flex items-start gap-1.5 text-xs text-red-400 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 rounded px-2 py-1.5">
+                      <div className="flex items-start gap-1.5 text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 rounded px-2 py-1.5">
                         <AlertCircle className="size-3.5 mt-0.5 shrink-0" />
                         <span>
                           {template.rejection_reason || template.submission_error}

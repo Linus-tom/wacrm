@@ -553,7 +553,7 @@ export function WhatsAppConfig() {
         {showResetBanner && (
           <Alert className="bg-amber-50 dark:bg-amber-950/40 border-amber-600/40">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="size-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <AlertTriangle className="size-5 text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
               <div className="flex-1">
                 <AlertTitle className="text-amber-800 dark:text-amber-200 mb-1">
                   {t('tokenCorrupted')}
@@ -588,7 +588,7 @@ export function WhatsAppConfig() {
         {saveFailure && (
           <Alert className="bg-red-50 dark:bg-red-950/30 border-red-700/50">
             <div className="flex items-start gap-3">
-              <XCircle className="size-5 text-red-400 mt-0.5 shrink-0" />
+              <XCircle className="size-5 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
               <div className="flex-1 min-w-0">
                 <AlertTitle className="text-red-800 dark:text-red-200 mb-1">{t('lastSaveFailed')}</AlertTitle>
                 <AlertDescription className="text-red-100/80 text-sm">
@@ -606,7 +606,7 @@ export function WhatsAppConfig() {
             {connectionStatus === 'connected' ? (
               <CheckCircle2 className="size-4 text-primary" />
             ) : (
-              <XCircle className="size-4 text-red-500" />
+              <XCircle className="size-4 text-red-600 dark:text-red-500" />
             )}
             <AlertTitle className="text-foreground mb-0">
               {connectionStatus === 'connected' ? t('credentialsValid') : t('notConnected')}
@@ -653,9 +653,9 @@ export function WhatsAppConfig() {
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 {isRegistered ? (
-                  <CheckCircle2 className="size-4 text-emerald-400" />
+                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
+                  <AlertTriangle className="size-4 text-amber-700 dark:text-amber-400" />
                 )}
                 <AlertTitle
                   className={
@@ -710,7 +710,7 @@ export function WhatsAppConfig() {
               <div className="mt-3 rounded border border-border bg-card/60 px-3 py-2 space-y-1.5 text-[11px]">
                 <p className="font-medium text-foreground">
                   {t('diagnosticLastRun')}
-                  <span className={registrationProbe.live ? 'text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+                  <span className={registrationProbe.live ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-400'}>
                     {registrationProbe.live ? t('live') : t('notLive')}
                   </span>
                 </p>
@@ -718,9 +718,9 @@ export function WhatsAppConfig() {
                   {Object.entries(registrationProbe.checks).map(([k, v]) => (
                     <li key={k} className="flex items-center gap-1.5">
                       {v === true ? (
-                        <CheckCircle2 className="size-3 text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       ) : v === false ? (
-                        <XCircle className="size-3 text-red-400 shrink-0" />
+                        <XCircle className="size-3 text-red-600 dark:text-red-400 shrink-0" />
                       ) : (
                         <span className="size-3 rounded-full border border-border shrink-0" />
                       )}
@@ -901,7 +901,7 @@ export function WhatsAppConfig() {
                     {t('mirrorInboundDesc')}
                   </p>
                   {!mirrorMedia && (
-                    <p className="mt-1 text-xs text-amber-600 dark:text-amber-500">
+                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-500">
                       {t('mirrorInboundOffWarning')}
                     </p>
                   )}
@@ -956,7 +956,7 @@ export function WhatsAppConfig() {
               variant="outline"
               onClick={handleReset}
               disabled={resetting}
-              className="border-red-200 dark:border-red-900 text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
+              className="border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
             >
               {resetting ? (
                 <>

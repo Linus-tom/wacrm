@@ -1619,7 +1619,7 @@
   },
   "Settings": {
     "pageTitle": "Settings",
-    "pageDesc": "Everything in one place — your account and your workspace. Pick a section to manage it.",
+    "pageDesc": "Account and team settings.",
     "sectionsNav": "Settings sections",
     "overview": {
       "notSetup": "Not set up yet",
@@ -2049,42 +2049,32 @@
     },
     "appearance": {
       "title": "Appearance",
-      "description": "Set the mode and accent colour used across the app. Saved to this device — try it, it changes live.",
+      "description": "Mode and accent color, saved on this device.",
       "mode": "Mode",
       "colorMode": "Color mode",
-      "useMode": "Use {mode} mode",
-      "active": "Active",
       "accentColor": "Accent color",
-      "useTheme": "Use {name} theme",
-      "themeId": "Theme id: {id}",
       "modes": {
         "light": "light",
         "dark": "dark"
       },
       "themes": {
         "indigo": {
-          "name": "Indigo",
-          "tagline": "The Tom CRM default — steady, modern and easy to read."
+          "name": "Indigo"
         },
         "violet": {
-          "name": "Violet",
-          "tagline": "Confident, slightly playful."
+          "name": "Violet"
         },
         "emerald": {
-          "name": "Emerald",
-          "tagline": "Growth-coded, nods at messaging without copying WhatsApp green."
+          "name": "Emerald"
         },
         "cobalt": {
-          "name": "Cobalt",
-          "tagline": "Clean B2B-SaaS blue — calm and product-y."
+          "name": "Cobalt"
         },
         "amber": {
-          "name": "Amber",
-          "tagline": "Warm and friendly — feels good for SMB teams."
+          "name": "Amber"
         },
         "rose": {
-          "name": "Rose",
-          "tagline": "Bold and modern — D2C, creator-economy, lifestyle."
+          "name": "Rose"
         }
       }
     },
