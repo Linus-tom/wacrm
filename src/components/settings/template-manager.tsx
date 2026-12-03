@@ -24,7 +24,7 @@ import {
   type MediaHeaderKind,
 } from '@/lib/whatsapp/media-header-types';
 import { useAuth } from '@/hooks/use-auth';
-import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider'; // AG LABS
+import { useWhatsAppProviderState } from '@/hooks/use-whatsapp-provider'; // AG LABS
 import { useEvolutionCopy } from '@/hooks/use-evolution-copy'; // AG LABS
 import { TemplatePreview, WhatsAppText } from './template-preview'; // AG LABS
 import { isOnMeta } from '@/lib/whatsapp/evolution/template-text'; // AG LABS
@@ -143,7 +143,10 @@ function emptyButton(type: TemplateButton['type']): TemplateButton {
 
 export function TemplateManager() {
   const t = useEvolutionCopy(useTranslations('Settings.templates'), 'Settings.templates'); // AG LABS
-  const isEvolution = useWhatsAppProvider() === 'evolution'; // AG LABS: no Meta approval
+  // AG LABS: no Meta approval on Evolution; wait for the provider so the
+  // Meta copy and "Sincronizar da Meta" don't flash on QR code accounts.
+  const providerState = useWhatsAppProviderState();
+  const isEvolution = providerState.provider === 'evolution';
   // AG LABS: language codes shown by name ("português (Brasil)").
   const locale = useLocale();
   const defaultLanguage = DEFAULT_LANGUAGE[locale] ?? 'en_US';
@@ -166,7 +169,7 @@ export function TemplateManager() {
   const categoryLabel = (category: string) =>
     t.has(`categoryLabels.${category}`) ? t(`categoryLabels.${category}`) : category;
   const supabase = createClient();
-  const { user, accountId, loading: authLoading } = useAuth();
+  const { user, accountId, loading: authLoading, profileLoading } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
@@ -221,14 +224,16 @@ export function TemplateManager() {
   }, [bodyVarCount]);
 
   useEffect(() => {
-    if (authLoading) return;
+    // AG LABS: the account id arrives with the profile, after the session;
+    // without waiting for it the empty state flashed before the list.
+    if (authLoading || profileLoading) return;
     if (!user || !accountId) {
       setLoading(false);
       return;
     }
     fetchTemplates(accountId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.id, accountId]);
+  }, [authLoading, profileLoading, user?.id, accountId]);
 
   async function fetchTemplates(acctId: string) {
     try {
@@ -486,7 +491,7 @@ export function TemplateManager() {
     }));
   }
 
-  if (loading) {
+  if (loading || providerState.loading) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="size-6 animate-spin text-primary" />
