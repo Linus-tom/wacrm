@@ -101,6 +101,9 @@ export default function ContactsPage() {
   // Bulk selection (page-scoped — only the loaded rows are selectable)
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  // AG LABS: the count the bulk dialog shows, kept while it fades out
+  // (the selection clears on delete and the text read "os 0 contatos").
+  const [bulkDeleteCount, setBulkDeleteCount] = useState(0);
 
   // All tags for display
   const [tagsMap, setTagsMap] = useState<Record<string, Tag>>({});
@@ -539,7 +542,10 @@ export default function ContactsPage() {
               size="sm"
               canAct={canEdit}
               gateReason={tGate('reasons.deleteContacts')}
-              onClick={() => setBulkDeleteOpen(true)}
+              onClick={() => {
+                setBulkDeleteCount(selected.size);
+                setBulkDeleteOpen(true);
+              }}
             >
               <Trash2 className="size-4" />
               {t('deleteSelected')}
@@ -831,7 +837,7 @@ export default function ContactsPage() {
               {t('deleteBulkTitle')}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              {t('deleteBulkDesc', { count: selected.size })}
+              {t('deleteBulkDesc', { count: bulkDeleteCount })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="bg-popover border-border">
