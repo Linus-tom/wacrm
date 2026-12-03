@@ -737,7 +737,7 @@
       "toastNoPhoneColumn": "No phone column found. Columns in the file: {columns}.",
       "countryLabel": "Numbers without +",
       "countryNone": "Require + and country code",
-      "invalidPhoneCell": "No country or area code",
+      "invalidPhoneCell": "Invalid phone number",
       "previewInvalid": "{count, plural, one {# invalid phone number. Check the area code and country.} other {# invalid phone numbers. Check the area code and country.}}",
       "downloadSample": "Download template",
       "sampleCsv": "name,phone,email,company,tags\r\nAlice Smith,+14155550123,alice@example.com,ACME,\"Customer, VIP\"\r\n",

@@ -737,7 +737,7 @@
       "toastNoPhoneColumn": "Não achamos a coluna de telefone. Colunas no arquivo: {columns}.",
       "countryLabel": "Números sem +",
       "countryNone": "Exigir + e código do país",
-      "invalidPhoneCell": "Número sem DDD ou código do país",
+      "invalidPhoneCell": "Telefone inválido",
       "previewInvalid": "{count, plural, =1 {# telefone inválido. Confira o DDD e o país.} other {# telefones inválidos. Confira o DDD e o país.}}",
       "downloadSample": "Baixar modelo",
       "sampleCsv": "nome;telefone;email;empresa;tags\r\nMaria Souza;(64) 99275-4255;maria@exemplo.com;Barbearia Central;Cliente, VIP\r\n",

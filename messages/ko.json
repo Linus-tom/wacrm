@@ -737,7 +737,7 @@
       "toastNoPhoneColumn": "전화번호 열을 찾지 못했습니다. 파일의 열: {columns}.",
       "countryLabel": "+ 없는 번호",
       "countryNone": "+와 국가 코드 필수",
-      "invalidPhoneCell": "국가 또는 지역 번호 없음",
+      "invalidPhoneCell": "유효하지 않은 전화번호",
       "previewInvalid": "유효하지 않은 전화번호 {count}개. 지역 번호와 국가를 확인하세요.",
       "downloadSample": "템플릿 다운로드",
       "sampleCsv": "name,phone,email,company,tags\r\n홍길동,+821012345678,hong@example.com,ACME,\"고객, VIP\"\r\n",

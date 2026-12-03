@@ -737,7 +737,7 @@
       "toastNoPhoneColumn": "No encontramos la columna de teléfono. Columnas del archivo: {columns}.",
       "countryLabel": "Números sin +",
       "countryNone": "Exigir + y código de país",
-      "invalidPhoneCell": "Sin código de país o de área",
+      "invalidPhoneCell": "Teléfono no válido",
       "previewInvalid": "{count, plural, one {# teléfono no válido. Revisa el prefijo y el país.} other {# teléfonos no válidos. Revisa el prefijo y el país.}}",
       "downloadSample": "Descargar plantilla",
       "sampleCsv": "nombre;telefono;email;empresa;tags\r\nAna López;+34612345678;ana@ejemplo.com;ACME;Cliente, VIP\r\n",
