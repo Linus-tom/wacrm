@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { splitQuestion, useConfirm } from "@/hooks/use-confirm"; // AG LABS
 import { useLastDefined } from "@/hooks/use-last-defined"; // AG LABS
 import { Loader2, MessageSquare, Pencil, Plus, Trash2, Zap } from "lucide-react";
@@ -24,6 +24,7 @@ import {
 } from "@/components/interactive/interactive-builder";
 import {
   interactivePayloadPreviewText,
+  validateInteractivePayload,
   type InteractiveMessagePayload,
 } from "@/lib/whatsapp/interactive";
 import type { QuickReply, QuickReplyKind } from "@/types";
@@ -54,6 +55,9 @@ export function QuickRepliesManager() {
   // AG LABS: the form keeps its content while the dialog fades out.
   const view = useLastDefined(draft);
   const [saving, setSaving] = useState(false);
+  // AG LABS: the builder holds its error until an edit or a failed save.
+  const [showErrors, setShowErrors] = useState(false);
+  const nameId = useId();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,8 +74,12 @@ export function QuickRepliesManager() {
     void load();
   }, [load]);
 
-  const openCreate = () => setDraft(emptyDraft());
-  const openEdit = (qr: QuickReply) =>
+  const openCreate = () => {
+    setShowErrors(false);
+    setDraft(emptyDraft());
+  };
+  const openEdit = (qr: QuickReply) => {
+    setShowErrors(false);
     setDraft({
       id: qr.id,
       title: qr.title,
@@ -80,11 +88,23 @@ export function QuickRepliesManager() {
       interactive_payload:
         qr.interactive_payload ?? blankButtonsPayload(),
     });
+  };
 
   const save = useCallback(async () => {
     if (!draft) return;
     if (!draft.title.trim()) {
       toast.error(t("nameRequired"));
+      return;
+    }
+    if (draft.kind === "interactive") {
+      const check = validateInteractivePayload(draft.interactive_payload);
+      if (!check.ok) {
+        setShowErrors(true);
+        toast.error(check.error);
+        return;
+      }
+    } else if (!draft.content_text.trim()) {
+      toast.error(t("textRequired"));
       return;
     }
     const payload =
@@ -173,13 +193,19 @@ export function QuickRepliesManager() {
                 </p>
               </div>
               <div className="flex shrink-0 gap-1">
-                <Button variant="ghost" size="icon-sm" onClick={() => openEdit(qr)}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => openEdit(qr)}
+                  aria-label={t("editAria", { name: qr.title })}
+                >
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   onClick={() => remove(qr.id)}
+                  aria-label={t("deleteAria", { name: qr.title })}
                   className="text-red-700 dark:text-red-400 hover:bg-red-500/10 hover:text-red-800 dark:hover:text-red-300"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -198,15 +224,16 @@ export function QuickRepliesManager() {
           {view && (
             <div className="max-h-[70vh] space-y-3 overflow-y-auto">
               <div>
-                <label className="mb-1 block text-xs text-muted-foreground">{t("nameLabel")}</label>
+                <label htmlFor={nameId} className="mb-1 block text-xs text-muted-foreground">{t("nameLabel")}</label>
                 <Input
+                  id={nameId}
                   value={view.title}
                   onChange={(e) => setDraft({ ...view, title: e.target.value })}
                   placeholder={t("namePlaceholder")}
                   className="bg-muted text-foreground"
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2" role="group">
                 <KindTab
                   active={view.kind === "text"}
                   label={t("kindText")}
@@ -223,12 +250,14 @@ export function QuickRepliesManager() {
                   value={view.content_text}
                   onChange={(e) => setDraft({ ...view, content_text: e.target.value })}
                   placeholder={t("textPlaceholder")}
+                  aria-label={t("kindText")}
                   className="min-h-28 bg-muted text-foreground"
                 />
               ) : (
                 <InteractiveBuilder
                   value={view.interactive_payload}
                   onChange={(p) => setDraft({ ...view, interactive_payload: p })}
+                  showErrors={showErrors}
                 />
               )}
             </div>
@@ -261,6 +290,7 @@ function KindTab({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={
         active
           ? "flex-1 rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary"

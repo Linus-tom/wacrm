@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { splitQuestion, useConfirm } from '@/hooks/use-confirm'; // AG LABS
+import { useConfirm } from '@/hooks/use-confirm'; // AG LABS
 import { toast } from 'sonner';
 import {
   Eye,
@@ -561,7 +561,7 @@ export function WhatsAppConfig() {
                 <AlertTitle className="text-amber-800 dark:text-amber-200 mb-1">
                   {t('tokenCorrupted')}
                 </AlertTitle>
-                <AlertDescription className="text-amber-100/80 text-sm">
+                <AlertDescription className="text-amber-800 dark:text-amber-100/80 text-sm">
                   {statusMessage}
                 </AlertDescription>
                 <Button
@@ -594,7 +594,7 @@ export function WhatsAppConfig() {
               <XCircle className="size-5 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
               <div className="flex-1 min-w-0">
                 <AlertTitle className="text-red-800 dark:text-red-200 mb-1">{t('lastSaveFailed')}</AlertTitle>
-                <AlertDescription className="text-red-100/80 text-sm">
+                <AlertDescription className="text-red-800 dark:text-red-100/80 text-sm">
                   {saveFailure.message}
                 </AlertDescription>
                 {saveFailure.meta && renderMetaDetails(saveFailure.meta)}

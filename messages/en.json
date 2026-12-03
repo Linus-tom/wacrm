@@ -84,11 +84,11 @@
       "timeD": "{day}d ago",
       "items": {
         "newMessage": "New message from {who}",
-        "newMessages": "{who} sent {count} messages",
+        "newMessages": "{who} sent {count, plural, =1 {1 message} other {# messages}}",
         "newContact": "New contact: {name}",
         "dealInStage": "Deal \"{title}\" in {stage}",
         "dealUpdated": "Deal \"{title}\" updated",
-        "broadcastSent": "Broadcast \"{name}\" sent to {count} contacts",
+        "broadcastSent": "Broadcast \"{name}\" sent to {count, plural, =1 {1 contact} other {# contacts}}",
         "broadcastStatus": "Broadcast \"{name}\" {status} ({count} recipients)",
         "broadcastStatusNames": {
           "draft": "draft",
@@ -427,7 +427,6 @@
       "quickRepliesEmpty": "No quick replies yet. Add some in Settings → Quick replies.",
       "saveAsQuickReply": "Save as quick reply",
       "send": "Send",
-      "quickReplyNamePrompt": "Name this quick reply:",
       "quickReplySaved": "Saved as a quick reply.",
       "quickReplySaveError": "Couldn't save the quick reply.",
       "fileTooLarge": "File is {size} MB — {kind} limit is {max} MB.",
@@ -437,7 +436,11 @@
         "document": "document",
         "audio": "audio"
       },
-      "uploadFailed": "Upload failed."
+      "uploadFailed": "Upload failed.",
+      "quickReplyNameLabel": "Quick reply name",
+      "quickReplyNamePlaceholder": "e.g. Opening hours",
+      "quickReplyNameRequired": "Give the quick reply a name.",
+      "save": "Save"
     },
     "bubble": {
       "photo": "Photo",
@@ -1685,7 +1688,12 @@
       "removeDialogDesc": "Remove <bold>{name}</bold> from the account? They'll be signed out of this account and given a fresh personal account on their next sign-in. Their login isn't deleted.",
       "cancel": "Cancel",
       "removing": "Removing...",
-      "removeBtn": "Remove member"
+      "removeBtn": "Remove member",
+      "awayCount": "{count} away",
+      "roleOf": "Role of {name}",
+      "revokeTitle": "Revoke the invite \"{name}\"?",
+      "revokeDesc": "The link stops working. To invite the person again, create a new invite.",
+      "revokeConfirm": "Revoke"
     },
     "invite": {
       "inviteCreated": "Invite created",
@@ -2300,7 +2308,10 @@
       "kindInteractive": "Interactive",
       "textPlaceholder": "The message text to insert",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "textRequired": "Write the message text.",
+      "editAria": "Edit {name}",
+      "deleteAria": "Delete {name}"
     }
   },
   "SignupPage": {
@@ -2468,7 +2479,37 @@
     "rowDescriptionPlaceholder": "Description (optional)",
     "addRow": "Add row",
     "addSection": "Add section",
-    "defaultListButton": "Menu"
+    "defaultListButton": "Menu",
+    "evolutionNote": "On WhatsApp connected by QR code, buttons and lists arrive as numbered options, as shown here.",
+    "removeButton": "Remove button",
+    "removeRow": "Remove row",
+    "removeSection": "Remove section",
+    "errors": {
+      "payloadRequired": "Interactive message payload is required.",
+      "bodyRequired": "Interactive message body text is required.",
+      "bodyTooLong": "Body text exceeds the {max}-character limit.",
+      "headerTooLong": "Header exceeds the {max}-character limit.",
+      "footerTooLong": "Footer exceeds the {max}-character limit.",
+      "buttonsRequired": "Add at least one reply button.",
+      "tooManyButtons": "A reply-button message allows at most {max} buttons.",
+      "buttonIdRequired": "Every button needs an id.",
+      "duplicateButtonId": "Duplicate button id \"{id}\".",
+      "buttonLabelRequired": "Every button needs a label.",
+      "buttonLabelTooLong": "Button label \"{title}\" exceeds the {max}-character limit.",
+      "listButtonRequired": "The list needs a button label.",
+      "listButtonTooLong": "List button label exceeds the {max}-character limit.",
+      "sectionsRequired": "Add at least one list section.",
+      "tooManySections": "A list allows at most {max} sections.",
+      "sectionRowsRequired": "Every list section needs rows.",
+      "rowIdRequired": "Every list row needs an id.",
+      "duplicateRowId": "Duplicate list row id \"{id}\".",
+      "rowTitleRequired": "Every list row needs a title.",
+      "rowTitleTooLong": "List row title \"{title}\" exceeds the {max}-character limit.",
+      "rowDescriptionTooLong": "List row description exceeds the {max}-character limit.",
+      "rowsRequired": "Add at least one list row.",
+      "tooManyRows": "A list allows at most {max} rows in total.",
+      "kindInvalid": "Interactive message must be reply buttons or a list."
+    }
   },
   "DashboardShell": {
     "loading": "Loading..."

@@ -19,8 +19,8 @@
   "Sidebar": {
     "title": "Tom",
     "primaryNav": "Principal",
-    "dashboard": "Painel",
-    "inbox": "Caixa de entrada",
+    "dashboard": "Visão geral",
+    "inbox": "Conversas",
     "notifications": "Notificações",
     "contacts": "Contatos",
     "pipelines": "Funil",
@@ -44,8 +44,8 @@
     "menuSignOut": "Sair"
   },
   "Header": {
-    "dashboard": "Painel",
-    "inbox": "Caixa de entrada",
+    "dashboard": "Visão geral",
+    "inbox": "Conversas",
     "notifications": "Notificações",
     "contacts": "Contatos",
     "pipelines": "Funil",
@@ -84,11 +84,11 @@
       "timeD": "há {day}d",
       "items": {
         "newMessage": "Nova mensagem de {who}",
-        "newMessages": "{who} enviou {count} mensagens",
+        "newMessages": "{who} enviou {count, plural, =1 {1 mensagem} other {# mensagens}}",
         "newContact": "Novo contato: {name}",
         "dealInStage": "Negócio \"{title}\" em {stage}",
         "dealUpdated": "Negócio \"{title}\" atualizado",
-        "broadcastSent": "Campanha \"{name}\" enviada para {count} contatos",
+        "broadcastSent": "Campanha \"{name}\" enviada para {count, plural, =1 {1 contato} other {# contatos}}",
         "broadcastStatus": "Campanha \"{name}\": {status} ({count} destinatários)",
         "broadcastStatusNames": {
           "draft": "em rascunho",
@@ -108,7 +108,7 @@
       "title": "Ainda não há dados suficientes"
     },
     "overview": {
-      "loadFailed": "Não foi possível carregar o painel.",
+      "loadFailed": "Não foi possível carregar a Visão geral.",
       "retry": "Tentar novamente",
       "header": {
         "greeting": {
@@ -181,7 +181,7 @@
         "dealsWonInfo": "Negócios marcados como ganhos neste período e seu valor total.",
         "readRate": "Taxa de leitura das campanhas",
         "readRateInfo": "Mensagens lidas divididas pelas entregues, nas campanhas enviadas neste período.",
-        "readOfDelivered": "{read} lidas de {delivered} entregues",
+        "readOfDelivered": "{read, plural, =1 {1 lida} other {# lidas}} de {delivered, plural, =1 {1 entregue} other {# entregues}}",
         "noBroadcasts": "Nenhuma campanha neste período",
         "none": "—",
         "vsPrevious": {
@@ -221,7 +221,7 @@
       "queue": {
         "title": "Fila de respostas",
         "description": "Quem espera há mais tempo primeiro",
-        "openInbox": "Abrir caixa de entrada",
+        "openInbox": "Abrir Conversas",
         "empty": "Tudo em dia",
         "emptyHint": "Nenhum cliente está aguardando resposta.",
         "unknownContact": "Contato desconhecido",
@@ -310,13 +310,13 @@
           },
           "teammate": {
             "title": "Convide um colega",
-            "description": "Compartilhe a caixa de entrada e atribua conversas.",
+            "description": "Divida as conversas com a equipe e atribua cada uma a um atendente.",
             "action": "Convidar"
           }
         },
         "previewTitle": "Seus números vão aparecer aqui",
         "previewHint": "Quando os clientes começarem a escrever, esta página mostra quem está esperando, a rapidez das respostas da equipe e como estão seus negócios e campanhas.",
-        "previewAction": "Abrir caixa de entrada"
+        "previewAction": "Abrir Conversas"
       },
       "duration": {
         "seconds": "{value} s",
@@ -427,7 +427,6 @@
       "quickRepliesEmpty": "Nenhuma resposta rápida ainda. Adicione algumas em Configurações → Respostas rápidas.",
       "saveAsQuickReply": "Salvar como resposta rápida",
       "send": "Enviar",
-      "quickReplyNamePrompt": "Dê um nome a esta resposta rápida:",
       "quickReplySaved": "Salva como resposta rápida.",
       "quickReplySaveError": "Não foi possível salvar a resposta rápida.",
       "fileTooLarge": "O arquivo tem {size} MB — o limite para {kind} é {max} MB.",
@@ -437,7 +436,11 @@
         "document": "documento",
         "audio": "áudio"
       },
-      "uploadFailed": "Falha ao enviar o arquivo."
+      "uploadFailed": "Falha ao enviar o arquivo.",
+      "quickReplyNameLabel": "Nome da resposta rápida",
+      "quickReplyNamePlaceholder": "ex.: Horário de atendimento",
+      "quickReplyNameRequired": "Dê um nome à resposta rápida.",
+      "save": "Salvar"
     },
     "bubble": {
       "photo": "Foto",
@@ -1664,7 +1667,7 @@
       "removedToast": "{name} removido",
       "updatedToast": "{name} atualizado para {role}",
       "pendingInvitations": "Convites pendentes",
-      "inviteHint": "Por segurança, a URL do convite em texto puro só é exibida uma vez, na criação — para compartilhar de novo, revogue o convite abaixo e crie outro.",
+      "inviteHint": "O link do convite só aparece uma vez, quando é criado. Para enviar de novo, revogue o convite e crie outro.",
       "noPendingTitle": "Nenhum convite pendente.",
       "noPendingDesc": "Clique em <bold>Convidar membro</bold> acima para gerar um link compartilhável.",
       "untitledInvite": "Convite sem título",
@@ -1685,15 +1688,20 @@
       "removeDialogDesc": "Remover <bold>{name}</bold> da conta? A pessoa será desconectada desta conta e receberá uma nova conta pessoal no próximo login. O login dela não é excluído.",
       "cancel": "Cancelar",
       "removing": "Removendo...",
-      "removeBtn": "Remover membro"
+      "removeBtn": "Remover membro",
+      "awayCount": "{count, plural, =1 {1 ausente} other {# ausentes}}",
+      "roleOf": "Função de {name}",
+      "revokeTitle": "Revogar o convite \"{name}\"?",
+      "revokeDesc": "O link para de funcionar. Para convidar a pessoa de novo, crie outro convite.",
+      "revokeConfirm": "Revogar"
     },
     "invite": {
       "inviteCreated": "Convite criado",
       "inviteCreatedDesc": "Compartilhe este link com o novo colega. Ele poderá se cadastrar (ou entrar) e ingressar na conta como <bold>{role}</bold>. O link é válido por <bold>{days} {days, plural, =1 {dia} other {dias}}</bold>.",
       "inviteLink": "Link do convite",
       "copy": "Copiar",
-      "saveLinkNow": "Salve este link agora.",
-      "saveLinkHint": "Nunca armazenamos o texto puro — ao fechar esta janela, a URL desaparece. Para compartilhar de novo, revogue este convite e crie outro.",
+      "saveLinkNow": "Copie o link agora.",
+      "saveLinkHint": "Por segurança, ele não fica guardado: ao fechar esta janela, não dá para ver de novo. Para enviar outra vez, revogue este convite e crie outro.",
       "sendViaWhatsApp": "Enviar pelo WhatsApp",
       "done": "Concluído",
       "dialogTitle": "Convidar um colega",
@@ -1781,7 +1789,7 @@
       "dialogEditTitle": "Editar modelo de mensagem",
       "dialogNewTitle": "Novo modelo de mensagem",
       "dialogEditDesc": "Salve suas alterações para reenviar à Meta. O status voltará para PENDENTE durante a análise.",
-      "dialogNewDesc": "Crie um modelo e envie-o à Meta para aprovação. Depois de aprovado, você pode usá-lo em campanhas e na caixa de entrada.",
+      "dialogNewDesc": "Crie um modelo e envie-o à Meta para aprovação. Depois de aprovado, você pode usá-lo em campanhas e em Conversas.",
       "authWarning": "Modelos de AUTENTICAÇÃO têm um formato fixo de corpo + botão OTP que exige outro construtor. Por enquanto, crie-os no Gerenciador do WhatsApp da Meta e use <bold>Sincronizar da Meta</bold> para importá-los.",
       "templateName": "Nome do modelo",
       "namePlaceholder": "ex.: confirmacao_pedido",
@@ -2011,7 +2019,7 @@
       "quick-replies": "Respostas rápidas",
       "fields": "Campos e tags",
       "deals": "Negócios e moeda",
-      "inbox": "Caixa de entrada",
+      "inbox": "Conversas",
       "members": "Membros da equipe",
       "api": "Chaves de API"
     },
@@ -2182,9 +2190,9 @@
     },
     "deals": {
       "title": "Negócios e moeda",
-      "description": "A moeda usada em novos negócios e nos totais do funil e do painel.",
+      "description": "A moeda usada em novos negócios e nos totais do Funil e da Visão geral.",
       "defaultCurrency": "Moeda padrão",
-      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais do funil e do painel são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
+      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais do Funil e da Visão geral são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
       "currencyLabel": "Moeda",
       "adminOnlyHint": "Somente administradores da conta podem alterar a moeda padrão.",
       "save": "Salvar",
@@ -2193,10 +2201,10 @@
       "saveSuccess": "Moeda padrão atualizada"
     },
     "inbox": {
-      "title": "Caixa de entrada",
-      "description": "Como o painel mede o tempo de resposta da sua equipe.",
+      "title": "Conversas",
+      "description": "Como a Visão geral mede o tempo de resposta da equipe.",
       "replyTarget": "Meta de tempo de resposta",
-      "replyTargetDesc": "O painel destaca as conversas que esperam mais do que isso pela primeira resposta e compara sua mediana de resposta com essa meta.",
+      "replyTargetDesc": "A Visão geral destaca as conversas que esperam mais do que isso pela primeira resposta e compara o tempo de resposta da equipe com essa meta.",
       "minutesLabel": "Minutos",
       "hint": "Um número inteiro de 1 a 1440 (24 horas).",
       "invalid": "Informe um número inteiro de 1 a 1440.",
@@ -2230,7 +2238,7 @@
       "businessContext": "Contexto do negócio e instruções",
       "promptPlaceholder": "ex.: Somos a Acme, uma loja de equipamentos para café. Seja cordial e conciso. Nunca informe preços ou prazos de entrega — encaminhe para um humano nesses casos.",
       "enableAssistant": "Ativar assistente de IA",
-      "enableAssistantDesc": "Controle geral. Ativa o botão “Redigir uma resposta com IA” na caixa de entrada.",
+      "enableAssistantDesc": "Controle geral. Ativa o botão “Redigir uma resposta com IA” em Conversas.",
       "autoReply": "Responder automaticamente a mensagens recebidas",
       "autoReplyDesc": "O bot responde automaticamente a novas mensagens recebidas (apenas quando nenhum fluxo as trata e nenhum atendente está atribuído). Transfere para um humano quando não consegue ajudar.",
       "maxAutoReplies": "Máximo de respostas automáticas por conversa",
@@ -2290,7 +2298,7 @@
       "deleteConfirm": "Excluir esta resposta rápida?",
       "deleteError": "Não foi possível excluir a resposta rápida.",
       "title": "Respostas rápidas",
-      "description": "Trechos reutilizáveis — texto simples ou uma mensagem interativa salva — que os atendentes podem inserir pelo editor da caixa de entrada.",
+      "description": "Mensagens prontas, de texto ou com botões, que a equipe insere em Conversas pelo botão Mais, ao lado do campo de mensagem.",
       "new": "Nova resposta rápida",
       "edit": "Editar resposta rápida",
       "empty": "Nenhuma resposta rápida ainda. Crie uma para reutilizá-la nas conversas.",
@@ -2300,7 +2308,10 @@
       "kindInteractive": "Interativa",
       "textPlaceholder": "O texto da mensagem a inserir",
       "cancel": "Cancelar",
-      "save": "Salvar"
+      "save": "Salvar",
+      "textRequired": "Escreva o texto da mensagem.",
+      "editAria": "Editar {name}",
+      "deleteAria": "Excluir {name}"
     }
   },
   "SignupPage": {
@@ -2409,7 +2420,7 @@
   },
   "Agents": {
     "title": "Agentes de atendimento",
-    "description": "Seu agente de IA com chave própria — configure-o e experimente na Área de testes antes que ele responda aos clientes na caixa de entrada.",
+    "description": "Seu agente de IA com chave própria — configure-o e experimente na Área de testes antes que ele responda aos clientes em Conversas.",
     "tabPlayground": "Área de testes",
     "tabSetup": "Configuração",
     "tabUsage": "Uso",
@@ -2468,7 +2479,37 @@
     "rowDescriptionPlaceholder": "Descrição (opcional)",
     "addRow": "Adicionar linha",
     "addSection": "Adicionar seção",
-    "defaultListButton": "Menu"
+    "defaultListButton": "Menu",
+    "evolutionNote": "No WhatsApp por QR Code, botões e listas chegam como opções numeradas, como na prévia.",
+    "removeButton": "Remover botão",
+    "removeRow": "Remover linha",
+    "removeSection": "Remover seção",
+    "errors": {
+      "payloadRequired": "Falta a mensagem interativa.",
+      "bodyRequired": "Escreva o corpo da mensagem.",
+      "bodyTooLong": "O corpo passa do limite de {max} caracteres.",
+      "headerTooLong": "O cabeçalho passa do limite de {max} caracteres.",
+      "footerTooLong": "O rodapé passa do limite de {max} caracteres.",
+      "buttonsRequired": "Adicione pelo menos um botão.",
+      "tooManyButtons": "A mensagem aceita no máximo {max} botões.",
+      "buttonIdRequired": "Todo botão precisa de um ID.",
+      "duplicateButtonId": "Há dois botões com o ID \"{id}\".",
+      "buttonLabelRequired": "Escreva o texto de todos os botões.",
+      "buttonLabelTooLong": "O botão \"{title}\" passa do limite de {max} caracteres.",
+      "listButtonRequired": "Escreva o texto do botão que abre a lista.",
+      "listButtonTooLong": "O botão da lista passa do limite de {max} caracteres.",
+      "sectionsRequired": "Adicione pelo menos uma seção à lista.",
+      "tooManySections": "A lista aceita no máximo {max} seções.",
+      "sectionRowsRequired": "Toda seção da lista precisa de linhas.",
+      "rowIdRequired": "Toda linha da lista precisa de um ID.",
+      "duplicateRowId": "Há duas linhas com o ID \"{id}\".",
+      "rowTitleRequired": "Escreva o título de todas as linhas da lista.",
+      "rowTitleTooLong": "A linha \"{title}\" passa do limite de {max} caracteres.",
+      "rowDescriptionTooLong": "Uma descrição da lista passa do limite de {max} caracteres.",
+      "rowsRequired": "Adicione pelo menos uma linha à lista.",
+      "tooManyRows": "A lista aceita no máximo {max} linhas no total.",
+      "kindInvalid": "A mensagem interativa precisa ser de botões ou de lista."
+    }
   },
   "DashboardShell": {
     "loading": "Carregando..."

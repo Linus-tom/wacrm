@@ -427,7 +427,6 @@
       "quickRepliesEmpty": "아직 빠른 답장이 없습니다. 설정 → 빠른 답장에서 추가하세요.",
       "saveAsQuickReply": "빠른 답장으로 저장",
       "send": "보내기",
-      "quickReplyNamePrompt": "이 빠른 답장의 이름을 지정하세요:",
       "quickReplySaved": "빠른 답장으로 저장되었습니다.",
       "quickReplySaveError": "빠른 답장을 저장하지 못했습니다.",
       "fileTooLarge": "파일 크기가 {size}MB입니다 — {kind} 제한은 {max}MB입니다.",
@@ -437,7 +436,11 @@
         "document": "문서",
         "audio": "오디오"
       },
-      "uploadFailed": "업로드에 실패했습니다."
+      "uploadFailed": "업로드에 실패했습니다.",
+      "quickReplyNameLabel": "빠른 답장 이름",
+      "quickReplyNamePlaceholder": "예: 영업 시간",
+      "quickReplyNameRequired": "빠른 답장 이름을 입력하세요.",
+      "save": "저장"
     },
     "bubble": {
       "photo": "사진",
@@ -1685,7 +1688,12 @@
       "removeDialogDesc": "<bold>{name}</bold>을(를) 이 계정에서 제거하시겠습니까? 이 계정에서 로그아웃되며 다음 로그인 시 새로운 개인 계정이 발급됩니다. 로그인 정보 자체는 삭제되지 않습니다.",
       "cancel": "취소",
       "removing": "제거 중...",
-      "removeBtn": "멤버 제거"
+      "removeBtn": "멤버 제거",
+      "awayCount": "자리 비움 {count}",
+      "roleOf": "{name}의 역할",
+      "revokeTitle": "\"{name}\" 초대를 취소할까요?",
+      "revokeDesc": "링크가 더 이상 작동하지 않습니다. 다시 초대하려면 새 초대를 만드세요.",
+      "revokeConfirm": "취소"
     },
     "invite": {
       "inviteCreated": "초대가 생성되었습니다",
@@ -2300,7 +2308,10 @@
       "kindInteractive": "인터랙티브",
       "textPlaceholder": "삽입할 메시지 텍스트",
       "cancel": "취소",
-      "save": "저장"
+      "save": "저장",
+      "textRequired": "메시지 텍스트를 입력하세요.",
+      "editAria": "{name} 편집",
+      "deleteAria": "{name} 삭제"
     }
   },
   "SignupPage": {
@@ -2468,7 +2479,37 @@
     "rowDescriptionPlaceholder": "설명 (선택)",
     "addRow": "행 추가",
     "addSection": "섹션 추가",
-    "defaultListButton": "메뉴"
+    "defaultListButton": "메뉴",
+    "evolutionNote": "QR 코드로 연결된 WhatsApp에서는 버튼과 목록이 미리보기처럼 번호가 매겨진 옵션으로 전송됩니다.",
+    "removeButton": "버튼 삭제",
+    "removeRow": "행 삭제",
+    "removeSection": "섹션 삭제",
+    "errors": {
+      "payloadRequired": "대화형 메시지가 없습니다.",
+      "bodyRequired": "메시지 본문을 입력하세요.",
+      "bodyTooLong": "본문이 {max}자 제한을 넘습니다.",
+      "headerTooLong": "머리글이 {max}자 제한을 넘습니다.",
+      "footerTooLong": "바닥글이 {max}자 제한을 넘습니다.",
+      "buttonsRequired": "버튼을 하나 이상 추가하세요.",
+      "tooManyButtons": "버튼은 최대 {max}개까지 가능합니다.",
+      "buttonIdRequired": "모든 버튼에 ID가 필요합니다.",
+      "duplicateButtonId": "ID가 \"{id}\"인 버튼이 두 개 있습니다.",
+      "buttonLabelRequired": "모든 버튼의 텍스트를 입력하세요.",
+      "buttonLabelTooLong": "버튼 \"{title}\"이(가) {max}자 제한을 넘습니다.",
+      "listButtonRequired": "목록을 여는 버튼의 텍스트를 입력하세요.",
+      "listButtonTooLong": "목록 버튼이 {max}자 제한을 넘습니다.",
+      "sectionsRequired": "목록에 섹션을 하나 이상 추가하세요.",
+      "tooManySections": "목록은 최대 {max}개 섹션까지 가능합니다.",
+      "sectionRowsRequired": "모든 목록 섹션에 행이 필요합니다.",
+      "rowIdRequired": "모든 목록 행에 ID가 필요합니다.",
+      "duplicateRowId": "ID가 \"{id}\"인 행이 두 개 있습니다.",
+      "rowTitleRequired": "모든 목록 행의 제목을 입력하세요.",
+      "rowTitleTooLong": "행 \"{title}\"이(가) {max}자 제한을 넘습니다.",
+      "rowDescriptionTooLong": "목록 설명 하나가 {max}자 제한을 넘습니다.",
+      "rowsRequired": "목록에 행을 하나 이상 추가하세요.",
+      "tooManyRows": "목록은 전체 최대 {max}개 행까지 가능합니다.",
+      "kindInvalid": "대화형 메시지는 버튼 또는 목록이어야 합니다."
+    }
   },
   "DashboardShell": {
     "loading": "불러오는 중..."

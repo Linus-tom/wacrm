@@ -22,6 +22,11 @@
 // ============================================================
 
 import { INTERACTIVE_LIMITS } from './meta-api'
+import { getT } from '@/lib/i18n/translate' // AG LABS
+
+// AG LABS: these errors reach people (the builder, toasts and API
+// replies), so they come from the catalogue instead of fixed English.
+const te = getT('Interactive.errors')
 
 export interface InteractiveButton {
   /** Stable id echoed back in the webhook when tapped. */
@@ -88,14 +93,10 @@ function validateHeaderFooter(
   footer: string | undefined,
 ): InteractiveValidation {
   if (header && header.length > INTERACTIVE_LIMITS.headerTextMaxLength) {
-    return fail(
-      `Header exceeds the ${INTERACTIVE_LIMITS.headerTextMaxLength}-character limit.`,
-    )
+    return fail(te('headerTooLong', { max: INTERACTIVE_LIMITS.headerTextMaxLength }))
   }
   if (footer && footer.length > INTERACTIVE_LIMITS.footerMaxLength) {
-    return fail(
-      `Footer exceeds the ${INTERACTIVE_LIMITS.footerMaxLength}-character limit.`,
-    )
+    return fail(te('footerTooLong', { max: INTERACTIVE_LIMITS.footerMaxLength }))
   }
   return ok()
 }
@@ -113,17 +114,15 @@ export function validateInteractivePayload(
   payload: unknown,
 ): InteractiveValidation {
   if (!payload || typeof payload !== 'object') {
-    return fail('Interactive message payload is required.')
+    return fail(te('payloadRequired'))
   }
   const p = payload as Partial<InteractiveMessagePayload>
 
   if (typeof p.body !== 'string' || p.body.trim() === '') {
-    return fail('Interactive message body text is required.')
+    return fail(te('bodyRequired'))
   }
   if (p.body.length > INTERACTIVE_LIMITS.bodyMaxLength) {
-    return fail(
-      `Body text exceeds the ${INTERACTIVE_LIMITS.bodyMaxLength}-character limit.`,
-    )
+    return fail(te('bodyTooLong', { max: INTERACTIVE_LIMITS.bodyMaxLength }))
   }
   const hf = validateHeaderFooter(p.header, p.footer)
   if (!hf.ok) return hf
@@ -131,29 +130,25 @@ export function validateInteractivePayload(
   if (p.kind === 'buttons') {
     const buttons = (p as InteractiveButtonsPayload).buttons
     if (!Array.isArray(buttons) || buttons.length < 1) {
-      return fail('Add at least one reply button.')
+      return fail(te('buttonsRequired'))
     }
     if (buttons.length > INTERACTIVE_LIMITS.maxButtons) {
-      return fail(
-        `A reply-button message allows at most ${INTERACTIVE_LIMITS.maxButtons} buttons.`,
-      )
+      return fail(te('tooManyButtons', { max: INTERACTIVE_LIMITS.maxButtons }))
     }
     const seen = new Set<string>()
     for (const b of buttons) {
       if (!b || typeof b.id !== 'string' || b.id.trim() === '') {
-        return fail('Every button needs an id.')
+        return fail(te('buttonIdRequired'))
       }
       if (seen.has(b.id)) {
-        return fail(`Duplicate button id "${b.id}".`)
+        return fail(te('duplicateButtonId', { id: b.id }))
       }
       seen.add(b.id)
       if (typeof b.title !== 'string' || b.title.trim() === '') {
-        return fail('Every button needs a label.')
+        return fail(te('buttonLabelRequired'))
       }
       if (b.title.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
-        return fail(
-          `Button label "${b.title}" exceeds the ${INTERACTIVE_LIMITS.buttonTitleMaxLength}-character limit.`,
-        )
+        return fail(te('buttonLabelTooLong', { title: b.title, max: INTERACTIVE_LIMITS.buttonTitleMaxLength }))
       }
     }
     return ok()
@@ -165,65 +160,55 @@ export function validateInteractivePayload(
       typeof list.button_label !== 'string' ||
       list.button_label.trim() === ''
     ) {
-      return fail('The list needs a button label.')
+      return fail(te('listButtonRequired'))
     }
     if (list.button_label.length > INTERACTIVE_LIMITS.buttonTitleMaxLength) {
-      return fail(
-        `List button label exceeds the ${INTERACTIVE_LIMITS.buttonTitleMaxLength}-character limit.`,
-      )
+      return fail(te('listButtonTooLong', { max: INTERACTIVE_LIMITS.buttonTitleMaxLength }))
     }
     if (!Array.isArray(list.sections) || list.sections.length < 1) {
-      return fail('Add at least one list section.')
+      return fail(te('sectionsRequired'))
     }
     if (list.sections.length > INTERACTIVE_LIMITS.maxListSections) {
-      return fail(
-        `A list allows at most ${INTERACTIVE_LIMITS.maxListSections} sections.`,
-      )
+      return fail(te('tooManySections', { max: INTERACTIVE_LIMITS.maxListSections }))
     }
     const seen = new Set<string>()
     let total = 0
     for (const section of list.sections) {
       if (!section || !Array.isArray(section.rows)) {
-        return fail('Every list section needs rows.')
+        return fail(te('sectionRowsRequired'))
       }
       for (const row of section.rows) {
         total++
         if (!row || typeof row.id !== 'string' || row.id.trim() === '') {
-          return fail('Every list row needs an id.')
+          return fail(te('rowIdRequired'))
         }
         if (seen.has(row.id)) {
-          return fail(`Duplicate list row id "${row.id}".`)
+          return fail(te('duplicateRowId', { id: row.id }))
         }
         seen.add(row.id)
         if (typeof row.title !== 'string' || row.title.trim() === '') {
-          return fail('Every list row needs a title.')
+          return fail(te('rowTitleRequired'))
         }
         if (row.title.length > INTERACTIVE_LIMITS.listRowTitleMaxLength) {
-          return fail(
-            `List row title "${row.title}" exceeds the ${INTERACTIVE_LIMITS.listRowTitleMaxLength}-character limit.`,
-          )
+          return fail(te('rowTitleTooLong', { title: row.title, max: INTERACTIVE_LIMITS.listRowTitleMaxLength }))
         }
         if (
           row.description &&
           row.description.length >
             INTERACTIVE_LIMITS.listRowDescriptionMaxLength
         ) {
-          return fail(
-            `List row description exceeds the ${INTERACTIVE_LIMITS.listRowDescriptionMaxLength}-character limit.`,
-          )
+          return fail(te('rowDescriptionTooLong', { max: INTERACTIVE_LIMITS.listRowDescriptionMaxLength }))
         }
       }
     }
-    if (total < 1) return fail('Add at least one list row.')
+    if (total < 1) return fail(te('rowsRequired'))
     if (total > INTERACTIVE_LIMITS.maxListRowsTotal) {
-      return fail(
-        `A list allows at most ${INTERACTIVE_LIMITS.maxListRowsTotal} rows in total.`,
-      )
+      return fail(te('tooManyRows', { max: INTERACTIVE_LIMITS.maxListRowsTotal }))
     }
     return ok()
   }
 
-  return fail('Interactive message must be reply buttons or a list.')
+  return fail(te('kindInvalid'))
 }
 
 /**

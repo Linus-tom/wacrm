@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLastDefined } from '@/hooks/use-last-defined'; // AG LABS
+import { useConfirm } from '@/hooks/use-confirm'; // AG LABS
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -120,15 +121,18 @@ function fmtDate(iso: string): string {
 function fmtExpiresIn(iso: string, t: (key: string, values?: Record<string, string | number>) => string): string {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms <= 0) return t('expired');
-  const days = Math.floor(ms / (24 * 60 * 60 * 1000));
+  // AG LABS: rounded, not floored — a 7-day link read "expira em 6 dias"
+  // the moment it was created.
+  const days = Math.round(ms / (24 * 60 * 60 * 1000));
   if (days >= 1) return t('expiresInDays', { days });
-  const hours = Math.max(1, Math.floor(ms / (60 * 60 * 1000)));
+  const hours = Math.max(1, Math.ceil(ms / (60 * 60 * 1000)));
   return t('expiresInHours', { hours });
 }
 
 export function MembersTab() {
   const t = useTranslations('Settings.members');
   const tRoles = useTranslations('Settings.roles');
+  const [ask, confirmDialog] = useConfirm(); // AG LABS
   const { user, canManageMembers } = useAuth();
   const { getPresence, getRow, now } = usePresence();
 
@@ -258,6 +262,14 @@ export function MembersTab() {
   }
 
   async function handleRevoke(invite: Invitation) {
+    // AG LABS: a revoked link may already be in someone's hands; confirm.
+    const yes = await ask({
+      title: t('revokeTitle', { name: invite.label || t('untitledInvite') }),
+      description: t('revokeDesc'),
+      confirmLabel: t('revokeConfirm'),
+      destructive: true,
+    });
+    if (!yes) return;
     try {
       const res = await fetch(`/api/account/invitations/${invite.id}`, {
         method: 'DELETE',
@@ -285,6 +297,7 @@ export function MembersTab() {
 
   return (
     <section className="animate-in fade-in-50 space-y-6 duration-200">
+      {confirmDialog}
       <SettingsPanelHead
         title={t('title')}
         description={t('description')}
@@ -311,7 +324,7 @@ export function MembersTab() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <PresenceDot status="away" />
-                {counts.away} {t('away')}
+                {t('awayCount', { count: counts.away })}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <PresenceDot status="offline" />
@@ -430,6 +443,7 @@ export function MembersTab() {
                         <SelectTrigger
                           className="w-32 bg-muted border-border text-foreground"
                           disabled={isBusy}
+                          aria-label={t('roleOf', { name: member.full_name || member.email || t('unnamed') })}
                         >
                           <SelectValue>{tRoles(member.role)}</SelectValue>
                         </SelectTrigger>

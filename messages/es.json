@@ -427,7 +427,6 @@
       "quickRepliesEmpty": "Aún no hay respuestas rápidas. Agrega algunas en Configuración → Respuestas rápidas.",
       "saveAsQuickReply": "Guardar como respuesta rápida",
       "send": "Enviar",
-      "quickReplyNamePrompt": "Ponle un nombre a esta respuesta rápida:",
       "quickReplySaved": "Guardada como respuesta rápida.",
       "quickReplySaveError": "No se pudo guardar la respuesta rápida.",
       "fileTooLarge": "El archivo pesa {size} MB; el límite para {kind} es {max} MB.",
@@ -437,7 +436,11 @@
         "document": "documento",
         "audio": "audio"
       },
-      "uploadFailed": "Falló la carga."
+      "uploadFailed": "Falló la carga.",
+      "quickReplyNameLabel": "Nombre de la respuesta rápida",
+      "quickReplyNamePlaceholder": "p. ej.: Horario de atención",
+      "quickReplyNameRequired": "Ponle un nombre a la respuesta rápida.",
+      "save": "Guardar"
     },
     "bubble": {
       "photo": "Foto",
@@ -1685,7 +1688,12 @@
       "removeDialogDesc": "¿Quitar a <bold>{name}</bold> de la cuenta? Se cerrará su sesión en esta cuenta y recibirá una cuenta personal nueva en su próximo inicio de sesión. Su acceso no se elimina.",
       "cancel": "Cancelar",
       "removing": "Quitando...",
-      "removeBtn": "Quitar miembro"
+      "removeBtn": "Quitar miembro",
+      "awayCount": "{count, plural, =1 {1 ausente} other {# ausentes}}",
+      "roleOf": "Rol de {name}",
+      "revokeTitle": "¿Revocar la invitación \"{name}\"?",
+      "revokeDesc": "El enlace deja de funcionar. Para invitar de nuevo a la persona, crea otra invitación.",
+      "revokeConfirm": "Revocar"
     },
     "invite": {
       "inviteCreated": "Invitación creada",
@@ -2300,7 +2308,10 @@
       "kindInteractive": "Interactiva",
       "textPlaceholder": "El texto del mensaje que se insertará",
       "cancel": "Cancelar",
-      "save": "Guardar"
+      "save": "Guardar",
+      "textRequired": "Escribe el texto del mensaje.",
+      "editAria": "Editar {name}",
+      "deleteAria": "Eliminar {name}"
     }
   },
   "SignupPage": {
@@ -2468,7 +2479,37 @@
     "rowDescriptionPlaceholder": "Descripción (opcional)",
     "addRow": "Agregar fila",
     "addSection": "Agregar sección",
-    "defaultListButton": "Menú"
+    "defaultListButton": "Menú",
+    "evolutionNote": "En WhatsApp conectado por código QR, los botones y las listas llegan como opciones numeradas, como en la vista previa.",
+    "removeButton": "Quitar botón",
+    "removeRow": "Quitar fila",
+    "removeSection": "Quitar sección",
+    "errors": {
+      "payloadRequired": "Falta el mensaje interactivo.",
+      "bodyRequired": "Escribe el cuerpo del mensaje.",
+      "bodyTooLong": "El cuerpo supera el límite de {max} caracteres.",
+      "headerTooLong": "El encabezado supera el límite de {max} caracteres.",
+      "footerTooLong": "El pie supera el límite de {max} caracteres.",
+      "buttonsRequired": "Añade al menos un botón.",
+      "tooManyButtons": "El mensaje admite como máximo {max} botones.",
+      "buttonIdRequired": "Cada botón necesita un ID.",
+      "duplicateButtonId": "Hay dos botones con el ID \"{id}\".",
+      "buttonLabelRequired": "Escribe el texto de todos los botones.",
+      "buttonLabelTooLong": "El botón \"{title}\" supera el límite de {max} caracteres.",
+      "listButtonRequired": "Escribe el texto del botón que abre la lista.",
+      "listButtonTooLong": "El botón de la lista supera el límite de {max} caracteres.",
+      "sectionsRequired": "Añade al menos una sección a la lista.",
+      "tooManySections": "La lista admite como máximo {max} secciones.",
+      "sectionRowsRequired": "Cada sección de la lista necesita filas.",
+      "rowIdRequired": "Cada fila de la lista necesita un ID.",
+      "duplicateRowId": "Hay dos filas con el ID \"{id}\".",
+      "rowTitleRequired": "Escribe el título de todas las filas de la lista.",
+      "rowTitleTooLong": "La fila \"{title}\" supera el límite de {max} caracteres.",
+      "rowDescriptionTooLong": "Una descripción de la lista supera el límite de {max} caracteres.",
+      "rowsRequired": "Añade al menos una fila a la lista.",
+      "tooManyRows": "La lista admite como máximo {max} filas en total.",
+      "kindInvalid": "El mensaje interactivo debe ser de botones o de lista."
+    }
   },
   "DashboardShell": {
     "loading": "Cargando..."

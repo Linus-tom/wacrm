@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -18,6 +18,9 @@ import {
   type InteractiveMessagePayload,
 } from "@/lib/whatsapp/interactive";
 import { InteractivePreview } from "./interactive-preview";
+import { useWhatsAppProvider } from "@/hooks/use-whatsapp-provider"; // AG LABS
+import { interactiveAsText } from "@/lib/whatsapp/evolution/template-text"; // AG LABS
+import { WhatsAppText } from "@/components/settings/template-preview"; // AG LABS
 
 // ------------------------------------------------------------
 // Blank payload factories — used to seed a fresh builder and to
@@ -59,6 +62,8 @@ interface InteractiveBuilderProps {
   onChange: (payload: InteractiveMessagePayload) => void;
   /** Show the live WhatsApp-style preview beside the form. Default true. */
   showPreview?: boolean;
+  /** AG LABS: show the validation message even before any edit. */
+  showErrors?: boolean;
 }
 
 /**
@@ -72,18 +77,31 @@ export function InteractiveBuilder({
   value,
   onChange,
   showPreview = true,
+  showErrors = false,
 }: InteractiveBuilderProps) {
   const t = useTranslations("Interactive");
   const [advanced, setAdvanced] = useState(false);
   const validation = validateInteractivePayload(value);
+  // AG LABS: a blank form is not an error yet. The message shows once the
+  // person edits something, or when the host asks (a failed save).
+  const [touched, setTouched] = useState(false);
+  const showError = !validation.ok && (touched || showErrors);
+  const ids = useId();
+  // AG LABS: on WhatsApp connected by QR code the message goes out as text
+  // with numbered options, so the preview shows that text.
+  const isEvolution = useWhatsAppProvider() === "evolution";
+  const edit = (p: InteractiveMessagePayload) => {
+    setTouched(true);
+    onChange(p);
+  };
 
   const setField = (patch: Partial<InteractiveMessagePayload>) =>
-    onChange({ ...value, ...patch } as InteractiveMessagePayload);
+    edit({ ...value, ...patch } as InteractiveMessagePayload);
 
   const switchKind = (kind: "buttons" | "list") => {
     if (kind === value.kind) return;
     const shared = { body: value.body, header: value.header, footer: value.footer };
-    onChange(
+    edit(
       kind === "buttons"
         ? { ...blankButtonsPayload(), ...shared }
         : { ...blankListPayload(), ...shared },
@@ -102,7 +120,7 @@ export function InteractiveBuilder({
       <div className="flex flex-col gap-4 @2xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {/* Kind toggle */}
-          <div className="flex gap-2">
+          <div className="flex gap-2" role="group">
             <KindButton
               active={value.kind === "buttons"}
               label={t("replyButtons")}
@@ -115,8 +133,9 @@ export function InteractiveBuilder({
             />
           </div>
 
-          <Field label={t("body")} counter={`${value.body.length}/${INTERACTIVE_LIMITS.bodyMaxLength}`}>
+          <Field id={`${ids}-body`} label={t("body")} counter={`${value.body.length}/${INTERACTIVE_LIMITS.bodyMaxLength}`}>
             <Textarea
+              id={`${ids}-body`}
               value={value.body}
               maxLength={INTERACTIVE_LIMITS.bodyMaxLength}
               onChange={(e) => setField({ body: e.target.value })}
@@ -127,10 +146,12 @@ export function InteractiveBuilder({
 
           <div className="grid grid-cols-2 gap-2">
             <Field
+              id={`${ids}-header`}
               label={t("header")}
               counter={`${(value.header ?? "").length}/${INTERACTIVE_LIMITS.headerTextMaxLength}`}
             >
               <Input
+                id={`${ids}-header`}
                 value={value.header ?? ""}
                 maxLength={INTERACTIVE_LIMITS.headerTextMaxLength}
                 onChange={(e) => setField({ header: e.target.value })}
@@ -138,10 +159,12 @@ export function InteractiveBuilder({
               />
             </Field>
             <Field
+              id={`${ids}-footer`}
               label={t("footer")}
               counter={`${(value.footer ?? "").length}/${INTERACTIVE_LIMITS.footerMaxLength}`}
             >
               <Input
+                id={`${ids}-footer`}
                 value={value.footer ?? ""}
                 maxLength={INTERACTIVE_LIMITS.footerMaxLength}
                 onChange={(e) => setField({ footer: e.target.value })}
@@ -151,9 +174,9 @@ export function InteractiveBuilder({
           </div>
 
           {value.kind === "buttons" ? (
-            <ButtonsEditor value={value} onChange={onChange} advanced={advanced} />
+            <ButtonsEditor value={value} onChange={edit} advanced={advanced} />
           ) : (
-            <ListEditor value={value} onChange={onChange} advanced={advanced} />
+            <ListEditor value={value} onChange={edit} advanced={advanced} />
           )}
 
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -166,8 +189,8 @@ export function InteractiveBuilder({
             {t("showIds")}
           </label>
 
-          {!validation.ok && (
-            <p className="text-xs text-red-700 dark:text-red-400">{validation.error}</p>
+          {showError && !validation.ok && (
+            <p role="alert" className="text-xs text-red-700 dark:text-red-400">{validation.error}</p>
           )}
         </div>
 
@@ -176,21 +199,46 @@ export function InteractiveBuilder({
             <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {t("preview")}
             </span>
-            <div className="rounded-lg bg-muted/40 p-3">
-              <InteractivePreview
-                payload={value}
-                labels={{
-                  body: t("previewBody"),
-                  button: t("previewButton"),
-                  menu: t("previewMenu"),
-                }}
-              />
-            </div>
+            {isEvolution ? (
+              <>
+                <div className="rounded-lg bg-[#efeae2] p-3 dark:bg-[#0b141a]">
+                  <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-none bg-[#d9fdd3] px-2.5 py-1.5 text-[13px] leading-snug break-words text-[#111b21] shadow-sm dark:bg-[#005c4b] dark:text-[#e9edef]">
+                    <WhatsAppText text={evolutionText(value, t("previewBody"))} />
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{t("evolutionNote")}</p>
+              </>
+            ) : (
+              <div className="rounded-lg bg-muted/40 p-3">
+                <InteractivePreview
+                  payload={value}
+                  labels={{
+                    body: t("previewBody"),
+                    button: t("previewButton"),
+                    menu: t("previewMenu"),
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+/** AG LABS: the text a QR code connection sends for this payload. */
+function evolutionText(value: InteractiveMessagePayload, emptyBody: string): string {
+  const options =
+    value.kind === "buttons"
+      ? value.buttons.map((b) => b.title.trim()).filter(Boolean)
+      : value.sections.flatMap((s) => s.rows.map((r) => r.title.trim())).filter(Boolean);
+  return interactiveAsText({
+    headerText: value.header?.trim() || undefined,
+    bodyText: value.body.trim() || emptyBody,
+    footerText: value.footer?.trim() || undefined,
+    options,
+  });
 }
 
 // ------------------------------------------------------------
@@ -258,6 +306,7 @@ function ButtonsEditor({
                 variant="ghost"
                 size="sm"
                 onClick={() => remove(i)}
+                aria-label={t("removeButton")}
                 className="text-red-700 dark:text-red-400 hover:bg-red-500/10 hover:text-red-800 dark:hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -290,6 +339,7 @@ function ListEditor({
   advanced: boolean;
 }) {
   const t = useTranslations("Interactive");
+  const listButtonId = useId();
   const sections = value.sections;
   const totalRows = sections.reduce((n, s) => n + s.rows.length, 0);
   const allRowIds = () => sections.flatMap((s) => s.rows.map((r) => r.id));
@@ -341,8 +391,9 @@ function ListEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <Field label={t("listButtonLabel")} counter={`${value.button_label.length}/${INTERACTIVE_LIMITS.buttonTitleMaxLength}`}>
+      <Field id={listButtonId} label={t("listButtonLabel")} counter={`${value.button_label.length}/${INTERACTIVE_LIMITS.buttonTitleMaxLength}`}>
         <Input
+          id={listButtonId}
           value={value.button_label}
           maxLength={INTERACTIVE_LIMITS.buttonTitleMaxLength}
           onChange={(e) => onChange({ ...value, button_label: e.target.value })}
@@ -368,6 +419,7 @@ function ListEditor({
                 variant="ghost"
                 size="sm"
                 onClick={() => removeSection(sIdx)}
+                aria-label={t("removeSection")}
                 className="text-red-700 dark:text-red-400 hover:bg-red-500/10 hover:text-red-800 dark:hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -403,6 +455,7 @@ function ListEditor({
                       variant="ghost"
                       size="sm"
                       onClick={() => removeRow(sIdx, rIdx)}
+                      aria-label={t("removeRow")}
                       className="text-red-700 dark:text-red-400 hover:bg-red-500/10 hover:text-red-800 dark:hover:text-red-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -456,6 +509,7 @@ function KindButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "flex-1 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
         active
@@ -469,10 +523,12 @@ function KindButton({
 }
 
 function Field({
+  id,
   label,
   counter,
   children,
 }: {
+  id?: string;
   label: string;
   counter?: string;
   children: React.ReactNode;
@@ -480,7 +536,7 @@ function Field({
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <label className="text-xs text-muted-foreground">{label}</label>
+        <label htmlFor={id} className="text-xs text-muted-foreground">{label}</label>
         {counter && <span className="text-[10px] text-muted-foreground">{counter}</span>}
       </div>
       {children}

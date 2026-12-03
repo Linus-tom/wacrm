@@ -169,6 +169,10 @@ export function MessageComposer({
     useState<InteractiveMessagePayload>(blankButtonsPayload);
   const [savingQuickReply, setSavingQuickReply] = useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = useState(false);
+  // AG LABS: the quick-reply name is typed in the dialog (was window.prompt),
+  // and the builder shows its error after a failed send or save.
+  const [quickReplyName, setQuickReplyName] = useState<string | null>(null);
+  const [interactiveErrors, setInteractiveErrors] = useState(false);
 
   // Media attachment state. `draft` holds an uploaded-but-not-yet-sent
   // attachment; `busy` covers the upload/transcode window.
@@ -318,6 +322,8 @@ export function MessageComposer({
   const openInteractiveBuilder = useCallback(
     (seed?: InteractiveMessagePayload) => {
       setInteractivePayload(seed ?? blankButtonsPayload());
+      setQuickReplyName(null);
+      setInteractiveErrors(false);
       setInteractiveOpen(true);
     },
     [],
@@ -326,6 +332,7 @@ export function MessageComposer({
   const sendInteractive = useCallback(() => {
     const result = validateInteractivePayload(interactivePayload);
     if (!result.ok) {
+      setInteractiveErrors(true);
       toast.error(result.error);
       return;
     }
@@ -335,16 +342,22 @@ export function MessageComposer({
   }, [interactivePayload, onSendInteractive, replyTo?.id, onClearReply]);
 
   // Persist the current builder payload as a reusable interactive snippet.
-  const saveAsQuickReply = useCallback(async () => {
+  const startQuickReply = useCallback(() => {
     const result = validateInteractivePayload(interactivePayload);
     if (!result.ok) {
+      setInteractiveErrors(true);
       toast.error(result.error);
       return;
     }
-    const title = window
-      .prompt(t("quickReplyNamePrompt"))
-      ?.trim();
-    if (!title) return;
+    setQuickReplyName("");
+  }, [interactivePayload]);
+
+  const saveAsQuickReply = useCallback(async () => {
+    const title = quickReplyName?.trim();
+    if (!title) {
+      toast.error(t("quickReplyNameRequired"));
+      return;
+    }
     setSavingQuickReply(true);
     try {
       const res = await fetch("/api/quick-replies", {
@@ -362,12 +375,13 @@ export function MessageComposer({
         return;
       }
       toast.success(t("quickReplySaved"));
+      setQuickReplyName(null);
     } catch {
       toast.error(t("quickReplySaveError"));
     } finally {
       setSavingQuickReply(false);
     }
-  }, [interactivePayload, t]);
+  }, [interactivePayload, quickReplyName, t]);
 
   // A picked quick reply: text fills the composer; interactive opens the
   // builder pre-filled so the agent can tweak before sending.
@@ -812,26 +826,56 @@ export function MessageComposer({
             <InteractiveBuilder
               value={interactivePayload}
               onChange={setInteractivePayload}
+              showErrors={interactiveErrors}
             />
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={savingQuickReply}
-              onClick={saveAsQuickReply}
-            >
-              {savingQuickReply ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-              ) : (
+          {quickReplyName === null ? (
+            <DialogFooter>
+              <Button variant="outline" onClick={startQuickReply}>
                 <Zap className="mr-1 h-4 w-4" />
-              )}
-              {t("saveAsQuickReply")}
-            </Button>
-            <Button onClick={sendInteractive}>
-              <Send className="mr-1 h-4 w-4" />
-              {t("send")}
-            </Button>
-          </DialogFooter>
+                {t("saveAsQuickReply")}
+              </Button>
+              <Button onClick={sendInteractive}>
+                <Send className="mr-1 h-4 w-4" />
+                {t("send")}
+              </Button>
+            </DialogFooter>
+          ) : (
+            <form
+              className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void saveAsQuickReply();
+              }}
+            >
+              <label htmlFor="quick-reply-name" className="text-sm font-medium sm:shrink-0">
+                {t("quickReplyNameLabel")}
+              </label>
+              <input
+                id="quick-reply-name"
+                autoFocus
+                value={quickReplyName}
+                maxLength={100}
+                onChange={(e) => setQuickReplyName(e.target.value)}
+                placeholder={t("quickReplyNamePlaceholder")}
+                className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingQuickReply}
+                  onClick={() => setQuickReplyName(null)}
+                >
+                  {t("cancel")}
+                </Button>
+                <Button type="submit" disabled={savingQuickReply || !quickReplyName.trim()}>
+                  {savingQuickReply && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                  {t("save")}
+                </Button>
+              </div>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 

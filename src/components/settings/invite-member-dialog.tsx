@@ -14,7 +14,7 @@
 // shouts this in copy.
 // ============================================================
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Copy, Loader2, MessageCircle, Sparkles } from 'lucide-react';
 
@@ -78,6 +78,7 @@ export function InviteMemberDialog({
   const tRoles = useTranslations('Settings.roles');
   const { account } = useAuth();
   const [role, setRole] = useState<InviteRole>('agent');
+  const fieldId = useId(); // AG LABS: labels tied to their fields
   const [expiry, setExpiry] = useState<string>('7');
   const [label, setLabel] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -198,9 +199,10 @@ export function InviteMemberDialog({
             </DialogHeader>
 
             <div className="space-y-3 py-2">
-              <Label className="text-muted-foreground">{t('inviteLink')}</Label>
+              <Label htmlFor={`${fieldId}-url`} className="text-muted-foreground">{t('inviteLink')}</Label>
               <div className="flex gap-2">
                 <Input
+                  id={`${fieldId}-url`}
                   readOnly
                   value={result.url}
                   className="bg-muted border-border text-foreground font-mono text-xs"
@@ -222,7 +224,7 @@ export function InviteMemberDialog({
                   /15, foreground promoted to amber-100 for the strong
                   intro, amber-200 for the body. */}
               <div className="rounded-md border border-amber-500/50 bg-amber-500/15 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-                <strong className="font-semibold text-amber-100">
+                <strong className="font-semibold text-amber-900 dark:text-amber-100">
                   {t('saveLinkNow')}
                 </strong>{' '}
                 {t('saveLinkHint')}
@@ -268,12 +270,12 @@ export function InviteMemberDialog({
 
             <div className="space-y-4 py-2">
               <div className="space-y-2">
-                <Label className="text-muted-foreground">{t('roleLabel')}</Label>
+                <Label htmlFor={`${fieldId}-role`} className="text-muted-foreground">{t('roleLabel')}</Label>
                 <Select
                   value={role}
                   onValueChange={(v) => v && setRole(v as InviteRole)}
                 >
-                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                  <SelectTrigger id={`${fieldId}-role`} className="w-full bg-muted border-border text-foreground">
                     <SelectValue>{tRoles(role)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -288,12 +290,12 @@ export function InviteMemberDialog({
               </div>
 
               <div className="space-y-2">
-                <Label className="text-muted-foreground">{t('validForLabel')}</Label>
+                <Label htmlFor={`${fieldId}-expiry`} className="text-muted-foreground">{t('validForLabel')}</Label>
                 <Select
                   value={expiry}
                   onValueChange={(v) => v && setExpiry(v)}
                 >
-                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                  <SelectTrigger id={`${fieldId}-expiry`} className="w-full bg-muted border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -307,11 +309,12 @@ export function InviteMemberDialog({
               </div>
 
               <div className="space-y-2">
-                <Label className="text-muted-foreground">
+                <Label htmlFor={`${fieldId}-label`} className="text-muted-foreground">
                   {t('labelTitle')}{' '}
                   <span className="text-xs text-muted-foreground">{t('optional')}</span>
                 </Label>
                 <Input
+                  id={`${fieldId}-label`}
                   placeholder={t('labelPlaceholder')}
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
