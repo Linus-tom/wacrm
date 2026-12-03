@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { splitQuestion, useConfirm } from '@/hooks/use-confirm'; // AG LABS
 import { toast } from 'sonner';
 import {
   Eye,
@@ -63,6 +64,7 @@ type WabaSubscription = {
 
 export function WhatsAppConfig() {
   const t = useTranslations('Settings.whatsapp');
+  const [ask, confirmDialog] = useConfirm();
   const supabase = createClient();
   // After multi-user, whatsapp_config is one-row-per-account, not
   // one-row-per-user. We pull `accountId` straight off the auth
@@ -450,7 +452,7 @@ export function WhatsAppConfig() {
   }
 
   async function handleReset() {
-    if (!confirm(t('resetConfirm'))) {
+    if (!(await ask({ title: t('resetConfig'), description: t('resetConfirm'), confirmLabel: t('resetConfig'), destructive: true }))) {
       return;
     }
 
@@ -542,6 +544,7 @@ export function WhatsAppConfig() {
 
   return (
     <section className="animate-in fade-in-50 duration-200">
+      {confirmDialog}
       <SettingsPanelHead
         title={t("title")}
         description={t("description")}

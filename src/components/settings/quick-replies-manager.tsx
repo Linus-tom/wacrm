@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { splitQuestion, useConfirm } from "@/hooks/use-confirm"; // AG LABS
 import { useLastDefined } from "@/hooks/use-last-defined"; // AG LABS
 import { Loader2, MessageSquare, Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -49,6 +50,7 @@ export function QuickRepliesManager() {
   const [items, setItems] = useState<QuickReply[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<DraftState | null>(null);
+  const [ask, confirmDialog] = useConfirm();
   // AG LABS: the form keeps its content while the dialog fades out.
   const view = useLastDefined(draft);
   const [saving, setSaving] = useState(false);
@@ -117,7 +119,7 @@ export function QuickRepliesManager() {
 
   const remove = useCallback(
     async (id: string) => {
-      if (!window.confirm(t("deleteConfirm"))) return;
+      if (!(await ask({ ...splitQuestion(t("deleteConfirm")), destructive: true }))) return;
       const res = await fetch(`/api/quick-replies/${id}`, { method: "DELETE" });
       if (!res.ok) {
         toast.error(t("deleteError"));
@@ -125,11 +127,12 @@ export function QuickRepliesManager() {
       }
       await load();
     },
-    [load, t],
+    [ask, load, t],
   );
 
   return (
     <div>
+      {confirmDialog}
       <SettingsPanelHead
         title={t("title")}
         description={t("description")}

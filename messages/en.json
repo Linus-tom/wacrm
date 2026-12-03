@@ -2734,7 +2734,7 @@
       "setTagNeedsNext": "Set-tag must point to a next node.",
       "setTagMissingNext": "Set-tag points to non-existent node \"{key}\".",
       "unknownNodeType": "Unknown node type \"{type}\".",
-      "fillPlaceholder": "Replace the text marked [FILL IN] in step \"{key}\" before activating — it would reach the customer as is."
+      "fillPlaceholder": "Replace the text marked [FILL IN] before activating — it would reach the customer as is."
     },
     "automations": {
       "needsStep": "active automations need at least one step",
@@ -3028,5 +3028,10 @@
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
     }
+  },
+  "Confirm": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete"
   }
 }

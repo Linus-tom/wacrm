@@ -429,8 +429,7 @@ export function FlowEditorProvider({
 
   // ---- Delete ----
   const deleteFlow = useCallback(async () => {
-    const yes = window.confirm(t("deleteConfirm", { name: state.name }));
-    if (!yes) return;
+    // Confirmed by the caller (header) with the app's dialog.
     try {
       const res = await fetch(`/api/flows/${initialFlow.id}`, {
         method: "DELETE",

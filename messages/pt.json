@@ -2734,7 +2734,7 @@
       "setTagNeedsNext": "O nó Marcar contato precisa apontar para um próximo nó.",
       "setTagMissingNext": "O nó Marcar contato aponta para um nó inexistente: \"{key}\".",
       "unknownNodeType": "Tipo de nó desconhecido: \"{type}\".",
-      "fillPlaceholder": "Troque o texto marcado com [PREENCHER] na etapa \"{key}\" antes de ativar — ele iria assim para o cliente."
+      "fillPlaceholder": "Troque o texto marcado com [PREENCHER] antes de ativar — ele iria assim para o cliente."
     },
     "automations": {
       "needsStep": "automações ativas precisam de pelo menos uma etapa",
@@ -3028,5 +3028,10 @@
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
     }
+  },
+  "Confirm": {
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "delete": "Excluir"
   }
 }

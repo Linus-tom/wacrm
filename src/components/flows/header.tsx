@@ -24,6 +24,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { splitQuestion, useConfirm } from "@/hooks/use-confirm"; // AG LABS
 import {
   ArrowLeft,
   CircleDot,
@@ -46,6 +47,8 @@ import {
 export function EditorHeader() {
   const router = useRouter();
   const t = useTranslations("Flows.header");
+  const tState = useTranslations("Flows.editorState");
+  const [ask, confirmDialog] = useConfirm();
   const {
     flow,
     state,
@@ -61,6 +64,7 @@ export function EditorHeader() {
 
   return (
     <div className="flex flex-col gap-1.5 px-6 pt-5">
+      {confirmDialog}
       <div className="flex flex-wrap items-center gap-3">
         {/* ---- left: back · icon · name · status · edited ---- */}
         <button
@@ -111,7 +115,13 @@ export function EditorHeader() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void deleteFlow()}
+            onClick={async () => {
+              const yes = await ask({
+                ...splitQuestion(tState("deleteConfirm", { name: state.name })),
+                destructive: true,
+              });
+              if (yes) void deleteFlow();
+            }}
             className="text-red-700 dark:text-red-400 hover:bg-red-500/10 hover:text-red-800 dark:hover:text-red-300"
           >
             <Trash2 className="h-3.5 w-3.5" />

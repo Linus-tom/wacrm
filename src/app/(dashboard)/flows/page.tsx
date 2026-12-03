@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { splitQuestion, useConfirm } from "@/hooks/use-confirm"; // AG LABS
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -86,6 +87,7 @@ export default function FlowsPage() {
   const router = useRouter();
   const canCreate = useCan("send-messages");
   const t = useTranslations("Flows.list");
+  const [ask, confirmDialog] = useConfirm();
   const tGate = useTranslations("GatedButton");
   const [flows, setFlows] = useState<FlowRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -179,7 +181,7 @@ export default function FlowsPage() {
   }
 
   async function handleDelete(flow: FlowRow) {
-    const yes = window.confirm(t("deleteConfirm", { name: flow.name }));
+    const yes = await ask({ ...splitQuestion(t("deleteConfirm", { name: flow.name })), destructive: true });
     if (!yes) return;
     try {
       const res = await fetch(`/api/flows/${flow.id}`, { method: "DELETE" });
@@ -202,6 +204,7 @@ export default function FlowsPage() {
 
   return (
     <div className="space-y-6 p-6">
+      {confirmDialog}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">

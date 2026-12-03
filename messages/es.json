@@ -2734,7 +2734,7 @@
       "setTagNeedsNext": "El nodo Etiquetar contacto debe apuntar a un nodo siguiente.",
       "setTagMissingNext": "El nodo Etiquetar contacto apunta a un nodo inexistente: \"{key}\".",
       "unknownNodeType": "Tipo de nodo desconocido: \"{type}\".",
-      "fillPlaceholder": "Reemplaza el texto marcado con [COMPLETAR] en el paso \"{key}\" antes de activar: llegaría así al cliente."
+      "fillPlaceholder": "Reemplaza el texto marcado con [COMPLETAR] antes de activar: llegaría así al cliente."
     },
     "automations": {
       "needsStep": "las automatizaciones activas necesitan al menos un paso",
@@ -3028,5 +3028,10 @@
       "metaApiStatus": "Error de la API de Meta: {status}",
       "syncFailed": "Error al sincronizar las plantillas"
     }
+  },
+  "Confirm": {
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "delete": "Eliminar"
   }
 }

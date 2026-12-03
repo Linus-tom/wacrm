@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { splitQuestion, useConfirm } from '@/hooks/use-confirm'; // AG LABS
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
@@ -56,6 +57,7 @@ export function CustomFieldsManager({
  */
 export function CustomFieldsPanel() {
   const t = useTranslations('Contacts.customFields');
+  const [ask, confirmDialog] = useConfirm();
   const supabase = createClient();
   const { user, accountId } = useAuth();
 
@@ -151,11 +153,7 @@ export function CustomFieldsPanel() {
   }
 
   async function handleDelete(field: CustomField) {
-    if (
-      !window.confirm(
-        t('deleteConfirm', { name: field.field_name })
-      )
-    ) {
+    if (!(await ask({ ...splitQuestion(t('deleteConfirm', { name: field.field_name })), destructive: true }))) {
       return;
     }
     setBusyId(field.id);
@@ -174,6 +172,7 @@ export function CustomFieldsPanel() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* Create */}
       <div className="flex items-center gap-2">
         <Input
