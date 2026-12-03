@@ -148,7 +148,7 @@ export function AssistantChat({
               <div className="space-y-0.5">
                 <p className="text-lg font-semibold text-foreground">Oi, eu sou {profile.name}.</p>
                 <p className="text-sm text-muted-foreground">
-                  Tiro dúvidas do CRM, olho seus números e preparo respostas, menus e automações.
+                  Tiro dúvidas, salvo contatos, abro negócios e preparo respostas e automações.
                 </p>
               </div>
               {chips}
