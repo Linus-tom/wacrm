@@ -78,7 +78,7 @@ export function AppearancePanel() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setTheme(th.id)}
-                  className="group flex w-[4.5rem] flex-col items-center gap-1.5 rounded-md focus-visible:outline-none"
+                  className="group flex w-20 flex-col items-center gap-1.5 rounded-md focus-visible:outline-none"
                 >
                   <span
                     aria-hidden
