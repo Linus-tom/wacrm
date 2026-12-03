@@ -24,8 +24,11 @@ import {
   type MediaHeaderKind,
 } from '@/lib/whatsapp/media-header-types';
 import { useAuth } from '@/hooks/use-auth';
-import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider'; // AG LABS
+import { useWhatsAppProviderState } from '@/hooks/use-whatsapp-provider'; // AG LABS
 import { useEvolutionCopy } from '@/hooks/use-evolution-copy'; // AG LABS
+import { TemplatePreview, WhatsAppText } from './template-preview'; // AG LABS
+import { isOnMeta } from '@/lib/whatsapp/evolution/template-text'; // AG LABS
+import { templateNameFromInput } from '@/lib/whatsapp/template-name'; // AG LABS
 import { fetchAccountTemplates } from '@/lib/settings/account-catalog';
 import { canEditTemplateCategory } from '@/lib/whatsapp/template-category-edit';
 import { Button } from '@/components/ui/button';
@@ -33,7 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { SettingsPanelHead } from './settings-panel-head';
 import {
@@ -69,7 +72,7 @@ const HEADER_FORMATS: HeaderFormat[] = ['none', 'text', 'image', 'video', 'docum
 const categoryColors: Record<string, string> = {
   Marketing: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
   Utility: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
-  Authentication: 'bg-amber-600/20 text-amber-400 border-amber-600/30',
+  Authentication: 'bg-amber-600/20 text-amber-600 dark:text-amber-400 border-amber-600/30',
 };
 
 interface TemplateFormData {
@@ -118,7 +121,12 @@ const COMMON_LANGUAGE_CODES = [
   'ru',
   'tr',
   'lt',
+  'ko',
 ];
+
+// AG LABS: a new template starts in the app's language.
+const DEFAULT_LANGUAGE: Record<string, string> = { pt: 'pt_BR', es: 'es', ko: 'ko', en: 'en_US' };
+
 
 function emptyButton(type: TemplateButton['type']): TemplateButton {
   switch (type) {
@@ -135,12 +143,33 @@ function emptyButton(type: TemplateButton['type']): TemplateButton {
 
 export function TemplateManager() {
   const t = useEvolutionCopy(useTranslations('Settings.templates'), 'Settings.templates'); // AG LABS
-  const isEvolution = useWhatsAppProvider() === 'evolution'; // AG LABS: no Meta approval
+  // AG LABS: no Meta approval on Evolution; wait for the provider so the
+  // Meta copy and "Sincronizar da Meta" don't flash on QR code accounts.
+  const providerState = useWhatsAppProviderState();
+  const isEvolution = providerState.provider === 'evolution';
+  // AG LABS: language codes shown by name ("português (Brasil)").
+  const locale = useLocale();
+  const defaultLanguage = DEFAULT_LANGUAGE[locale] ?? 'en_US';
+  const languageNames = useMemo(() => {
+    try {
+      return new Intl.DisplayNames([locale], { type: 'language' });
+    } catch {
+      return null;
+    }
+  }, [locale]);
+  const languageLabel = (code: string) => {
+    try {
+      const name = languageNames?.of(code.replace('_', '-'));
+      return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
+    } catch {
+      return code;
+    }
+  };
   // Meta's category ids (stored as-is) → display label in the UI language.
   const categoryLabel = (category: string) =>
     t.has(`categoryLabels.${category}`) ? t(`categoryLabels.${category}`) : category;
   const supabase = createClient();
-  const { user, accountId, loading: authLoading } = useAuth();
+  const { user, accountId, loading: authLoading, profileLoading } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
@@ -161,6 +190,10 @@ export function TemplateManager() {
   // doesn't take the template off Meta as well as locally.
   const [templateToDelete, setTemplateToDelete] =
     useState<MessageTemplate | null>(null);
+  // AG LABS: what the dialog shows while it fades out, so the text
+  // doesn't turn into '"" será excluído' after the click.
+  const [deleteShown, setDeleteShown] = useState<MessageTemplate | null>(null);
+  if (templateToDelete && templateToDelete !== deleteShown) setDeleteShown(templateToDelete);
   // Header-media upload (image #230; video/document #562). Uploads to the
   // account-scoped chat-media bucket and stores the public URL in
   // header_media_url; the submit route turns that into a Meta
@@ -195,14 +228,16 @@ export function TemplateManager() {
   }, [bodyVarCount]);
 
   useEffect(() => {
-    if (authLoading) return;
+    // AG LABS: the account id arrives with the profile, after the session;
+    // without waiting for it the empty state flashed before the list.
+    if (authLoading || profileLoading) return;
     if (!user || !accountId) {
       setLoading(false);
       return;
     }
     fetchTemplates(accountId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.id, accountId]);
+  }, [authLoading, profileLoading, user?.id, accountId]);
 
   async function fetchTemplates(acctId: string) {
     try {
@@ -264,7 +299,7 @@ export function TemplateManager() {
 
   function openCreate() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, language: defaultLanguage });
     setDialogOpen(true);
   }
 
@@ -460,7 +495,7 @@ export function TemplateManager() {
     }));
   }
 
-  if (loading) {
+  if (loading || providerState.loading) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="size-6 animate-spin text-primary" />
@@ -579,8 +614,8 @@ export function TemplateManager() {
                         {status.label}
                       </Badge>
                       {template.language && (
-                        <span className="text-xs text-muted-foreground uppercase">
-                          {template.language}
+                        <span className="text-xs text-muted-foreground" title={template.language}>
+                          {languageLabel(template.language)}
                         </span>
                       )}
                       {template.quality_score && (
@@ -599,7 +634,7 @@ export function TemplateManager() {
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">
-                      {template.body_text}
+                      <WhatsAppText text={template.body_text} />
                     </p>
                     {template.footer_text && (
                       <p className="text-xs text-muted-foreground italic">
@@ -607,7 +642,7 @@ export function TemplateManager() {
                       </p>
                     )}
                     {(template.rejection_reason || template.submission_error) && (
-                      <div className="flex items-start gap-1.5 text-xs text-red-400 bg-red-950/20 border border-red-900/40 rounded px-2 py-1.5">
+                      <div className="flex items-start gap-1.5 text-xs text-red-400 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 rounded px-2 py-1.5">
                         <AlertCircle className="size-3.5 mt-0.5 shrink-0" />
                         <span>
                           {template.rejection_reason || template.submission_error}
@@ -648,16 +683,16 @@ export function TemplateManager() {
                       onClick={() => setTemplateToDelete(template)}
                       disabled={deletingId === template.id}
                       aria-label={
-                        template.meta_template_id
+                        isOnMeta(template)
                           ? t('deleteMetaLocallyAria')
                           : t('deleteLocallyAria')
                       }
                       title={
-                        template.meta_template_id
+                        isOnMeta(template)
                           ? t('deleteMetaLocallyTitle')
                           : t('deleteLocallyTitle')
                       }
-                      className="text-muted-foreground hover:text-red-400 hover:bg-red-950/30 h-8 w-8"
+                      className="text-muted-foreground hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 h-8 w-8"
                     >
                       {deletingId === template.id ? (
                         <Loader2 className="size-4 animate-spin" />
@@ -683,7 +718,7 @@ export function TemplateManager() {
           }
         }}
       >
-        <DialogContent className="bg-popover border-border sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-popover border-border sm:max-w-2xl lg:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">
               {editingId ? t('dialogEditTitle') : t('dialogNewTitle')}
@@ -696,19 +731,21 @@ export function TemplateManager() {
           </DialogHeader>
 
           {form.category === 'Authentication' && (
-            <div className="flex items-start gap-2 rounded border border-amber-700/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
+            <div className="flex items-start gap-2 rounded border border-amber-700/40 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
               <AlertCircle className="size-4 mt-0.5 shrink-0" />
               <p>{t.rich('authWarning', { bold: (chunks) => <strong>{chunks}</strong> })}</p>
             </div>
           )}
 
-          <div className="space-y-4 py-2">
+          {/* AG LABS: form and live preview side by side on wide screens. */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="min-w-0 space-y-4 py-2">
             <div className="space-y-2">
               <Label className="text-muted-foreground">{t('templateName')}</Label>
               <Input
                 placeholder={t('namePlaceholder')}
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => setForm({ ...form, name: templateNameFromInput(e.target.value) })}
                 disabled={editingId !== null}
                 className="bg-muted border-border text-foreground placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed"
               />
@@ -756,21 +793,31 @@ export function TemplateManager() {
 
               <div className="space-y-2">
                 <Label className="text-muted-foreground">{t('language')}</Label>
-                <Input
-                  list="template-language-codes"
-                  placeholder="en_US"
+                <Select
+                  items={Object.fromEntries(
+                    [...new Set([...COMMON_LANGUAGE_CODES, form.language])].map((code) => [code, languageLabel(code)])
+                  )}
                   value={form.language}
-                  onChange={(e) =>
-                    setForm({ ...form, language: e.target.value })
-                  }
+                  onValueChange={(val) => setForm({ ...form, language: String(val ?? defaultLanguage) })}
                   disabled={editingId !== null}
-                  className="bg-muted border-border text-foreground placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed"
-                />
-                <datalist id="template-language-codes">
-                  {COMMON_LANGUAGE_CODES.map((code) => (
-                    <option key={code} value={code} />
-                  ))}
-                </datalist>
+                >
+                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover border-border">
+                    {[...new Set([...COMMON_LANGUAGE_CODES, form.language])]
+                      .sort((a, b) => languageLabel(a).localeCompare(languageLabel(b), locale))
+                      .map((code) => (
+                        <SelectItem
+                          key={code}
+                          value={code}
+                          className="text-popover-foreground focus:bg-muted focus:text-popover-foreground"
+                        >
+                          {languageLabel(code)}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
                 <p className="text-[11px] text-muted-foreground">
                   {editingId ? (
                     t('langFixed')
@@ -1050,7 +1097,7 @@ export function TemplateManager() {
                           variant="ghost"
                           size="icon"
                           onClick={() => removeButton(i)}
-                          className="text-muted-foreground hover:text-red-400 hover:bg-red-950/30 size-7"
+                          className="text-muted-foreground hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 size-7"
                         >
                           <X className="size-3.5" />
                         </Button>
@@ -1103,6 +1150,20 @@ export function TemplateManager() {
               )}
             </div>
           </div>
+          <aside className="self-start py-2 lg:sticky lg:top-0">
+            <TemplatePreview
+              isEvolution={isEvolution}
+              headerFormat={form.header_format}
+              headerContent={form.header_content}
+              headerSample={form.header_sample}
+              headerMediaUrl={form.header_media_url}
+              bodyText={form.body_text}
+              bodySamples={form.body_samples}
+              footerText={form.footer_text}
+              buttons={form.buttons}
+            />
+          </aside>
+          </div>
 
           <DialogFooter className="bg-popover border-border">
             <Button
@@ -1147,9 +1208,9 @@ export function TemplateManager() {
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">{t('deleteDialogTitle')}</DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              {templateToDelete?.meta_template_id
-                ? t('deleteMetaDesc', { name: templateToDelete.name })
-                : t('deleteLocalDesc', { name: templateToDelete?.name || '' })}
+              {deleteShown && isOnMeta(deleteShown)
+                ? t('deleteMetaDesc', { name: deleteShown.name })
+                : t('deleteLocalDesc', { name: deleteShown?.name || '' })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="bg-popover border-border">

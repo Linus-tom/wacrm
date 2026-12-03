@@ -9,9 +9,26 @@ import {
   normalizeKey,
 } from '@/lib/contacts/dedupe';
 import {
+  decodeCsvBytes,
   parseContactCsv,
   type ParsedContactRow,
 } from '@/lib/contacts/parse-contact-csv';
+// AG LABS: national numbers completed with a chosen country, shown as saved.
+import {
+  formatPhoneDisplay,
+  PHONE_COUNTRIES,
+  phoneCountry,
+  toInternationalPhone,
+} from '@/lib/contacts/phone-input';
+import { brazilMobileVariant } from '@/lib/whatsapp/br-mobile';
+import { usePhoneCountry } from '@/hooks/use-phone-country';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   assignImportedContactTags,
   resolveImportTagIds,
@@ -36,8 +53,9 @@ import {
   XCircle,
   AlertTriangle,
   Tag,
+  Download,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 const DEFAULT_TAG_COLOR = '#3b82f6';
 const PREVIEW_LIMIT = 5;
@@ -130,6 +148,10 @@ export function ImportModal({
   const supabase = createClient();
   const { accountId, canEditSettings } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const locale = useLocale();
+  const defaultCountry = usePhoneCountry();
+  const [countryId, setCountryId] = useState<string>(defaultCountry?.id ?? 'none');
+  const country = phoneCountry(countryId);
 
   const [file, setFile] = useState<File | null>(null);
   const [parsedRows, setParsedRows] = useState<ParsedContactRow[]>([]);
@@ -170,15 +192,21 @@ export function ImportModal({
     setFile(selected);
     setResult(null);
 
-    const text = await selected.text();
+    const text = decodeCsvBytes(await selected.arrayBuffer());
     const {
       rows,
+      hasPhoneColumn,
+      headers,
       hasTagsColumn: csvHasTags,
       hasCompanyColumn: csvHasCompany,
     } = parseContactCsv(text);
 
     if (rows.length === 0) {
-      toast.error(t('toastNoValidRows'));
+      toast.error(
+        hasPhoneColumn || headers.length === 0
+          ? t('toastNoValidRows')
+          : t('toastNoPhoneColumn', { columns: headers.slice(0, 6).join(', ') })
+      );
       setParsedRows([]);
       setHasTagsColumn(false);
       setHasCompanyColumn(false);
@@ -230,32 +258,50 @@ export function ImportModal({
       //    Rows with no usable phone at all are counted separately —
       //    they never duplicated anything, so lumping them into
       //    `skipped` would misreport them as dupes (see dedupeByPhone).
+      // AG LABS: national numbers get the chosen country, saved the way
+      // the contact form saves them (+55 64 99275-4255).
+      const completed = parsedRows.map((row) => {
+        const digits = toInternationalPhone(row.phone, country);
+        return digits ? { ...row, phone: formatPhoneDisplay(`+${digits}`) } : row;
+      });
       const {
         unique,
         duplicates: inFileDupes,
         invalid: invalidPhone,
-      } = dedupeByPhone(parsedRows);
+      } = dedupeByPhone(completed);
       skipped += inFileDupes;
 
       // 2) Skip numbers already in this account. One read of the
       //    generated `phone_normalized` column (migration 022) → Set.
-      const { data: existingRows } = await supabase
-        .from('contacts')
-        .select('phone_normalized')
-        .eq('account_id', accountId);
-      const existing = new Set(
-        (existingRows ?? [])
-          .map(
-            (r) => (r as { phone_normalized: string | null }).phone_normalized
-          )
-          .filter((p): p is string => !!p)
-      );
+      //    AG LABS: read every page — the API returns at most 1,000
+      //    rows, so bigger accounts re-imported their duplicates.
+      const existing = new Set<string>();
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data: page, error: pageError } = await supabase
+          .from('contacts')
+          .select('phone_normalized')
+          .eq('account_id', accountId)
+          .order('id')
+          .range(from, from + PAGE - 1);
+        if (pageError) throw pageError;
+        for (const r of page ?? []) {
+          const key = (r as { phone_normalized: string | null }).phone_normalized;
+          if (key) existing.add(key);
+        }
+        if ((page ?? []).length < PAGE) break;
+      }
 
+      // A Brazilian mobile with and without the 9th digit is the same
+      // person (see br-mobile.ts), in the account and within the file.
       const toInsert = unique.filter((row) => {
-        if (existing.has(normalizeKey(row.phone))) {
+        const key = normalizeKey(row.phone);
+        const variant = brazilMobileVariant(key);
+        if (existing.has(key) || (variant && existing.has(variant))) {
           skipped++;
           return false;
         }
+        existing.add(key);
         return true;
       });
 
@@ -407,6 +453,31 @@ export function ImportModal({
   }
 
   const preview = parsedRows.slice(0, PREVIEW_LIMIT);
+  // AG LABS: what each number becomes with the chosen country.
+  const readPhone = (raw: string) => {
+    const digits = toInternationalPhone(raw, country);
+    return digits ? formatPhoneDisplay(`+${digits}`) : null;
+  };
+  const unreadable = parsedRows.filter((row) => !readPhone(row.phone)).length;
+  const regionNames = new Intl.DisplayNames([locale], { type: 'region' });
+  const countryItems = [
+    ...PHONE_COUNTRIES.map((c) => ({
+      value: c.id,
+      label: `${regionNames.of(c.id) ?? c.id} (+${c.code})`,
+    })),
+    { value: 'none', label: t('countryNone') },
+  ];
+
+  function downloadSample() {
+    const sample = t('sampleCsv');
+    const blob = new Blob(['\ufeff' + sample], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = t('sampleFileName');
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   // Tags: OR — show when the CSV declares a column or preview rows carry
   // values, so an all-empty tags column still renders for validation.
   const previewHasTags =
@@ -435,17 +506,17 @@ export function ImportModal({
             <DialogTitle className="text-lg text-popover-foreground">
               {t('title')}
             </DialogTitle>
-            <DialogDescription className="leading-relaxed text-muted-foreground"
-              dangerouslySetInnerHTML={{
-                __html: t.markup('desc', {
-                  phoneCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  nameCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  emailCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  companyCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                  tagsCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
-                })
-              }}
-            />
+            <DialogDescription className="leading-relaxed text-muted-foreground">
+              {t.rich('desc', { b: (chunks) => <strong className="font-medium text-popover-foreground">{chunks}</strong> })}{' '}
+              <button
+                type="button"
+                onClick={downloadSample}
+                className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline"
+              >
+                <Download className="size-3" />
+                {t('downloadSample')}
+              </button>
+            </DialogDescription>
           </DialogHeader>
 
           <div
@@ -510,6 +581,25 @@ export function ImportModal({
                   {t('preview', { count: preview.length })}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    {t('countryLabel')}
+                    <Select
+                      items={countryItems}
+                      value={countryId}
+                      onValueChange={(v) => setCountryId(String(v ?? 'none'))}
+                    >
+                      <SelectTrigger size="sm" className="h-7 min-w-0 gap-1 px-2 text-[11px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {countryItems.map((item) => (
+                          <SelectItem key={item.value} value={item.value} className="text-xs">
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
                   {tagStats.rowsWithTags > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-muted/90 px-2 py-0.5 text-[11px] text-muted-foreground">
                       <Tag className="text-primary/80 size-3" />
@@ -551,11 +641,17 @@ export function ImportModal({
                           key={i}
                           className="bg-popover/40 transition-colors hover:bg-muted/30"
                         >
-                          <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
+                          <td
+                            className={cn(
+                              'px-3 py-2 whitespace-nowrap',
+                              readPhone(row.phone) ? 'text-muted-foreground' : 'text-destructive'
+                            )}
+                            title={readPhone(row.phone) ? undefined : t('invalidPhoneCell')}
+                          >
                             <PreviewCell
-                              value={row.phone}
+                              value={readPhone(row.phone) ?? (row.phone || '—')}
                               mono
-                              maxWidth="max-w-[7.5rem]"
+                              maxWidth="max-w-[9rem]"
                             />
                           </td>
                           <td className="px-3 py-2 text-popover-foreground">
@@ -598,6 +694,13 @@ export function ImportModal({
                   {t('moreRows', { count: parsedRows.length - PREVIEW_LIMIT })}
                 </p>
               )}
+
+              {unreadable > 0 && (
+                <p className="flex items-start gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                  <AlertTriangle className="mt-px size-3.5 shrink-0" />
+                  {t('previewInvalid', { count: unreadable })}
+                </p>
+              )}
             </div>
           )}
 
@@ -618,14 +721,14 @@ export function ImportModal({
                   </div>
                 )}
                 {result.skipped > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-amber-400">
+                  <div className="flex items-center gap-1.5 text-sm text-amber-600 dark:text-amber-400">
                     <AlertTriangle className="size-4 shrink-0" />
                     {t('resultSkipped', { count: result.skipped })}
                   </div>
                 )}
                 {result.invalidPhone > 0 && (
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-sm text-amber-400">
+                    <div className="flex items-center gap-1.5 text-sm text-amber-600 dark:text-amber-400">
                       <AlertTriangle className="size-4 shrink-0" />
                       {t('resultInvalidPhone', { count: result.invalidPhone })}
                     </div>
@@ -678,12 +781,12 @@ export function ImportModal({
           {!result && (
             <Button
               type="button"
-              disabled={parsedRows.length === 0 || importing}
+              disabled={parsedRows.length - unreadable === 0 || importing}
               onClick={handleImport}
               className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {importing && <Loader2 className="size-4 animate-spin" />}
-              {parsedRows.length > 0 ? t('importBtn', { count: parsedRows.length }) : t('importBtn', { count: 0 })}
+              {t('importBtn', { count: parsedRows.length - unreadable })}
             </Button>
           )}
         </DialogFooter>

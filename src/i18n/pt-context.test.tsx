@@ -60,7 +60,9 @@ describe('Portuguese messages in their UI context', () => {
       '1 atribuição de tag aplicada',
       '2 atribuições de tag aplicadas',
     ],
-    ['toastSkipped', '1 duplicado ignorado', '2 duplicados ignorados'],
+    ['toastSkipped', '1 contato já existia e foi mantido', '2 contatos já existiam e foram mantidos'],
+    ['resultImported', '1 importado', '2 importados'],
+    ['resultSkipped', '1 já existia', '2 já existiam'],
     [
       'toastInvalidPhone',
       '1 contato não tinha um número de telefone utilizável',
