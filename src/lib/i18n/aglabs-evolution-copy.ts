@@ -32,7 +32,7 @@ const pt: Record<string, Tree> = {
     noApprovedTemplatesHint: 'Crie um modelo em Configurações → Modelos. Ele fica pronto para uso assim que você salva.',
   },
   'Broadcasts.page': {
-    subtitle: 'Envie mensagens em massa para seus contatos usando seus modelos, com intervalo entre os envios.',
+    subtitle: 'Envie um modelo para vários contatos, com uma pausa entre os envios.',
   },
   'Broadcasts.wizard': {
     chooseTemplate: { subtitle: 'Selecione o modelo de mensagem do seu disparo.' },

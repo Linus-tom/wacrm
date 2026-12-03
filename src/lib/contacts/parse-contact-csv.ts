@@ -95,15 +95,22 @@ function findColumn(keys: string[], aliases: readonly string[]): number {
   return -1;
 }
 
-/** The column holding phone numbers, also when named "Telefone comercial". */
-function findPhoneColumn(keys: string[]): number {
-  const exact = findColumn(keys, ALIASES.phone);
-  if (exact >= 0) return exact;
-  return keys.findIndex(
-    (k) =>
-      /\b(phone|telefone|celular|whatsapp)\b/.test(k) &&
-      !/\b(label|rotulo|tipo|type)\b/.test(k),
-  );
+/** Prefer the named phone fields, then the remaining phone columns. */
+function findPhoneColumns(keys: string[]): number[] {
+  const aliases: readonly string[] = ALIASES.phone;
+  const fallback = aliases.length;
+  return keys
+    .map((key, index) => {
+      const alias = aliases.indexOf(key);
+      return { key, index, priority: alias < 0 ? fallback : alias };
+    })
+    .filter(({ key, priority }) =>
+      priority < fallback ||
+      (/\b(phone|telefone|celular|whatsapp)\b/.test(key) &&
+        !/\b(label|rotulo|tipo|type)\b/.test(key)),
+    )
+    .sort((a, b) => a.priority - b.priority)
+    .map(({ index }) => index);
 }
 
 /** The separator Excel or the exporting tool used: `,`, `;` or tab. */
@@ -200,12 +207,12 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     headers,
   };
   if (records.length < 2) {
-    return { ...empty, hasPhoneColumn: records.length === 1 && findPhoneColumn(headers.map(headerKey)) >= 0 };
+    return { ...empty, hasPhoneColumn: records.length === 1 && findPhoneColumns(headers.map(headerKey)).length > 0 };
   }
 
   const keys = headers.map(headerKey);
-  const phoneIdx = findPhoneColumn(keys);
-  if (phoneIdx === -1) return empty;
+  const phoneColumns = findPhoneColumns(keys);
+  if (phoneColumns.length === 0) return empty;
 
   const nameIdx = findColumn(keys, ALIASES.name);
   const firstIdx = findColumn(keys, ALIASES.firstName);
@@ -218,7 +225,8 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
   const cell = (values: string[], idx: number) =>
     idx >= 0 ? values[idx]?.trim() || undefined : undefined;
   // Google joins several values of one field with " ::: ".
-  const first = (value: string | undefined) => value?.split(':::')[0].trim() || undefined;
+  const first = (value: string | undefined) => value?.split(':::').map((part) => part.trim()).find(Boolean);
+  const nameKey = (value: string) => ` ${value.normalize('NFC').toLowerCase().replace(/\s+/g, ' ')}`;
 
   const rows: ParsedContactRow[] = records.slice(1).map((values) => {
     // A row with no usable phone is pushed through rather than dropped
@@ -234,11 +242,11 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     // "Nome" + "Sobrenome" are joined; a full name that already ends
     // with the surname (Google's Name + Family Name) is kept as is.
     const name =
-      base && last && !base.toLowerCase().includes(last.toLowerCase())
+      base && last && !nameKey(base).endsWith(nameKey(last))
         ? `${base} ${last}`
         : (base ?? last);
     return {
-      phone: first(cell(values, phoneIdx)) ?? '',
+      phone: phoneColumns.map((idx) => first(cell(values, idx))).find(Boolean) ?? '',
       name,
       email: first(cell(values, emailIdx)),
       company: cell(values, companyIdx),

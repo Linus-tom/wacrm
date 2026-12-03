@@ -15,6 +15,7 @@ import { templateAsText } from '@/lib/whatsapp/evolution/template-text';
 type HeaderFormat = 'none' | 'text' | 'image' | 'video' | 'document';
 
 export interface TemplatePreviewProps {
+  hideTitle?: boolean;
   isEvolution: boolean;
   headerFormat: HeaderFormat;
   headerContent: string;
@@ -125,9 +126,9 @@ export function TemplatePreview(props: TemplatePreviewProps) {
 
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-        {t('previewTitle')}
-      </p>
+      {!props.hideTitle && (
+        <p className="text-sm font-medium text-foreground">{t('previewTitle')}</p>
+      )}
       <div className="rounded-xl bg-[#efeae2] p-3 dark:bg-[#0b141a]">
         {empty ? (
           <p className="py-6 text-center text-xs text-[#667781] dark:text-[#8696a0]">{t('previewEmpty')}</p>
@@ -136,7 +137,6 @@ export function TemplatePreview(props: TemplatePreviewProps) {
             <div className="rounded-lg rounded-tr-none bg-[#d9fdd3] px-2.5 py-1.5 text-[13px] leading-snug break-words text-[#111b21] shadow-sm dark:bg-[#005c4b] dark:text-[#e9edef]">
               {hasMedia && <MediaPlaceholder format={props.headerFormat} url={props.headerMediaUrl} />}
               {content}
-              <p className="mt-0.5 text-right text-[10px] text-[#667781] dark:text-[#8696a0]">12:00</p>
             </div>
             {chips.map((b, i) => (
               <div

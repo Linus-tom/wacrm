@@ -52,12 +52,10 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
-  Tag,
   Download,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
-const DEFAULT_TAG_COLOR = '#3b82f6';
 const PREVIEW_LIMIT = 5;
 
 function truncateFilename(name: string, max = 48): string {
@@ -66,71 +64,6 @@ function truncateFilename(name: string, max = 48): string {
   const base = name.slice(0, name.length - ext.length);
   const keep = max - ext.length - 1;
   return `${base.slice(0, Math.max(keep, 12))}…${ext}`;
-}
-
-function PreviewCell({
-  value,
-  mono,
-  maxWidth = 'max-w-[9rem]',
-}: {
-  value: string;
-  mono?: boolean;
-  maxWidth?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        'block truncate',
-        maxWidth,
-        mono && 'font-mono text-[11px]'
-      )}
-      title={value}
-    >
-      {value}
-    </span>
-  );
-}
-
-function ImportPreviewTags({
-  tagNames,
-  tagColorByKey,
-}: {
-  tagNames: string[];
-  tagColorByKey: Map<string, string>;
-}) {
-  const t = useTranslations('Contacts.importModal');
-
-  if (tagNames.length === 0) {
-    return <span className="text-muted-foreground">—</span>;
-  }
-
-  return (
-    <div className="flex min-w-[4.5rem] flex-wrap gap-1">
-      {tagNames.map((name) => {
-        const color =
-          tagColorByKey.get(name.trim().toLowerCase()) ?? DEFAULT_TAG_COLOR;
-        const isKnown = tagColorByKey.has(name.trim().toLowerCase());
-        return (
-          <span
-            key={name}
-            className="inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] leading-none font-medium"
-            style={{
-              backgroundColor: `${color}18`,
-              color,
-              border: `1px solid ${color}${isKnown ? '55' : '30'}`,
-            }}
-            title={isKnown ? name : t('willBeCreated', { name })}
-          >
-            <span
-              className="size-1.5 shrink-0 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-            <span className="truncate">{name}</span>
-          </span>
-        );
-      })}
-    </div>
-  );
 }
 
 interface ImportModalProps {
@@ -155,11 +88,6 @@ export function ImportModal({
 
   const [file, setFile] = useState<File | null>(null);
   const [parsedRows, setParsedRows] = useState<ParsedContactRow[]>([]);
-  const [hasTagsColumn, setHasTagsColumn] = useState(false);
-  const [hasCompanyColumn, setHasCompanyColumn] = useState(false);
-  const [tagColorByKey, setTagColorByKey] = useState<Map<string, string>>(
-    new Map()
-  );
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<{
     imported: number;
@@ -173,9 +101,6 @@ export function ImportModal({
   function reset() {
     setFile(null);
     setParsedRows([]);
-    setHasTagsColumn(false);
-    setHasCompanyColumn(false);
-    setTagColorByKey(new Map());
     setResult(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
@@ -197,8 +122,6 @@ export function ImportModal({
       rows,
       hasPhoneColumn,
       headers,
-      hasTagsColumn: csvHasTags,
-      hasCompanyColumn: csvHasCompany,
     } = parseContactCsv(text);
 
     if (rows.length === 0) {
@@ -208,35 +131,23 @@ export function ImportModal({
           : t('toastNoPhoneColumn', { columns: headers.slice(0, 6).join(', ') })
       );
       setParsedRows([]);
-      setHasTagsColumn(false);
-      setHasCompanyColumn(false);
-      setTagColorByKey(new Map());
       return;
     }
 
     setParsedRows(rows);
-    setHasTagsColumn(csvHasTags);
-    setHasCompanyColumn(csvHasCompany);
-
-    if (csvHasTags && accountId) {
-      const { data: tags } = await supabase
-        .from('tags')
-        .select('name, color')
-        .eq('account_id', accountId);
-
-      const colors = new Map<string, string>();
-      for (const tag of tags ?? []) {
-        const key = tag.name.trim().toLowerCase();
-        if (!colors.has(key)) colors.set(key, tag.color);
-      }
-      setTagColorByKey(colors);
-    } else {
-      setTagColorByKey(new Map());
-    }
   }
 
+  const completedRows = useMemo(() => parsedRows.map((row) => {
+    const digits = toInternationalPhone(row.phone, country);
+    return { ...row, phone: digits ? formatPhoneDisplay(`+${digits}`) : '' };
+  }), [parsedRows, country]);
+  const { unique, duplicates: inFileDupes, invalid: invalidPhone } = useMemo(
+    () => dedupeByPhone(completedRows),
+    [completedRows],
+  );
+
   async function handleImport() {
-    if (parsedRows.length === 0) return;
+    if (unique.length === 0 || importing) return;
     setImporting(true);
 
     try {
@@ -254,21 +165,6 @@ export function ImportModal({
       const failedDetails: { phone: string; name?: string; reason: string }[] =
         [];
 
-      // 1) De-dupe within the file by normalized phone (keep first).
-      //    Rows with no usable phone at all are counted separately —
-      //    they never duplicated anything, so lumping them into
-      //    `skipped` would misreport them as dupes (see dedupeByPhone).
-      // AG LABS: national numbers get the chosen country, saved the way
-      // the contact form saves them (+55 64 99275-4255).
-      const completed = parsedRows.map((row) => {
-        const digits = toInternationalPhone(row.phone, country);
-        return digits ? { ...row, phone: formatPhoneDisplay(`+${digits}`) } : row;
-      });
-      const {
-        unique,
-        duplicates: inFileDupes,
-        invalid: invalidPhone,
-      } = dedupeByPhone(completed);
       skipped += inFileDupes;
 
       // 2) Skip numbers already in this account. One read of the
@@ -453,12 +349,6 @@ export function ImportModal({
   }
 
   const preview = parsedRows.slice(0, PREVIEW_LIMIT);
-  // AG LABS: what each number becomes with the chosen country.
-  const readPhone = (raw: string) => {
-    const digits = toInternationalPhone(raw, country);
-    return digits ? formatPhoneDisplay(`+${digits}`) : null;
-  };
-  const unreadable = parsedRows.filter((row) => !readPhone(row.phone)).length;
   const regionNames = new Intl.DisplayNames([locale], { type: 'region' });
   const countryItems = [
     ...PHONE_COUNTRIES.map((c) => ({
@@ -478,26 +368,6 @@ export function ImportModal({
     a.click();
     URL.revokeObjectURL(url);
   }
-  // Tags: OR — show when the CSV declares a column or preview rows carry
-  // values, so an all-empty tags column still renders for validation.
-  const previewHasTags =
-    hasTagsColumn || preview.some((row) => row.tagNames.length > 0);
-  // Company: AND — hide unless the CSV declares it and preview has data,
-  // avoiding an all-dash column that wastes horizontal space.
-  const previewHasCompany =
-    hasCompanyColumn && preview.some((row) => row.company?.trim());
-
-  const tagStats = useMemo(() => {
-    const names = new Set<string>();
-    let rowsWithTags = 0;
-    for (const row of parsedRows) {
-      if (row.tagNames.length === 0) continue;
-      rowsWithTags++;
-      for (const name of row.tagNames) names.add(name.trim().toLowerCase());
-    }
-    return { unique: names.size, rowsWithTags };
-  }, [parsedRows]);
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="flex max-h-[min(90vh,720px)] flex-col gap-0 overflow-hidden border-border/80 bg-popover p-0 text-popover-foreground sm:max-w-2xl">
@@ -546,7 +416,7 @@ export function ImportModal({
                   {truncateFilename(file.name)}
                 </p>
                 <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {t('rowsReady', { count: parsedRows.length })}
+                  {t('rowsRecognized', { count: unique.length })}
                 </span>
               </>
             ) : (
@@ -581,14 +451,14 @@ export function ImportModal({
                   {t('preview', { count: preview.length })}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    {t('countryLabel')}
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <label htmlFor="import-contact-country">{t('countryLabel')}</label>
                     <Select
                       items={countryItems}
                       value={countryId}
                       onValueChange={(v) => setCountryId(String(v ?? 'none'))}
                     >
-                      <SelectTrigger size="sm" className="h-7 min-w-0 gap-1 px-2 text-[11px]">
+                      <SelectTrigger id="import-contact-country" size="sm" className="h-7 min-w-0 gap-1 px-2 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -599,95 +469,44 @@ export function ImportModal({
                         ))}
                       </SelectContent>
                     </Select>
-                  </label>
-                  {tagStats.rowsWithTags > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-muted/90 px-2 py-0.5 text-[11px] text-muted-foreground">
-                      <Tag className="text-primary/80 size-3" />
-                      {t('previewTags', { tags: tagStats.unique, contacts: tagStats.rowsWithTags })}
-                    </span>
-                  )}
+                  </div>
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-border ring-1 ring-border/50">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[32rem] text-xs">
-                    <thead>
-                      <tr className="border-b border-border bg-background/60">
-                        <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
-                          {t('columns.phone')}
-                        </th>
-                        <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
-                          {t('columns.name')}
-                        </th>
-                        <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
-                          {t('columns.email')}
-                        </th>
-                        {previewHasCompany && (
-                          <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
-                            {t('columns.company')}
-                          </th>
-                        )}
-                        {previewHasTags && (
-                          <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
-                            {t('columns.tags')}
-                          </th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/70">
-                      {preview.map((row, i) => (
-                        <tr
-                          key={i}
-                          className="bg-popover/40 transition-colors hover:bg-muted/30"
-                        >
-                          <td
-                            className={cn(
-                              'px-3 py-2 whitespace-nowrap',
-                              readPhone(row.phone) ? 'text-muted-foreground' : 'text-destructive'
-                            )}
-                            title={readPhone(row.phone) ? undefined : t('invalidPhoneCell')}
-                          >
-                            <PreviewCell
-                              value={readPhone(row.phone) ?? (row.phone || '—')}
-                              mono
-                              maxWidth="max-w-[9rem]"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-popover-foreground">
-                            <PreviewCell
-                              value={row.name || '—'}
-                              maxWidth="max-w-[8.5rem]"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-muted-foreground">
-                            <PreviewCell
-                              value={row.email || '—'}
-                              maxWidth="max-w-[10rem]"
-                            />
-                          </td>
-                          {previewHasCompany && (
-                            <td className="px-3 py-2 text-muted-foreground">
-                              <PreviewCell
-                                value={row.company || '—'}
-                                maxWidth="max-w-[7rem]"
-                              />
-                            </td>
-                          )}
-                          {previewHasTags && (
-                            <td className="px-3 py-2 align-top">
-                              <ImportPreviewTags
-                                tagNames={row.tagNames}
-                                tagColorByKey={tagColorByKey}
-                              />
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {preview.map((row, index) => {
+                  const phone = completedRows[index].phone;
+                  const details = [
+                    [t('columns.email'), row.email],
+                    [t('columns.company'), row.company],
+                    [t('columns.tags'), row.tagNames.join(', ')],
+                  ].filter(([, value]) => value);
+
+                  return (
+                    <li key={index} className="space-y-1 px-3 py-2 text-sm">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="min-w-0 break-words font-medium">{row.name || '—'}</span>
+                        <span className={cn('break-all text-xs tabular-nums', phone ? 'text-muted-foreground' : 'text-destructive')}>
+                          {phone || t('invalidPhoneCell')}
+                        </span>
+                      </div>
+                      {details.length > 0 && (
+                        <details className="text-xs text-muted-foreground">
+                          <summary className="w-fit cursor-pointer rounded py-0.5 focus-visible:outline-2 focus-visible:outline-ring">{t('previewDetails')}</summary>
+                          <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+                            {details.map(([label, value]) => (
+                              <div key={label} className="contents">
+                                <dt>{label}</dt>
+                                <dd className="wrap-anywhere">{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
 
               {parsedRows.length > PREVIEW_LIMIT && (
                 <p className="text-center text-[11px] text-muted-foreground">
@@ -695,10 +514,16 @@ export function ImportModal({
                 </p>
               )}
 
-              {unreadable > 0 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+              {inFileDupes > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t('previewDuplicates', { count: inFileDupes })}
+                </p>
+              )}
+
+              {invalidPhone > 0 && (
+                <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-400">
                   <AlertTriangle className="mt-px size-3.5 shrink-0" />
-                  {t('previewInvalid', { count: unreadable })}
+                  {t('previewInvalid', { count: invalidPhone })}
                 </p>
               )}
             </div>
@@ -781,12 +606,12 @@ export function ImportModal({
           {!result && (
             <Button
               type="button"
-              disabled={parsedRows.length - unreadable === 0 || importing}
+              disabled={unique.length === 0 || importing}
               onClick={handleImport}
               className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {importing && <Loader2 className="size-4 animate-spin" />}
-              {t('importBtn', { count: parsedRows.length - unreadable })}
+              {t('importBtn', { count: unique.length })}
             </Button>
           )}
         </DialogFooter>

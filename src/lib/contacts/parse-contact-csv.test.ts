@@ -139,6 +139,22 @@ describe('parseContactCsv with real-world exports', () => {
     expect(parseContactCsv(csv).rows.map((r) => r.name)).toEqual(['João Silva', 'Maria Souza']);
   });
 
+  it('keeps a surname that appears only inside the given name', () => {
+    const csv = 'Nome;Sobrenome;Telefone\nMariana;Ana;+5564998765432\nAna   de Lima;de Lima;+5564998765433';
+    expect(parseContactCsv(csv).rows.map((row) => row.name)).toEqual(['Mariana Ana', 'Ana   de Lima']);
+  });
+
+  it('uses the next populated Google phone column for each row', () => {
+    const csv =
+      'First Name,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value\n' +
+      'Ana,Mobile,,Work,+55 64 99876-5432\n' +
+      'Bia,Mobile,+55 11 98888-7777,Work,+55 64 98888-7777\n' +
+      'Lia,Mobile,,Work,';
+    expect(parseContactCsv(csv).rows.map((row) => row.phone)).toEqual([
+      '+55 64 99876-5432', '+55 11 98888-7777', '',
+    ]);
+  });
+
   it('keeps apostrophes, commas and line breaks inside quoted cells', () => {
     const csv = 'telefone,nome,empresa\n+5564992754255,"D\'Ávila, Pedro","Loja ""Central""\nFilial 2"\n';
     expect(parseContactCsv(csv).rows[0]).toMatchObject({
