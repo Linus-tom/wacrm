@@ -778,7 +778,12 @@ export default function ContactsPage() {
       <ImportModal
         open={importOpen}
         onOpenChange={setImportOpen}
-        onImported={fetchContacts}
+        onImported={() => {
+          // AG LABS: the import may create tags; reload them too or the
+          // new contacts show "-" until the page is refreshed.
+          fetchContacts();
+          fetchTags();
+        }}
       />
 
       {/* Custom Fields Manager (admin+) */}
