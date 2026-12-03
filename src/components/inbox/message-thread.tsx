@@ -74,6 +74,7 @@ import {
   isTempMessage,
   newTempMessageId,
 } from "@/lib/inbox/optimistic-messages";
+import { formatPhoneDisplay } from "@/lib/contacts/phone-input"; // AG LABS
 
 const MESSAGE_PAGE_SIZE = 200;
 
@@ -1245,7 +1246,7 @@ export function MessageThread({
                           authorLabel:
                             parent.sender_type === "agent" || parent.sender_type === "bot"
                               ? t("me") 
-                              : contact?.name || contact?.phone || t("unknown"),
+                              : contact?.name || formatPhoneDisplay(contact?.phone) || t("unknown"),
                           preview: buildReplyPreview(parent, tQuote),
                         }
                       : null;

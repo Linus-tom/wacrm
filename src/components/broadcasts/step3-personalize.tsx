@@ -16,6 +16,7 @@ import { ArrowLeft, ArrowRight, Eye, ImageIcon, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEvolutionCopy } from '@/hooks/use-evolution-copy'; // AG LABS
 import { extractTemplateVariables } from '@/lib/whatsapp/template-validators';
+import { formatPhoneDisplay } from '@/lib/contacts/phone-input'; // AG LABS
 
 type VariableType = 'static' | 'field' | 'custom_field';
 
@@ -238,7 +239,7 @@ export function Step3Personalize({
   ]);
 
   const previewLabel = firstContact
-    ? firstContact.name || firstContact.phone
+    ? firstContact.name || formatPhoneDisplay(firstContact.phone)
     : t('personalize.previewSample');
 
   return (

@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { formatPhoneDisplay } from "@/lib/contacts/phone-input"; // AG LABS
 
 interface DealFormProps {
   open: boolean;
@@ -321,7 +322,7 @@ export function DealForm({
                 <option value="">{t("selectContact")}</option>
                 {contactOptions.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name || c.phone}
+                    {c.name || formatPhoneDisplay(c.phone)}
                   </option>
                 ))}
               </select>
