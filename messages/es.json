@@ -1775,7 +1775,7 @@
       "templateName": "Nombre de la plantilla",
       "namePlaceholder": "p. ej. order_confirmation",
       "nameFixed": "El nombre es fijo una vez que la plantilla existe en Meta; crea una plantilla nueva para cambiarlo.",
-      "nameHint": "Solo letras minúsculas, dígitos y guiones bajos.",
+      "nameHint": "Minúsculas, números y _. Los espacios y acentos se ajustan mientras escribes.",
       "category": "Categoría",
       "language": "Idioma",
       "langFixed": "El idioma es fijo una vez que la plantilla existe en Meta.",
@@ -1811,7 +1811,7 @@
       "footerPlaceholder": "Texto de pie opcional (máx. 60 caracteres)",
       "buttons": "Botones (opcional)",
       "addButton": "Agregar botón",
-      "buttonsLimit": "Hasta {max} botones. Los botones QUICK_REPLY deben ir antes de los botones de URL / teléfono / copiar código.",
+      "buttonsLimit": "Hasta {max} botones. Las respuestas rápidas van antes de los botones de enlace, teléfono y copiar código.",
       "btnQuickReply": "Respuesta rápida",
       "btnUrl": "URL",
       "btnPhone": "Teléfono",
@@ -1858,6 +1858,14 @@
         "Marketing": "Marketing",
         "Utility": "Utilidad",
         "Authentication": "Autenticación"
+      },
+      "previewTitle": "Vista previa",
+      "previewEmpty": "Escribe el texto del cuerpo para ver el mensaje.",
+      "previewEvolutionNote": "En WhatsApp conectado por QR, los botones llegan como opciones numeradas y enlaces en el texto.",
+      "previewMedia": {
+        "image": "Imagen",
+        "video": "Video",
+        "document": "Documento"
       }
     },
     "roles": {

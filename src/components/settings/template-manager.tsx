@@ -26,6 +26,8 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider'; // AG LABS
 import { useEvolutionCopy } from '@/hooks/use-evolution-copy'; // AG LABS
+import { TemplatePreview } from './template-preview'; // AG LABS
+import { templateNameFromInput } from '@/lib/whatsapp/template-name'; // AG LABS
 import { fetchAccountTemplates } from '@/lib/settings/account-catalog';
 import { canEditTemplateCategory } from '@/lib/whatsapp/template-category-edit';
 import { Button } from '@/components/ui/button';
@@ -33,7 +35,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { SettingsPanelHead } from './settings-panel-head';
 import {
@@ -118,7 +120,12 @@ const COMMON_LANGUAGE_CODES = [
   'ru',
   'tr',
   'lt',
+  'ko',
 ];
+
+// AG LABS: a new template starts in the app's language.
+const DEFAULT_LANGUAGE: Record<string, string> = { pt: 'pt_BR', es: 'es', ko: 'ko', en: 'en_US' };
+
 
 function emptyButton(type: TemplateButton['type']): TemplateButton {
   switch (type) {
@@ -136,6 +143,24 @@ function emptyButton(type: TemplateButton['type']): TemplateButton {
 export function TemplateManager() {
   const t = useEvolutionCopy(useTranslations('Settings.templates'), 'Settings.templates'); // AG LABS
   const isEvolution = useWhatsAppProvider() === 'evolution'; // AG LABS: no Meta approval
+  // AG LABS: language codes shown by name ("português (Brasil)").
+  const locale = useLocale();
+  const defaultLanguage = DEFAULT_LANGUAGE[locale] ?? 'en_US';
+  const languageNames = useMemo(() => {
+    try {
+      return new Intl.DisplayNames([locale], { type: 'language' });
+    } catch {
+      return null;
+    }
+  }, [locale]);
+  const languageLabel = (code: string) => {
+    try {
+      const name = languageNames?.of(code.replace('_', '-'));
+      return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
+    } catch {
+      return code;
+    }
+  };
   // Meta's category ids (stored as-is) → display label in the UI language.
   const categoryLabel = (category: string) =>
     t.has(`categoryLabels.${category}`) ? t(`categoryLabels.${category}`) : category;
@@ -264,7 +289,7 @@ export function TemplateManager() {
 
   function openCreate() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, language: defaultLanguage });
     setDialogOpen(true);
   }
 
@@ -579,8 +604,8 @@ export function TemplateManager() {
                         {status.label}
                       </Badge>
                       {template.language && (
-                        <span className="text-xs text-muted-foreground uppercase">
-                          {template.language}
+                        <span className="text-xs text-muted-foreground" title={template.language}>
+                          {languageLabel(template.language)}
                         </span>
                       )}
                       {template.quality_score && (
@@ -683,7 +708,7 @@ export function TemplateManager() {
           }
         }}
       >
-        <DialogContent className="bg-popover border-border sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-popover border-border sm:max-w-2xl lg:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">
               {editingId ? t('dialogEditTitle') : t('dialogNewTitle')}
@@ -702,13 +727,15 @@ export function TemplateManager() {
             </div>
           )}
 
-          <div className="space-y-4 py-2">
+          {/* AG LABS: form and live preview side by side on wide screens. */}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="min-w-0 space-y-4 py-2">
             <div className="space-y-2">
               <Label className="text-muted-foreground">{t('templateName')}</Label>
               <Input
                 placeholder={t('namePlaceholder')}
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => setForm({ ...form, name: templateNameFromInput(e.target.value) })}
                 disabled={editingId !== null}
                 className="bg-muted border-border text-foreground placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed"
               />
@@ -756,21 +783,31 @@ export function TemplateManager() {
 
               <div className="space-y-2">
                 <Label className="text-muted-foreground">{t('language')}</Label>
-                <Input
-                  list="template-language-codes"
-                  placeholder="en_US"
+                <Select
+                  items={Object.fromEntries(
+                    [...new Set([...COMMON_LANGUAGE_CODES, form.language])].map((code) => [code, languageLabel(code)])
+                  )}
                   value={form.language}
-                  onChange={(e) =>
-                    setForm({ ...form, language: e.target.value })
-                  }
+                  onValueChange={(val) => setForm({ ...form, language: String(val ?? defaultLanguage) })}
                   disabled={editingId !== null}
-                  className="bg-muted border-border text-foreground placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed"
-                />
-                <datalist id="template-language-codes">
-                  {COMMON_LANGUAGE_CODES.map((code) => (
-                    <option key={code} value={code} />
-                  ))}
-                </datalist>
+                >
+                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover border-border">
+                    {[...new Set([...COMMON_LANGUAGE_CODES, form.language])]
+                      .sort((a, b) => languageLabel(a).localeCompare(languageLabel(b), locale))
+                      .map((code) => (
+                        <SelectItem
+                          key={code}
+                          value={code}
+                          className="text-popover-foreground focus:bg-muted focus:text-popover-foreground"
+                        >
+                          {languageLabel(code)}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
                 <p className="text-[11px] text-muted-foreground">
                   {editingId ? (
                     t('langFixed')
@@ -1102,6 +1139,20 @@ export function TemplateManager() {
                 </div>
               )}
             </div>
+          </div>
+          <aside className="self-start py-2 lg:sticky lg:top-0">
+            <TemplatePreview
+              isEvolution={isEvolution}
+              headerFormat={form.header_format}
+              headerContent={form.header_content}
+              headerSample={form.header_sample}
+              headerMediaUrl={form.header_media_url}
+              bodyText={form.body_text}
+              bodySamples={form.body_samples}
+              footerText={form.footer_text}
+              buttons={form.buttons}
+            />
+          </aside>
           </div>
 
           <DialogFooter className="bg-popover border-border">

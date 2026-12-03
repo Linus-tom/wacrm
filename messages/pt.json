@@ -1773,9 +1773,9 @@
       "dialogNewDesc": "Crie um modelo e envie-o à Meta para aprovação. Depois de aprovado, você pode usá-lo em disparos e na caixa de entrada.",
       "authWarning": "Modelos de AUTENTICAÇÃO têm um formato fixo de corpo + botão OTP que exige outro construtor. Por enquanto, crie-os no Gerenciador do WhatsApp da Meta e use <bold>Sincronizar da Meta</bold> para importá-los.",
       "templateName": "Nome do modelo",
-      "namePlaceholder": "ex.: order_confirmation",
+      "namePlaceholder": "ex.: confirmacao_pedido",
       "nameFixed": "O nome é fixo depois que o modelo existe na Meta — crie um novo modelo para alterá-lo.",
-      "nameHint": "Somente letras minúsculas, dígitos e sublinhados (_).",
+      "nameHint": "Letras minúsculas, números e _. Espaços e acentos são ajustados enquanto você digita.",
       "category": "Categoria",
       "language": "Idioma",
       "langFixed": "O idioma é fixo depois que o modelo existe na Meta.",
@@ -1811,7 +1811,7 @@
       "footerPlaceholder": "Texto do rodapé opcional (máx. 60 caracteres)",
       "buttons": "Botões (opcional)",
       "addButton": "Adicionar botão",
-      "buttonsLimit": "Até {max} botões. Botões QUICK_REPLY devem vir antes dos botões de URL / telefone / copiar código.",
+      "buttonsLimit": "Até {max} botões. Respostas rápidas vêm antes dos botões de link, telefone e copiar código.",
       "btnQuickReply": "Resposta rápida",
       "btnUrl": "URL",
       "btnPhone": "Telefone",
@@ -1858,6 +1858,14 @@
         "Marketing": "Marketing",
         "Utility": "Utilidade",
         "Authentication": "Autenticação"
+      },
+      "previewTitle": "Prévia",
+      "previewEmpty": "Escreva o texto do corpo para ver a mensagem.",
+      "previewEvolutionNote": "No WhatsApp por QR Code, os botões chegam como opções numeradas e links no texto.",
+      "previewMedia": {
+        "image": "Imagem",
+        "video": "Vídeo",
+        "document": "Documento"
       }
     },
     "roles": {
