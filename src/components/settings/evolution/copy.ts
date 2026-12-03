@@ -31,7 +31,7 @@ const pt = {
     'Toque em Conectar um aparelho e aponte a câmera para o código.',
   ],
   notice:
-    'Usa o WhatsApp do celular. Evite disparos para quem não conhece a empresa: o número pode ser bloqueado.',
+    'Usa o WhatsApp do celular. Evite enviar campanhas para quem não conhece a empresa: o número pode ser bloqueado.',
   openHint:
     'Deixe o celular com internet de vez em quando para manter a conexão.',
   connectedToast: 'WhatsApp conectado',

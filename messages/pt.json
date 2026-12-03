@@ -2734,7 +2734,7 @@
       "setTagNeedsNext": "O nó Marcar contato precisa apontar para um próximo nó.",
       "setTagMissingNext": "O nó Marcar contato aponta para um nó inexistente: \"{key}\".",
       "unknownNodeType": "Tipo de nó desconhecido: \"{type}\".",
-      "fillPlaceholder": "Troque o texto marcado com [PREENCHER] antes de ativar — ele iria assim para o cliente."
+      "fillPlaceholder": "Preencha os trechos marcados com [PREENCHER] antes de ativar."
     },
     "automations": {
       "needsStep": "automações ativas precisam de pelo menos uma etapa",
