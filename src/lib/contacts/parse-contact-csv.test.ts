@@ -198,3 +198,25 @@ describe('CSV helpers', () => {
   });
 });
 
+describe('parseContactCsv edge cases from review (AG LABS)', () => {
+  it('keeps a surname that appears inside the first name', () => {
+    const csv = 'Nome,Sobrenome,Celular\nMariana,Ana,64992754255\nAna Paula,Paula,64992754256\nRosana,Rosa Lima,64992754257\n';
+    expect(parseContactCsv(csv).rows.map((r) => r.name)).toEqual([
+      'Mariana Ana',
+      'Ana Paula',
+      'Rosana Rosa Lima',
+    ]);
+  });
+
+  it('uses the next filled phone column when the main one is empty, row by row', () => {
+    const csv =
+      'Name,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value\n' +
+      'Ana,Mobile,,Work,+55 11 3333-4444\n' +
+      'Bia,Mobile,+55 11 98888-7777,Work,+55 11 3333-5555\n';
+    expect(parseContactCsv(csv).rows.map((r) => r.phone)).toEqual([
+      '+55 11 3333-4444',
+      '+55 11 98888-7777',
+    ]);
+  });
+});
+
