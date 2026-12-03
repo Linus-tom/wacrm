@@ -12,6 +12,7 @@ import {
   Pencil,
   RotateCcw,
   Upload,
+  Eye,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -50,7 +51,10 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -70,9 +74,9 @@ type HeaderFormat = 'none' | 'text' | 'image' | 'video' | 'document';
 const HEADER_FORMATS: HeaderFormat[] = ['none', 'text', 'image', 'video', 'document'];
 
 const categoryColors: Record<string, string> = {
-  Marketing: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
-  Utility: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
-  Authentication: 'bg-amber-600/20 text-amber-400 border-amber-600/30',
+  Marketing: 'bg-purple-600/20 text-purple-700 dark:text-purple-400 border-purple-600/30',
+  Utility: 'bg-blue-600/20 text-blue-700 dark:text-blue-400 border-blue-600/30',
+  Authentication: 'bg-amber-600/20 text-amber-800 dark:text-amber-400 border-amber-600/30',
 };
 
 interface TemplateFormData {
@@ -103,26 +107,24 @@ const emptyForm: TemplateFormData = {
   buttons: [],
 };
 
-const COMMON_LANGUAGE_CODES = [
-  'en_US',
-  'en_GB',
-  'en',
-  'es',
-  'es_ES',
-  'es_MX',
-  'fr',
-  'fr_FR',
-  'de',
-  'it',
-  'pt_BR',
-  'pt_PT',
-  'nl',
-  'pl',
-  'ru',
-  'tr',
-  'lt',
-  'ko',
+// AG LABS: every code Meta accepts for templates, shown by name.
+// https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/supported-languages
+const META_TEMPLATE_LANGUAGES = [
+  'af', 'sq', 'ar', 'ar_EG', 'ar_AE', 'ar_LB', 'ar_MA', 'ar_QA', 'az',
+  'be_BY', 'bn', 'bn_IN', 'bg', 'ca', 'zh_CN', 'zh_HK', 'zh_TW', 'hr', 'cs',
+  'da', 'prs_AF', 'nl', 'nl_BE', 'en', 'en_GB', 'en_US', 'en_AE', 'en_AU',
+  'en_CA', 'en_GH', 'en_IE', 'en_IN', 'en_JM', 'en_MY', 'en_NZ', 'en_QA',
+  'en_SG', 'en_UG', 'en_ZA', 'et', 'fil', 'fi', 'fr', 'fr_BE', 'fr_CA',
+  'fr_CH', 'fr_CI', 'fr_MA', 'ka', 'de', 'de_AT', 'de_CH', 'el', 'gu', 'ha',
+  'he', 'hi', 'hu', 'id', 'ga', 'it', 'ja', 'kn', 'kk', 'rw_RW', 'ko',
+  'ky_KG', 'lo', 'lv', 'lt', 'mk', 'ms', 'ml', 'mr', 'nb', 'ps_AF', 'fa',
+  'pl', 'pt_BR', 'pt_PT', 'pa', 'ro', 'ru', 'sr', 'si_LK', 'sk', 'sl', 'es',
+  'es_AR', 'es_CL', 'es_CO', 'es_CR', 'es_DO', 'es_EC', 'es_HN', 'es_MX',
+  'es_PA', 'es_PE', 'es_ES', 'es_UY', 'sw', 'sv', 'ta', 'te', 'th', 'tr',
+  'uk', 'ur', 'uz', 'vi', 'zu',
 ];
+// Shown first in the list; the app's own language is added in front.
+const COMMON_LANGUAGE_CODES = ['pt_BR', 'en_US', 'es'];
 
 // AG LABS: a new template starts in the app's language.
 const DEFAULT_LANGUAGE: Record<string, string> = { pt: 'pt_BR', es: 'es', ko: 'ko', en: 'en_US' };
@@ -174,6 +176,8 @@ export function TemplateManager() {
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  // AG LABS: on narrow screens the preview opens under the body text.
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [form, setForm] = useState<TemplateFormData>(emptyForm);
@@ -559,6 +563,25 @@ export function TemplateManager() {
     }
   }
 
+
+  const commonLanguages = [...new Set([defaultLanguage, ...COMMON_LANGUAGE_CODES])];
+  const otherLanguages = [...new Set([...META_TEMPLATE_LANGUAGES, form.language])]
+    .filter((code) => code && !commonLanguages.includes(code))
+    .sort((a, b) => languageLabel(a).localeCompare(languageLabel(b), locale));
+
+  const previewEl = (
+    <TemplatePreview
+      isEvolution={isEvolution}
+      headerFormat={form.header_format}
+      headerContent={form.header_content}
+      headerSample={form.header_sample}
+      headerMediaUrl={form.header_media_url}
+      bodyText={form.body_text}
+      bodySamples={form.body_samples}
+      footerText={form.footer_text}
+      buttons={form.buttons}
+    />
+  );
   return (
     <section className="animate-in fade-in-50 space-y-4 duration-200">
       <SettingsPanelHead
@@ -622,10 +645,10 @@ export function TemplateManager() {
                         <span
                           className={`text-[10px] uppercase font-medium ${
                             template.quality_score === 'GREEN'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : template.quality_score === 'YELLOW'
-                                ? 'text-yellow-400'
-                                : 'text-red-400'
+                                ? 'text-yellow-800 dark:text-yellow-400'
+                                : 'text-red-700 dark:text-red-400'
                           }`}
                           title={t('qualityScoreTitle')}
                         >
@@ -642,7 +665,7 @@ export function TemplateManager() {
                       </p>
                     )}
                     {(template.rejection_reason || template.submission_error) && (
-                      <div className="flex items-start gap-1.5 text-xs text-red-400 bg-red-950/20 border border-red-900/40 rounded px-2 py-1.5">
+                      <div className="flex items-start gap-1.5 text-xs text-red-700 dark:text-red-400 bg-red-950/20 border border-red-900/40 rounded px-2 py-1.5">
                         <AlertCircle className="size-3.5 mt-0.5 shrink-0" />
                         <span>
                           {template.rejection_reason || template.submission_error}
@@ -731,7 +754,7 @@ export function TemplateManager() {
           </DialogHeader>
 
           {form.category === 'Authentication' && (
-            <div className="flex items-start gap-2 rounded border border-amber-700/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
+            <div className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/40 dark:bg-amber-950/30 dark:text-amber-300">
               <AlertCircle className="size-4 mt-0.5 shrink-0" />
               <p>{t.rich('authWarning', { bold: (chunks) => <strong>{chunks}</strong> })}</p>
             </div>
@@ -741,8 +764,9 @@ export function TemplateManager() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="min-w-0 space-y-4 py-2">
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('templateName')}</Label>
+              <Label htmlFor="template-name" className="text-muted-foreground">{t('templateName')}</Label>
               <Input
+                id="template-name"
                 placeholder={t('namePlaceholder')}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: templateNameFromInput(e.target.value) })}
@@ -756,9 +780,9 @@ export function TemplateManager() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label className="text-muted-foreground">{t('category')}</Label>
+                <Label htmlFor="template-category" className="text-muted-foreground">{t('category')}</Label>
                 <Select
                   value={form.category}
                   onValueChange={(val) =>
@@ -769,7 +793,7 @@ export function TemplateManager() {
                   }
                   disabled={categoryLocked}
                 >
-                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                  <SelectTrigger id="template-category" className="w-full bg-muted border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-popover border-border">
@@ -792,22 +816,22 @@ export function TemplateManager() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-muted-foreground">{t('language')}</Label>
+                <Label htmlFor="template-language" className="text-muted-foreground">{t('language')}</Label>
                 <Select
                   items={Object.fromEntries(
-                    [...new Set([...COMMON_LANGUAGE_CODES, form.language])].map((code) => [code, languageLabel(code)])
+                    [...new Set([...META_TEMPLATE_LANGUAGES, form.language])].map((code) => [code, languageLabel(code)])
                   )}
                   value={form.language}
                   onValueChange={(val) => setForm({ ...form, language: String(val ?? defaultLanguage) })}
                   disabled={editingId !== null}
                 >
-                  <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                  <SelectTrigger id="template-language" className="w-full bg-muted border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-popover border-border">
-                    {[...new Set([...COMMON_LANGUAGE_CODES, form.language])]
-                      .sort((a, b) => languageLabel(a).localeCompare(languageLabel(b), locale))
-                      .map((code) => (
+                    <SelectGroup>
+                      <SelectLabel>{t('languageCommon')}</SelectLabel>
+                      {commonLanguages.map((code) => (
                         <SelectItem
                           key={code}
                           value={code}
@@ -816,20 +840,30 @@ export function TemplateManager() {
                           {languageLabel(code)}
                         </SelectItem>
                       ))}
+                    </SelectGroup>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>{t('languageAll')}</SelectLabel>
+                      {otherLanguages.map((code) => (
+                        <SelectItem
+                          key={code}
+                          value={code}
+                          className="text-popover-foreground focus:bg-muted focus:text-popover-foreground"
+                        >
+                          {languageLabel(code)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
-                <p className="text-[11px] text-muted-foreground">
-                  {editingId ? (
-                    t('langFixed')
-                  ) : (
-                    <span>{t.rich('langHint', { code: (chunks) => <code>{chunks}</code> })}</span>
-                  )}
-                </p>
+                {editingId && (
+                  <p className="text-[11px] text-muted-foreground">{t('langFixed')}</p>
+                )}
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('header')}</Label>
+              <Label htmlFor="template-header" className="text-muted-foreground">{t('header')}</Label>
               <Select
                 value={form.header_format}
                 onValueChange={(val) =>
@@ -845,7 +879,7 @@ export function TemplateManager() {
                   })
                 }
               >
-                <SelectTrigger className="w-full bg-muted border-border text-foreground">
+                <SelectTrigger id="template-header" className="w-full bg-muted border-border text-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border">
@@ -961,8 +995,23 @@ export function TemplateManager() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('bodyText')}</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="template-body" className="text-muted-foreground">{t('bodyText')}</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={previewOpen}
+                  aria-controls="template-preview-inline"
+                  onClick={() => setPreviewOpen((v) => !v)}
+                  className="h-7 px-2 text-xs text-muted-foreground lg:hidden"
+                >
+                  <Eye className="size-3.5" />
+                  {previewOpen ? t('previewHide') : t('previewShow')}
+                </Button>
+              </div>
               <Textarea
+                id="template-body"
                 placeholder={t.raw('bodyPlaceholder')}
                 value={form.body_text}
                 onChange={(e) =>
@@ -1001,11 +1050,18 @@ export function TemplateManager() {
                   })}
                 </div>
               )}
+
+              {previewOpen && (
+                <div id="template-preview-inline" className="pt-2 lg:hidden">
+                  {previewEl}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('footer')}</Label>
+              <Label htmlFor="template-footer" className="text-muted-foreground">{t('footer')}</Label>
               <Input
+                id="template-footer"
                 placeholder={t('footerPlaceholder')}
                 value={form.footer_text}
                 onChange={(e) =>
@@ -1150,18 +1206,8 @@ export function TemplateManager() {
               )}
             </div>
           </div>
-          <aside className="self-start py-2 lg:sticky lg:top-0">
-            <TemplatePreview
-              isEvolution={isEvolution}
-              headerFormat={form.header_format}
-              headerContent={form.header_content}
-              headerSample={form.header_sample}
-              headerMediaUrl={form.header_media_url}
-              bodyText={form.body_text}
-              bodySamples={form.body_samples}
-              footerText={form.footer_text}
-              buttons={form.buttons}
-            />
+          <aside className="hidden self-start py-2 lg:sticky lg:top-0 lg:block">
+            {previewEl}
           </aside>
           </div>
 
