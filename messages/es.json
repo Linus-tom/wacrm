@@ -2580,9 +2580,9 @@
       "refundsRow": "Política de reembolso",
       "otherSection": "Otros",
       "humanRow": "Hablar con una persona",
-      "hoursAnswer": "Atendemos de lunes a viernes, de 9:00 a 18:00 (hora local). El soporte de fin de semana se limita a casos urgentes.",
-      "pricingAnswer": "Nuestros precios empiezan en US$9/mes. Visita https://example.com/pricing para ver el detalle completo.",
-      "refundsAnswer": "Aceptamos reembolsos dentro de los 30 días posteriores a la compra. Responde con tu número de pedido y lo procesaremos.",
+      "hoursAnswer": "Atendemos [COMPLETAR: días y horarios de atención].",
+      "pricingAnswer": "Nuestros precios empiezan en [COMPLETAR: precio]. Mira el detalle completo en [COMPLETAR: enlace de la página de precios].",
+      "refundsAnswer": "Aceptamos reembolsos hasta [COMPLETAR: plazo] después de la compra. Responde con tu número de pedido y lo procesaremos.",
       "humanNote": "El cliente pidió hablar con una persona desde el bot de preguntas frecuentes."
     },
     "lead_capture": {
@@ -2733,7 +2733,8 @@
       "setTagNeedsTag": "El nodo Etiquetar contacto necesita una etiqueta para aplicar.",
       "setTagNeedsNext": "El nodo Etiquetar contacto debe apuntar a un nodo siguiente.",
       "setTagMissingNext": "El nodo Etiquetar contacto apunta a un nodo inexistente: \"{key}\".",
-      "unknownNodeType": "Tipo de nodo desconocido: \"{type}\"."
+      "unknownNodeType": "Tipo de nodo desconocido: \"{type}\".",
+      "fillPlaceholder": "Reemplaza el texto marcado con [COMPLETAR] en el paso \"{key}\" antes de activar: llegaría así al cliente."
     },
     "automations": {
       "needsStep": "las automatizaciones activas necesitan al menos un paso",

@@ -2580,9 +2580,9 @@
       "refundsRow": "환불 정책",
       "otherSection": "기타",
       "humanRow": "상담원과 대화",
-      "hoursAnswer": "월–금, 현지 시간 오전 9시–오후 6시에 운영합니다. 주말에는 긴급한 문제만 지원합니다.",
-      "pricingAnswer": "요금은 월 $9부터 시작합니다. 자세한 내용은 https://example.com/pricing 에서 확인하세요.",
-      "refundsAnswer": "구매 후 30일 이내에 환불이 가능합니다. 주문 번호를 답장으로 보내주시면 처리해 드리겠습니다.",
+      "hoursAnswer": "[입력: 영업 요일과 시간]에 운영합니다.",
+      "pricingAnswer": "요금은 [입력: 가격]부터 시작합니다. 자세한 내용은 [입력: 요금 페이지 링크]에서 확인하세요.",
+      "refundsAnswer": "구매 후 [입력: 기간] 이내에 환불이 가능합니다. 주문 번호를 답장해 주시면 처리해 드리겠습니다.",
       "humanNote": "고객이 FAQ 봇에서 상담원과의 대화를 요청했습니다."
     },
     "lead_capture": {
@@ -2733,7 +2733,8 @@
       "setTagNeedsTag": "연락처 태그 지정에는 적용할 태그가 필요합니다.",
       "setTagNeedsNext": "연락처 태그 지정 노드는 다음 노드를 가리켜야 합니다.",
       "setTagMissingNext": "연락처 태그 지정 노드가 존재하지 않는 노드 \"{key}\"을(를) 가리킵니다.",
-      "unknownNodeType": "알 수 없는 노드 유형 \"{type}\"."
+      "unknownNodeType": "알 수 없는 노드 유형 \"{type}\".",
+      "fillPlaceholder": "활성화하기 전에 \"{key}\" 단계에서 [입력]으로 표시된 텍스트를 바꾸세요. 그대로 고객에게 전송됩니다."
     },
     "automations": {
       "needsStep": "활성 자동화에는 단계가 하나 이상 필요합니다",

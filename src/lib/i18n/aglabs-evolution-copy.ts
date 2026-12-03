@@ -9,9 +9,9 @@ type Tree = { [key: string]: string | Tree };
 const pt: Record<string, Tree> = {
   'Settings.templates': {
     description:
-      'Modelos são mensagens prontas, com variáveis, para usar em disparos, automações e na caixa de entrada. No WhatsApp conectado por QR Code eles ficam prontos assim que você salva.',
+      'Modelos são mensagens prontas, com variáveis, para usar em campanhas, automações e na caixa de entrada. No WhatsApp conectado por QR Code eles ficam prontos assim que você salva.',
     dialogNewDesc:
-      'Crie uma mensagem pronta. Ela fica disponível na hora para disparos, automações e a caixa de entrada.',
+      'Crie uma mensagem pronta. Ela fica disponível na hora para campanhas, automações e a caixa de entrada.',
     dialogEditDesc: 'Salve suas alterações. O modelo continua pronto para uso.',
     editTitle: 'Editar modelo',
     nameFixed: 'O nome não muda depois de criado — crie um novo modelo para alterá-lo.',
@@ -23,7 +23,7 @@ const pt: Record<string, Tree> = {
     mediaHint: 'Envie um arquivo ou cole um link HTTPS público. O arquivo vai junto com a mensagem.',
     sampleValues: 'Valores de exemplo (usados na pré-visualização)',
     deleteLocalDesc:
-      '"{name}" será excluído. Disparos e automações que usam este modelo deixarão de enviá-lo. Não é possível desfazer.',
+      '"{name}" será excluído. Campanhas e automações que usam este modelo deixarão de enviá-lo. Não é possível desfazer.',
   },
   'Inbox.templatePicker': {
     pickTemplate: 'Escolha um modelo para enviar a este contato.',
@@ -35,7 +35,7 @@ const pt: Record<string, Tree> = {
     subtitle: 'Envie um modelo para vários contatos, com uma pausa entre os envios.',
   },
   'Broadcasts.wizard': {
-    chooseTemplate: { subtitle: 'Selecione o modelo de mensagem do seu disparo.' },
+    chooseTemplate: { subtitle: 'Selecione o modelo de mensagem da sua campanha.' },
     personalize: {
       unmappedWarning:
         'Associe todas as variáveis antes de continuar — ainda faltam <mono>{keys}</mono>. Caso contrário, elas sairão em branco na mensagem.',
@@ -45,7 +45,7 @@ const pt: Record<string, Tree> = {
     steps: {
       template: {
         title: 'Crie um modelo de mensagem',
-        description: 'Mensagens prontas para usar em disparos, automações e na caixa de entrada.',
+        description: 'Mensagens prontas para usar em campanhas, automações e na caixa de entrada.',
       },
     },
   },

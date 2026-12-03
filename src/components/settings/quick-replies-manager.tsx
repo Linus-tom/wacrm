@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLastDefined } from "@/hooks/use-last-defined"; // AG LABS
 import { Loader2, MessageSquare, Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -48,6 +49,8 @@ export function QuickRepliesManager() {
   const [items, setItems] = useState<QuickReply[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<DraftState | null>(null);
+  // AG LABS: the form keeps its content while the dialog fades out.
+  const view = useLastDefined(draft);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -187,42 +190,42 @@ export function QuickRepliesManager() {
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{draft?.id ? t("edit") : t("new")}</DialogTitle>
+            <DialogTitle>{view?.id ? t("edit") : t("new")}</DialogTitle>
           </DialogHeader>
-          {draft && (
+          {view && (
             <div className="max-h-[70vh] space-y-3 overflow-y-auto">
               <div>
                 <label className="mb-1 block text-xs text-muted-foreground">{t("nameLabel")}</label>
                 <Input
-                  value={draft.title}
-                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                  value={view.title}
+                  onChange={(e) => setDraft({ ...view, title: e.target.value })}
                   placeholder={t("namePlaceholder")}
                   className="bg-muted text-foreground"
                 />
               </div>
               <div className="flex gap-2">
                 <KindTab
-                  active={draft.kind === "text"}
+                  active={view.kind === "text"}
                   label={t("kindText")}
-                  onClick={() => setDraft({ ...draft, kind: "text" })}
+                  onClick={() => setDraft({ ...view, kind: "text" })}
                 />
                 <KindTab
-                  active={draft.kind === "interactive"}
+                  active={view.kind === "interactive"}
                   label={t("kindInteractive")}
-                  onClick={() => setDraft({ ...draft, kind: "interactive" })}
+                  onClick={() => setDraft({ ...view, kind: "interactive" })}
                 />
               </div>
-              {draft.kind === "text" ? (
+              {view.kind === "text" ? (
                 <Textarea
-                  value={draft.content_text}
-                  onChange={(e) => setDraft({ ...draft, content_text: e.target.value })}
+                  value={view.content_text}
+                  onChange={(e) => setDraft({ ...view, content_text: e.target.value })}
                   placeholder={t("textPlaceholder")}
                   className="min-h-28 bg-muted text-foreground"
                 />
               ) : (
                 <InteractiveBuilder
-                  value={draft.interactive_payload}
-                  onChange={(p) => setDraft({ ...draft, interactive_payload: p })}
+                  value={view.interactive_payload}
+                  onChange={(p) => setDraft({ ...view, interactive_payload: p })}
                 />
               )}
             </div>

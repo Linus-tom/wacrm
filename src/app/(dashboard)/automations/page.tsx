@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useLastDefined } from "@/hooks/use-last-defined"; // AG LABS
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import {
@@ -66,6 +67,7 @@ export default function AutomationsPage() {
   const [automations, setAutomations] = useState<Automation[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Automation | null>(null)
+  const shownDelete = useLastDefined(pendingDelete)
   const [deleting, setDeleting] = useState(false)
 
   async function load() {
@@ -236,7 +238,7 @@ export default function AutomationsPage() {
           <DialogHeader>
             <DialogTitle>{t("deleteTitle")}</DialogTitle>
             <DialogDescription>
-              {t("deleteDesc", { name: pendingDelete?.name ?? "" })}
+              {t("deleteDesc", { name: shownDelete?.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

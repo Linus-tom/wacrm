@@ -23,6 +23,7 @@
 // ============================================================
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLastDefined } from '@/hooks/use-last-defined'; // AG LABS
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
@@ -96,6 +97,7 @@ export default function JoinPage() {
   // A transient toast wasn't enough — the user has no actionable next
   // step. Surface a blocking modal that walks them through it.
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const shownConflict = useLastDefined(conflictMessage);
   const [signingOut, setSigningOut] = useState(false);
 
   // Extracted so the "Try again" button on the server_error card
@@ -362,7 +364,7 @@ export default function JoinPage() {
                 {t('conflictTitle', { name: peek.account_name })}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
-                {conflictMessage}
+                {shownConflict}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2 py-2 text-xs text-muted-foreground">

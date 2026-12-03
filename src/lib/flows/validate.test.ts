@@ -4,6 +4,7 @@ import {
   reachableFromEntry,
   findAutoAdvancingCycles,
   longestAutoAdvancingChain,
+  hasFillInMarker,
 } from "./validate";
 import { MAX_AUTO_ADVANCING_CHAIN } from "./types";
 
@@ -666,5 +667,33 @@ describe("auto-advancing chain length", () => {
         message: expect.stringContaining(String(MAX_AUTO_ADVANCING_CHAIN + 1)),
       }),
     ]);
+  });
+});
+
+describe("fill-in markers from the starter flows (AG LABS)", () => {
+  it("blocks activation while a step still says [PREENCHER: …]", async () => {
+    const { getFlowTemplate } = await import("./templates");
+    const faq = getFlowTemplate("faq_bot")!;
+    const issues = validateFlowForActivation(
+      { name: faq.name, trigger_type: faq.trigger_type, trigger_config: faq.trigger_config as Record<string, unknown>, entry_node_id: faq.entry_node_id },
+      faq.nodes as { node_key: string; node_type: string; config: Record<string, unknown> }[],
+    );
+    const marked = issues.filter((i) => i.message.includes("[PREENCHER]") || i.message.includes("[FILL IN]"));
+    expect(marked.length).toBe(3);
+    expect(marked.every((i) => i.severity === "error")).toBe(true);
+  });
+
+  it("finds markers in nested config and ignores ordinary brackets", () => {
+    expect(hasFillInMarker({ rows: [{ text: "Preço: [PREENCHER: valor]" }] })).toBe(true);
+    expect(hasFillInMarker({ text: "Price [FILL IN: price]" })).toBe(true);
+    expect(hasFillInMarker({ text: "Pedido [123] confirmado" })).toBe(false);
+    expect(hasFillInMarker({ text: "preencher: valor" })).toBe(false);
+  });
+
+  it("passes once the owner replaces the marked text", () => {
+    const nodes = validNodes.map((n) =>
+      n.node_key === "menu" ? { ...n, config: { ...n.config, text: "Planos a partir de R$ 49." } } : n,
+    );
+    expect(validateFlowForActivation(validFlow, nodes)).toEqual([]);
   });
 });

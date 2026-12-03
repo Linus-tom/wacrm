@@ -2580,9 +2580,9 @@
       "refundsRow": "Refund policy",
       "otherSection": "Other",
       "humanRow": "Talk to a human",
-      "hoursAnswer": "We're open Mon–Fri, 9am–6pm local time. Weekend support is limited to urgent issues.",
-      "pricingAnswer": "Our pricing starts at $9/mo. Visit https://example.com/pricing for the full breakdown.",
-      "refundsAnswer": "Refunds are honored within 30 days of purchase. Reply with your order number and we'll process it.",
+      "hoursAnswer": "We're open [FILL IN: days and hours].",
+      "pricingAnswer": "Our pricing starts at [FILL IN: price]. See the full breakdown at [FILL IN: pricing page link].",
+      "refundsAnswer": "Refunds are accepted within [FILL IN: period] of purchase. Reply with your order number and we'll process it.",
       "humanNote": "Customer asked to talk to a human from the FAQ bot."
     },
     "lead_capture": {
@@ -2733,7 +2733,8 @@
       "setTagNeedsTag": "Set-tag needs a tag to apply.",
       "setTagNeedsNext": "Set-tag must point to a next node.",
       "setTagMissingNext": "Set-tag points to non-existent node \"{key}\".",
-      "unknownNodeType": "Unknown node type \"{type}\"."
+      "unknownNodeType": "Unknown node type \"{type}\".",
+      "fillPlaceholder": "Replace the text marked [FILL IN] in step \"{key}\" before activating — it would reach the customer as is."
     },
     "automations": {
       "needsStep": "active automations need at least one step",

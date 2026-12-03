@@ -119,6 +119,19 @@ export function validateFlowForActivation(
     issues.push(...validateNode(n, keys));
   }
 
+  // AG LABS: starter flows mark business details the owner must fill
+  // in ("[PREENCHER: valor]"). They must never reach a customer.
+  for (const n of nodes) {
+    if (hasFillInMarker(n.config)) {
+      issues.push({
+        severity: "error",
+        scope: "node",
+        node_key: n.node_key,
+        message: t("fillPlaceholder", { key: n.node_key }),
+      });
+    }
+  }
+
   // Reachability — every non-orphan node must be reachable from the
   // entry. Done after per-node validation so we don't double-report
   // when a node has bad config AND is unreachable.
@@ -912,4 +925,14 @@ function outgoingEdges(node: NodeInput): string[] {
     default:
       return [];
   }
+}
+
+/** "[PREENCHER: …]" and its translations, as written by the starter flows. */
+const FILL_IN_MARKER = /\[(?:PREENCHER|FILL IN|COMPLETAR|입력)\s*:[^\]]*\]/;
+
+export function hasFillInMarker(value: unknown): boolean {
+  if (typeof value === "string") return FILL_IN_MARKER.test(value);
+  if (Array.isArray(value)) return value.some(hasFillInMarker);
+  if (value && typeof value === "object") return Object.values(value).some(hasFillInMarker);
+  return false;
 }

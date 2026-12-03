@@ -23,18 +23,18 @@
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
-    "pipelines": "Pipelines",
+    "pipelines": "Funil",
     "broadcasts": "Campanhas",
     "automations": "Automações",
     "flows": "Fluxos",
-    "aiAgents": "Agentes de IA",
+    "aiAgents": "Agentes de atendimento",
     "settings": "Configurações",
     "beta": "Beta",
     "unreadConversations": "{count} {count, plural, =1 {conversa não lida} other {conversas não lidas}}",
     "unreadNotifications": "{count} {count, plural, =1 {notificação não lida} other {notificações não lidas}}",
     "roleOwner": "Proprietário",
     "roleAdmin": "Administrador",
-    "roleAgent": "Agente",
+    "roleAgent": "Atendente",
     "roleViewer": "Visualizador",
     "closeMenu": "Fechar menu",
     "defaultUser": "Usuário",
@@ -48,7 +48,7 @@
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
-    "pipelines": "Pipelines",
+    "pipelines": "Funil",
     "broadcasts": "Campanhas",
     "automations": "Automações",
     "settings": "Configurações",
@@ -75,7 +75,7 @@
       "title": "Atividade recente",
       "viewAll": "Ver tudo →",
       "noActivity": "Nenhuma atividade ainda",
-      "noActivityHint": "A atividade de mensagens, negócios, disparos e automações aparecerá aqui.",
+      "noActivityHint": "A atividade de mensagens, negócios, campanhas e automações aparecerá aqui.",
       "showingOf": "Mostrando {visible} de {totalLoaded}{plus}",
       "show": "Mostrar",
       "timeS": "há {sec}s",
@@ -88,8 +88,8 @@
         "newContact": "Novo contato: {name}",
         "dealInStage": "Negócio \"{title}\" em {stage}",
         "dealUpdated": "Negócio \"{title}\" atualizado",
-        "broadcastSent": "Disparo \"{name}\" enviado para {count} contatos",
-        "broadcastStatus": "Disparo \"{name}\" {status} ({count} destinatários)",
+        "broadcastSent": "Campanha \"{name}\" enviada para {count} contatos",
+        "broadcastStatus": "Campanha \"{name}\": {status} ({count} destinatários)",
         "broadcastStatusNames": {
           "draft": "em rascunho",
           "scheduled": "agendado",
@@ -134,7 +134,7 @@
         "new": "Novo",
         "newContact": "Novo contato",
         "newDeal": "Novo negócio",
-        "newBroadcast": "Novo disparo",
+        "newBroadcast": "Nova campanha",
         "newAutomation": "Nova automação"
       },
       "health": {
@@ -179,10 +179,10 @@
         "resolvedInfo": "Conversas fechadas neste período.",
         "dealsWon": "Negócios ganhos",
         "dealsWonInfo": "Negócios marcados como ganhos neste período e seu valor total.",
-        "readRate": "Taxa de leitura dos disparos",
-        "readRateInfo": "Mensagens lidas divididas pelas entregues, nos disparos enviados neste período.",
+        "readRate": "Taxa de leitura das campanhas",
+        "readRateInfo": "Mensagens lidas divididas pelas entregues, nas campanhas enviadas neste período.",
         "readOfDelivered": "{read} lidas de {delivered} entregues",
-        "noBroadcasts": "Nenhum disparo neste período",
+        "noBroadcasts": "Nenhuma campanha neste período",
         "none": "—",
         "vsPrevious": {
           "1": "vs ontem",
@@ -232,10 +232,10 @@
         "unassigned": "Sem responsável"
       },
       "pipeline": {
-        "title": "Pipeline",
+        "title": "Funil",
         "description": "Negócios abertos por etapa",
-        "link": "Pipelines",
-        "choosePipeline": "Escolha um pipeline",
+        "link": "Funil",
+        "choosePipeline": "Escolha um funil",
         "deals": "{count, plural, =1 {1 negócio} other {# negócios}}",
         "open": "Em aberto",
         "winRate": "Taxa de ganho",
@@ -244,7 +244,7 @@
         "none": "—",
         "idle": "{count, plural, =1 {1 negócio aberto está} other {# negócios abertos estão}} sem atividade há 7 dias ou mais",
         "empty": "Nenhum negócio aberto",
-        "emptyHint": "Crie negócios em Pipelines para vê-los aqui."
+        "emptyHint": "Crie negócios no Funil para vê-los aqui."
       },
       "team": {
         "title": "Equipe",
@@ -255,7 +255,7 @@
         "replies": "Respostas",
         "median": "Tempo mediano de resposta",
         "teammate": "Colega",
-        "ai": "Agente de IA",
+        "ai": "Agente de atendimento",
         "none": "—",
         "presence": {
           "online": "Online",
@@ -272,7 +272,7 @@
         "read": "Lidas",
         "replied": "Respondidas",
         "failed": "Com falha",
-        "noBroadcast": "Nenhum disparo enviado ainda.",
+        "noBroadcast": "Nenhuma campanha enviada ainda.",
         "automations": "{count, plural, =1 {Automações · 1 execução} other {Automações · # execuções}}",
         "noRuns": "Sem execuções",
         "succeeded": "{percent} com sucesso",
@@ -411,7 +411,7 @@
       "document": "Documento",
       "voiceNote": "Mensagem de voz",
       "sendTemplate": "Enviar modelo",
-      "aiNotConfigured": "A IA ainda não está configurada — ative-a em Agentes de IA → Configuração.",
+      "aiNotConfigured": "A IA ainda não está configurada — configure-a no agente de atendimento.",
       "draftFailed": "Não foi possível redigir uma resposta.",
       "draftEmpty": "O assistente não retornou uma resposta.",
       "aiUnreachable": "Não foi possível conectar ao assistente de IA.",
@@ -764,26 +764,26 @@
   },
   "Pipelines": {
     "page": {
-      "selectPipeline": "Selecionar pipeline",
-      "noPipelinesYet": "Nenhum pipeline ainda",
-      "managePipelines": "Gerenciar pipelines",
-      "addPipeline": "Adicionar pipeline",
+      "selectPipeline": "Selecionar funil",
+      "noPipelinesYet": "Nenhum funil ainda",
+      "managePipelines": "Gerenciar funis",
+      "addPipeline": "Adicionar funil",
       "addDeal": "Adicionar negócio",
-      "createToStartTracking": "Crie um pipeline para começar a acompanhar negócios",
-      "createPipeline": "Criar pipeline",
-      "newPipeline": "Novo pipeline",
-      "pipelineName": "Nome do pipeline",
+      "createToStartTracking": "Crie um funil para começar a acompanhar negócios",
+      "createPipeline": "Criar funil",
+      "newPipeline": "Novo funil",
+      "pipelineName": "Nome do funil",
       "pipelineNamePlaceholder": "ex.: Vendas corporativas",
       "defaultStagesDesc": "As etapas padrão (Novo lead → Ganho) serão criadas automaticamente.",
       "cancel": "Cancelar",
       "creating": "Criando...",
-      "createPipelineBtn": "Criar pipeline",
-      "toastFailedLoadPipelines": "Falha ao carregar os pipelines",
+      "createPipelineBtn": "Criar funil",
+      "toastFailedLoadPipelines": "Falha ao carregar os funis",
       "toastFailedMoveDeal": "Falha ao mover o negócio",
-      "toastFailedCreatePipeline": "Falha ao criar o pipeline",
-      "toastPipelineCreated": "Pipeline criado",
+      "toastFailedCreatePipeline": "Falha ao criar o funil",
+      "toastPipelineCreated": "Funil criado",
       "toastNotLinkedToAccount": "Seu perfil não está vinculado a uma conta.",
-      "defaultPipelineName": "Pipeline de vendas",
+      "defaultPipelineName": "Funil de vendas",
       "defaultStages": {
         "newLead": "Novo lead",
         "qualified": "Qualificado",
@@ -855,37 +855,37 @@
       "toastDeleted": "Negócio excluído"
     },
     "settings": {
-      "managePipeline": "Gerenciar pipeline",
-      "deletePipeline": "Excluir pipeline",
-      "deletePipelineDesc": "Isso arquivará todos os negócios deste pipeline. Não é possível desfazer.",
+      "managePipeline": "Gerenciar funil",
+      "deletePipeline": "Excluir funil",
+      "deletePipelineDesc": "Isso arquivará todos os negócios deste funil. Não é possível desfazer.",
       "cancel": "Cancelar",
       "deleting": "Excluindo...",
-      "deletePipelineBtn": "Excluir pipeline",
-      "pipelineName": "Nome do pipeline",
+      "deletePipelineBtn": "Excluir funil",
+      "pipelineName": "Nome do funil",
       "stages": "Etapas",
       "newStageNamePlaceholder": "Nome da nova etapa",
       "add": "Adicionar",
-      "createNewPipeline": "Criar um novo pipeline",
+      "createNewPipeline": "Criar um novo funil",
       "saving": "Salvando...",
       "saveChanges": "Salvar alterações",
       "dragToReorder": "Arraste para reordenar",
       "changeColor": "Mudar cor",
-      "toastFailedSave": "Falha ao salvar o pipeline",
-      "toastSaved": "Pipeline salvo",
+      "toastFailedSave": "Falha ao salvar o funil",
+      "toastSaved": "Funil salvo",
       "toastFailedAddStage": "Falha ao adicionar a etapa",
       "toastMoveOrDeleteDeals": "Mova ou exclua os negócios desta etapa primeiro",
       "toastFailedDeleteStage": "Falha ao excluir a etapa",
-      "toastFailedDeletePipeline": "Falha ao excluir o pipeline",
-      "toastDeleted": "Pipeline excluído",
+      "toastFailedDeletePipeline": "Falha ao excluir o funil",
+      "toastDeleted": "Funil excluído",
       "pickColor": "Escolher a cor {color}"
     },
     "analytics": {
       "totalDeals": "Total de negócios",
-      "totalDealsTooltip": "Quantidade de negócios deste pipeline que não estão marcados como perdidos. Negócios ganhos continuam incluídos.",
-      "pipelineValue": "Valor do pipeline",
-      "pipelineValueTooltip": "Soma dos valores de todos os negócios deste pipeline, excluindo os marcados como perdidos.",
+      "totalDealsTooltip": "Quantidade de negócios deste funil que não estão marcados como perdidos. Negócios ganhos continuam incluídos.",
+      "pipelineValue": "Valor do funil",
+      "pipelineValueTooltip": "Soma dos valores de todos os negócios deste funil, excluindo os marcados como perdidos.",
       "avgDealSize": "Ticket médio",
-      "avgDealSizeTooltip": "Valor do pipeline dividido pelo total de negócios — o valor médio de um único negócio não perdido.",
+      "avgDealSizeTooltip": "Valor do funil dividido pelo total de negócios — o valor médio de um único negócio não perdido.",
       "weightedValue": "Valor ponderado",
       "weightedValueTooltip": "Receita esperada: o valor de cada negócio aberto × a probabilidade da sua etapa. Primeira etapa ≈ 10%, as etapas avançam até 90%, Ganho = 100%. Negócios perdidos são excluídos.",
       "wonThisMonth": "Ganhos neste mês",
@@ -899,9 +899,9 @@
     "page": {
       "title": "Campanhas",
       "subtitle": "Envie um modelo aprovado para vários contatos.",
-      "newBroadcast": "Novo disparo",
-      "noBroadcastsYet": "Nenhum disparo ainda",
-      "createFirst": "Crie seu primeiro disparo para alcançar seus contatos em escala.",
+      "newBroadcast": "Nova campanha",
+      "noBroadcastsYet": "Nenhuma campanha ainda",
+      "createFirst": "Crie sua primeira campanha para alcançar seus contatos em escala.",
       "table": {
         "name": "Nome",
         "template": "Modelo",
@@ -911,8 +911,8 @@
         "status": "Status",
         "date": "Data"
       },
-      "errorLoad": "Falha ao carregar os disparos",
-      "broadcastInProgress": "Disparo em andamento",
+      "errorLoad": "Falha ao carregar as campanhas",
+      "broadcastInProgress": "Campanha em andamento",
       "retry": "Tentar novamente"
     },
     "status": {
@@ -928,17 +928,17 @@
       "unknown": "Desconhecido"
     },
     "detail": {
-      "backToBroadcasts": "Voltar aos disparos",
-      "notFound": "Disparo não encontrado",
+      "backToBroadcasts": "Voltar às campanhas",
+      "notFound": "Campanha não encontrada",
       "template": "Modelo: {name}",
       "createdAt": "Criado em {date}",
-      "deletePrompt": "Excluir este disparo?",
+      "deletePrompt": "Excluir esta campanha?",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
       "deleting": "Excluindo…",
       "delete": "Excluir",
-      "cannotDeleteSending": "Não é possível excluir enquanto um disparo está sendo enviado",
-      "deleteHover": "Excluir este disparo",
+      "cannotDeleteSending": "Não é possível excluir enquanto a campanha está sendo enviada",
+      "deleteHover": "Excluir esta campanha",
       "funnel": "Funil",
       "recipientsHeader": "Destinatários ({filtered} de {total})",
       "recipientsHeaderAll": "Destinatários ({total})",
@@ -964,7 +964,7 @@
         "failed": "Com falha"
       },
       "toastFailedDelete": "Falha ao excluir: {error}",
-      "toastDeleted": "Disparo excluído",
+      "toastDeleted": "Campanha excluída",
       "resumeTitle": "Alguns destinatários precisam de outra tentativa",
       "resumeStalledTitle": "Esta campanha parou no meio do caminho",
       "resumeHint": "O envio falhou para {count, plural, =1 {# destinatário} other {# destinatários}}. Tentar novamente reenvia as mensagens pelo servidor.",
@@ -978,7 +978,7 @@
       "unknownContact": "Desconhecido"
     },
     "new": {
-      "title": "Novo disparo",
+      "title": "Nova campanha",
       "subtitle": "Crie e envie uma mensagem em massa para seus contatos.",
       "steps": {
         "template": "Modelo",
@@ -986,12 +986,12 @@
         "personalize": "Personalizar",
         "send": "Enviar"
       },
-      "toastGiveName": "Dê um nome ao disparo antes de salvar um rascunho.",
+      "toastGiveName": "Dê um nome à campanha antes de salvar um rascunho.",
       "toastNotSignedIn": "Você não está conectado.",
       "toastNotLinked": "Seu perfil não está vinculado a uma conta.",
       "toastFailedDraft": "Falha ao salvar o rascunho: {error}",
       "toastDraftSaved": "Rascunho salvo",
-      "broadcastFailed": "Falha no disparo",
+      "broadcastFailed": "Falha na campanha",
       "toastSendTakenOver": "Outro envio assumiu esta transmissão, então esta aba parou de enviar. Abra a transmissão para acompanhar o progresso.",
       "toastSendInterrupted": "O envio parou porque a conexão com o servidor caiu. Abra a transmissão e use Retomar envio para enviar aos destinatários restantes. O botão aparece em até 5 minutos."
     },
@@ -1001,14 +1001,14 @@
       "cancel": "Cancelar",
       "chooseTemplate": {
         "title": "Escolha um modelo",
-        "subtitle": "Selecione um modelo de mensagem aprovado para o seu disparo.",
+        "subtitle": "Selecione um modelo de mensagem aprovado para a sua campanha.",
         "noTemplates": "Nenhum modelo disponível.",
         "createFirst": "Crie um modelo em Configurações primeiro.",
         "errorLoad": "Falha ao carregar os modelos"
       },
       "selectAudience": {
         "title": "Selecionar público",
-        "subtitle": "Escolha quem receberá este disparo.",
+        "subtitle": "Escolha quem receberá esta campanha.",
         "method": {
           "all": "Todos os contatos",
           "tags": "Filtrar por tags",
@@ -1084,8 +1084,8 @@
       },
       "scheduleSend": {
         "title": "Revisar e enviar",
-        "subtitle": "Dê um nome ao seu disparo e confirme o envio.",
-        "broadcastName": "Nome do disparo",
+        "subtitle": "Dê um nome à sua campanha e confirme o envio.",
+        "broadcastName": "Nome da campanha",
         "broadcastNamePlaceholder": "ex.: Promoção de verão",
         "summary": "Resumo",
         "template": "Modelo:",
@@ -1097,7 +1097,7 @@
         "variables": "Variáveis:",
         "variablesMapped": "{count} associadas",
         "saveDraft": "Salvar como rascunho",
-        "sendNow": "Enviar disparo",
+        "sendNow": "Enviar campanha",
         "sending": "Enviando...",
         "preparing": "Preparando...",
         "progressDesc": "Processando {current} de {total} destinatários...",
@@ -1105,8 +1105,8 @@
         "estimatedReach": "Alcance estimado",
         "evolutionQueueNotice": "Este número está conectado por QR Code. Para evitar bloqueio, as mensagens saem uma por vez, com pausa aleatória entre elas e limite diário. Tempo estimado: cerca de {minutes} min. Você pode fechar esta página.",
         "language": "Idioma",
-        "confirmTitle": "Confirmar disparo",
-        "confirmDesc": "Você está prestes a enviar este disparo para <b>{count, number}</b> {count, plural, =1 {contato} other {contatos}} usando o modelo <b>{template}</b>. Esta ação não pode ser desfeita."
+        "confirmTitle": "Confirmar envio",
+        "confirmDesc": "Você está prestes a enviar esta campanha para <b>{count, number}</b> {count, plural, =1 {contato} other {contatos}} usando o modelo <b>{template}</b>. Esta ação não pode ser desfeita."
       }
     },
     "sending": {
@@ -1115,11 +1115,11 @@
       "lookupCsvContactsFailed": "Falha ao consultar os contatos do CSV: {error}",
       "createCsvContactsFailed": "Falha ao criar os contatos do CSV: {error}",
       "noContactsForAudience": "Nenhum contato encontrado para este público.",
-      "createBroadcastFailed": "Falha ao criar o disparo: {error}",
+      "createBroadcastFailed": "Falha ao criar a campanha: {error}",
       "unknownErrorLower": "erro desconhecido",
       "insertRecipientBatchFailed": "Falha ao inserir o lote de destinatários {batch}: {error}",
-      "fetchRecipientsFailed": "Falha ao buscar os destinatários do disparo",
-      "apiRequestFailed": "Falha na requisição à API de disparo",
+      "fetchRecipientsFailed": "Falha ao buscar os destinatários da campanha",
+      "apiRequestFailed": "Falha na requisição de envio da campanha",
       "noPhoneOnContact": "O contato não tem número de telefone",
       "unknownError": "Erro desconhecido"
     }
@@ -1226,7 +1226,7 @@
         },
         "conversation_assigned": {
           "label": "Conversa atribuída",
-          "hint": "Quando atribuída a um agente"
+          "hint": "Quando atribuída a um atendente"
         },
         "tag_added": {
           "label": "Tag adicionada",
@@ -1277,19 +1277,19 @@
         "unknown": "{id} (campo desconhecido)"
       },
       "agents": {
-        "select": "Selecione um agente…",
-        "placeholder": "ID do agente",
-        "unknown": "{id} (agente desconhecido)"
+        "select": "Selecione um atendente…",
+        "placeholder": "ID do atendente",
+        "unknown": "{id} (atendente desconhecido)"
       },
       "pipelines": {
-        "pipelineLabel": "Pipeline",
-        "pipelineIdLabel": "ID do pipeline",
+        "pipelineLabel": "Funil",
+        "pipelineIdLabel": "ID do funil",
         "stageLabel": "Etapa",
         "stageIdLabel": "ID da etapa",
-        "selectPipeline": "Selecione um pipeline…",
+        "selectPipeline": "Selecione um funil…",
         "selectStage": "Selecione uma etapa…",
-        "selectPipelineFirst": "Selecione um pipeline primeiro…",
-        "unknownPipeline": "{id} (pipeline desconhecido)",
+        "selectPipelineFirst": "Selecione um funil primeiro…",
+        "unknownPipeline": "{id} (funil desconhecido)",
         "unknownStage": "{id} (etapa desconhecida)"
       },
       "templates": {
@@ -1318,9 +1318,9 @@
         "modeLabel": "Modo",
         "modes": {
           "round_robin": "Rodízio",
-          "specific": "Agente específico"
+          "specific": "Atendente específico"
         },
-        "agentLabel": "Agente",
+        "agentLabel": "Atendente",
         "fieldLabel": "Campo",
         "valueLabel": "Valor",
         "placeholderValue": "Texto ou {{ vars.x }} / {{ message.text }}",
@@ -1390,7 +1390,7 @@
       "deleteSuccess": "Fluxo excluído.",
       "deleteError": "Não foi possível excluir o fluxo.",
       "emptyTitle": "Nenhum fluxo ainda",
-      "emptyDesc": "Crie sua primeira conversa — um menu de boas-vindas, uma consulta de pedido ou um bot de perguntas frequentes. Os clientes tocam em botões; o bot os leva à resposta certa (ou ao agente certo).",
+      "emptyDesc": "Crie sua primeira conversa — um menu de boas-vindas, uma consulta de pedido ou um bot de perguntas frequentes. Os clientes tocam em botões; o bot os leva à resposta certa (ou ao atendente certo).",
       "createFirst": "Crie seu primeiro fluxo",
       "createTitle": "Criar um novo fluxo",
       "createDesc": "Comece a partir de um modelo ou do zero.",
@@ -1430,7 +1430,7 @@
       "statusCompleted": "Concluída",
       "statusHandedOff": "Transferida",
       "statusTimedOut": "Tempo esgotado",
-      "statusPaused": "Pausada pelo agente",
+      "statusPaused": "Pausada pelo atendente",
       "statusCancelled": "Cancelada",
       "statusFailed": "Falhou"
     },
@@ -1445,7 +1445,7 @@
       "entryNodeTitle": "Nó de entrada:",
       "entryNodePlaceholder": "Escolha o primeiro nó…",
       "nodesTitle": "Nós ({count})",
-      "nodesEmpty": "Adicione um nó <strong>Início</strong>, depois um nó <strong>Enviar botões</strong> e então um nó <strong>Transferir para agente</strong> para criar um menu de boas-vindas.",
+      "nodesEmpty": "Adicione um nó <strong>Início</strong>, depois um nó <strong>Enviar botões</strong> e então um nó <strong>Transferir para atendente</strong> para criar um menu de boas-vindas.",
       "addNode": "Adicionar nó",
       "setAsEntry": "Definir como entrada",
       "removeNode": "Remover nó",
@@ -1469,7 +1469,7 @@
         "varKeyPlaceholder": "ex.: name, email, company",
         "varKeyHelp": "Use a variável nas perguntas seguintes e nas notas de transferência com",
         "advanceAfterCapture": "Após capturar, avançar para",
-        "internalNote": "Nota interna (para o agente que assumir)",
+        "internalNote": "Nota interna (para o atendente que assumir)",
         "endNodeHelp": "Nó terminal. Quando o executor chega a este nó, a execução é marcada como concluída. Nenhuma configuração necessária.",
         "bodyText": "Texto do corpo",
         "footerText": "Rodapé (opcional, 60 caracteres)",
@@ -1565,7 +1565,7 @@
           "blurb": "Adiciona ou remove uma tag do contato"
         },
         "handoff": {
-          "label": "Transferir para agente",
+          "label": "Transferir para atendente",
           "blurb": "Transfere a conversa para um atendente"
         },
         "end": {
@@ -1781,7 +1781,7 @@
       "dialogEditTitle": "Editar modelo de mensagem",
       "dialogNewTitle": "Novo modelo de mensagem",
       "dialogEditDesc": "Salve suas alterações para reenviar à Meta. O status voltará para PENDENTE durante a análise.",
-      "dialogNewDesc": "Crie um modelo e envie-o à Meta para aprovação. Depois de aprovado, você pode usá-lo em disparos e na caixa de entrada.",
+      "dialogNewDesc": "Crie um modelo e envie-o à Meta para aprovação. Depois de aprovado, você pode usá-lo em campanhas e na caixa de entrada.",
       "authWarning": "Modelos de AUTENTICAÇÃO têm um formato fixo de corpo + botão OTP que exige outro construtor. Por enquanto, crie-os no Gerenciador do WhatsApp da Meta e use <bold>Sincronizar da Meta</bold> para importá-los.",
       "templateName": "Nome do modelo",
       "namePlaceholder": "ex.: confirmacao_pedido",
@@ -1845,7 +1845,7 @@
       "saveResubmit": "Salvar e reenviar",
       "submitApproval": "Enviar para aprovação",
       "deleteDialogTitle": "Excluir modelo?",
-      "deleteMetaDesc": "\"{name}\" será excluído da Meta e do Tom CRM. Disparos ativos que usam este modelo começarão a falhar no próximo envio. Não é possível desfazer.",
+      "deleteMetaDesc": "\"{name}\" será excluído da Meta e do Tom CRM. Campanhas ativas que usam este modelo começarão a falhar no próximo envio. Não é possível desfazer.",
       "deleteLocalDesc": "\"{name}\" será excluído do Tom CRM. Ele nunca foi enviado à Meta, então não há limpeza remota necessária.",
       "deleting": "Excluindo…",
       "delete": "Excluir",
@@ -1889,7 +1889,7 @@
     "roles": {
       "admin": "Administrador",
       "adminHint": "Gerencia membros + tudo o mais",
-      "agent": "Agente",
+      "agent": "Atendente",
       "agentHint": "Usa os recursos; sem configurações",
       "viewer": "Visualizador",
       "viewerHint": "Somente leitura em todo o app",
@@ -2182,9 +2182,9 @@
     },
     "deals": {
       "title": "Negócios e moeda",
-      "description": "A moeda usada em novos negócios e nos totais do pipeline e do painel.",
+      "description": "A moeda usada em novos negócios e nos totais do funil e do painel.",
       "defaultCurrency": "Moeda padrão",
-      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais do pipeline e do painel são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
+      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais do funil e do painel são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
       "currencyLabel": "Moeda",
       "adminOnlyHint": "Somente administradores da conta podem alterar a moeda padrão.",
       "save": "Salvar",
@@ -2232,17 +2232,17 @@
       "enableAssistant": "Ativar assistente de IA",
       "enableAssistantDesc": "Controle geral. Ativa o botão “Redigir uma resposta com IA” na caixa de entrada.",
       "autoReply": "Responder automaticamente a mensagens recebidas",
-      "autoReplyDesc": "O bot responde automaticamente a novas mensagens recebidas (apenas quando nenhum fluxo as trata e nenhum agente está atribuído). Transfere para um humano quando não consegue ajudar.",
+      "autoReplyDesc": "O bot responde automaticamente a novas mensagens recebidas (apenas quando nenhum fluxo as trata e nenhum atendente está atribuído). Transfere para um humano quando não consegue ajudar.",
       "maxAutoReplies": "Máximo de respostas automáticas por conversa",
       "maxAutoRepliesDesc": "Após esta quantidade de respostas do bot em uma mesma conversa, o bot fica em silêncio.",
       "handoffTo": "Transferir para",
       "handoffToDesc": "Quando o bot não consegue ajudar — ou atinge o limite de respostas — ele pausa e encaminha a conversa para aqui, com uma breve nota do que aconteceu.",
-      "handoffQueue": "Fila sem atribuição (qualquer agente pode assumir)",
+      "handoffQueue": "Fila sem atribuição (qualquer atendente pode assumir)",
       "remove": "Remover",
       "save": "Salvar",
       "missingModel": "Informe o nome de um modelo.",
       "missingApiKey": "Informe sua chave de API.",
-      "saveSuccess": "Assistente de IA salvo.",
+      "saveSuccess": "Agente de atendimento salvo.",
       "saveFailed": "Falha ao salvar.",
       "removeSuccess": "Configuração de IA removida.",
       "removeFailed": "Falha ao remover.",
@@ -2290,7 +2290,7 @@
       "deleteConfirm": "Excluir esta resposta rápida?",
       "deleteError": "Não foi possível excluir a resposta rápida.",
       "title": "Respostas rápidas",
-      "description": "Trechos reutilizáveis — texto simples ou uma mensagem interativa salva — que os agentes podem inserir pelo editor da caixa de entrada.",
+      "description": "Trechos reutilizáveis — texto simples ou uma mensagem interativa salva — que os atendentes podem inserir pelo editor da caixa de entrada.",
       "new": "Nova resposta rápida",
       "edit": "Editar resposta rápida",
       "empty": "Nenhuma resposta rápida ainda. Crie uma para reutilizá-la nas conversas.",
@@ -2408,7 +2408,7 @@
     "unread": "Não lidas"
   },
   "Agents": {
-    "title": "Agentes de IA",
+    "title": "Agentes de atendimento",
     "description": "Seu agente de IA com chave própria — configure-o e experimente na Área de testes antes que ele responda aos clientes na caixa de entrada.",
     "tabPlayground": "Área de testes",
     "tabSetup": "Configuração",
@@ -2480,11 +2480,11 @@
     "readOnly": "Somente leitura — sua função não pode {action}",
     "reasons": {
       "createAutomations": "criar automações",
-      "createBroadcasts": "criar disparos",
+      "createBroadcasts": "criar campanhas",
       "addOrImportContacts": "adicionar ou importar contatos",
       "deleteContacts": "excluir contatos",
       "createFlows": "criar fluxos",
-      "createPipelines": "criar pipelines",
+      "createPipelines": "criar funis",
       "createDeals": "criar negócios",
       "sendMessages": "enviar mensagens"
     }
@@ -2559,7 +2559,7 @@
   "StarterFlows": {
     "welcome_menu": {
       "name": "Menu de boas-vindas",
-      "description": "Cumprimente clientes que digitam uma palavra-chave e encaminhe-os ao agente certo conforme sejam novos ou já clientes.",
+      "description": "Cumprimente clientes que digitam uma palavra-chave e encaminhe-os ao atendente certo conforme sejam novos ou já clientes.",
       "keywords": "suporte,ajuda,oi",
       "text": "Olá! 👋 Bem-vindo ao suporte. Você já é cliente ou é novo por aqui?",
       "footer": "Toque em um botão abaixo para continuar.",
@@ -2580,9 +2580,9 @@
       "refundsRow": "Política de reembolso",
       "otherSection": "Outros",
       "humanRow": "Falar com um atendente",
-      "hoursAnswer": "Atendemos de segunda a sexta, das 9h às 18h (horário local). Aos fins de semana, o suporte é limitado a casos urgentes.",
-      "pricingAnswer": "Nossos planos começam em R$ 49 por mês. Veja todos os detalhes em https://seusite.com.br/precos.",
-      "refundsAnswer": "Reembolsos são aceitos em até 30 dias após a compra. Responda com o número do seu pedido e nós o processaremos.",
+      "hoursAnswer": "Atendemos [PREENCHER: dias e horários de atendimento].",
+      "pricingAnswer": "Nossos preços começam em [PREENCHER: valor]. Veja todos os detalhes em [PREENCHER: link da página de preços].",
+      "refundsAnswer": "Aceitamos reembolsos em até [PREENCHER: prazo] após a compra. Responda com o número do seu pedido e nós cuidamos do resto.",
       "humanNote": "O cliente pediu para falar com um atendente pelo bot de perguntas frequentes."
     },
     "lead_capture": {
@@ -2640,7 +2640,7 @@
       "roleNames": {
         "owner": "Proprietário",
         "admin": "Administrador",
-        "agent": "Agente",
+        "agent": "Atendente",
         "viewer": "Visualizador"
       }
     },
@@ -2659,7 +2659,7 @@
       "emptyText": "send_message está com o texto vazio",
       "needsTemplateName": "send_template precisa de template_name",
       "needsContactAndTag": "{step} precisa de contato + tag_id",
-      "needsPipelineStage": "create_deal precisa de pipeline + etapa",
+      "needsPipelineStage": "create_deal precisa de funil + etapa",
       "needsUrl": "send_webhook precisa de URL",
       "supersededByNewerRun": "substituída: o mesmo contato iniciou esta automação de novo antes do fim da espera",
       "pausedWhileWaitingForReply": "automação pausada enquanto aguardava resposta",
@@ -2733,17 +2733,18 @@
       "setTagNeedsTag": "O nó Marcar contato precisa de uma tag para aplicar.",
       "setTagNeedsNext": "O nó Marcar contato precisa apontar para um próximo nó.",
       "setTagMissingNext": "O nó Marcar contato aponta para um nó inexistente: \"{key}\".",
-      "unknownNodeType": "Tipo de nó desconhecido: \"{type}\"."
+      "unknownNodeType": "Tipo de nó desconhecido: \"{type}\".",
+      "fillPlaceholder": "Troque o texto marcado com [PREENCHER] na etapa \"{key}\" antes de ativar — ele iria assim para o cliente."
     },
     "automations": {
       "needsStep": "automações ativas precisam de pelo menos uma etapa",
       "messageTextRequired": "o texto da mensagem é obrigatório",
       "templateNameRequired": "o nome do modelo é obrigatório",
       "tagRequired": "a tag é obrigatória",
-      "agentRequired": "o agente é obrigatório quando o modo é \"specific\"",
+      "agentRequired": "escolha o atendente quando o modo for \"Atendente específico\"",
       "fieldNameRequired": "o nome do campo é obrigatório",
       "fieldValueRequired": "o valor do campo é obrigatório",
-      "pipelineRequired": "o pipeline é obrigatório",
+      "pipelineRequired": "o funil é obrigatório",
       "stageRequired": "a etapa é obrigatória",
       "titleRequired": "o título é obrigatório",
       "waitAmountInvalid": "o tempo de espera deve ser maior que 0",
@@ -2891,7 +2892,7 @@
       "baseUrlRequired": "base_url é obrigatório para openai_compatible",
       "baseUrlInvalid": "base_url deve ser uma URL http(s) válida",
       "modelRequired": "O modelo é obrigatório",
-      "handoffNotMember": "O agente de transferência (handoff_agent_id) deve ser membro desta conta",
+      "handoffNotMember": "O atendente de transferência (handoff_agent_id) deve ser membro desta conta",
       "storedKeyReenter": "Não foi possível descriptografar a chave de API salva — informe sua chave novamente.",
       "apiKeyRequired": "A chave de API é obrigatória",
       "validateWithProviderFailed": "Não foi possível validar a chave de API com o provedor.",
@@ -2901,7 +2902,7 @@
       "deleteConfigFailed": "Falha ao excluir a configuração de IA",
       "conversationIdRequired": "conversation_id é obrigatório",
       "storedKeyUndecryptable": "Não foi possível descriptografar a chave de API salva.",
-      "notConfigured": "O assistente de IA não está configurado. Ative-o em Agentes de IA → Configuração.",
+      "notConfigured": "A IA de atendimento não está configurada. Configure-a no agente de atendimento.",
       "noMessages": "Ainda não há mensagens para gerar um rascunho.",
       "messagesRequired": "messages é obrigatório",
       "sendMessageToTest": "Envie uma mensagem para testar o agente.",
@@ -2920,7 +2921,7 @@
         "updatedKeywordOnly": "Atualizado apenas com busca por palavras-chave — não foi possível descriptografar sua chave de embeddings (verifique a ENCRYPTION_KEY e informe a chave novamente).",
         "deleteDocFailed": "Falha ao excluir o documento",
         "loadDocsFailed": "Falha ao carregar os documentos",
-        "reindexKeyCorrupt": "Não foi possível descriptografar sua chave de embeddings (verifique a ENCRYPTION_KEY e informe a chave novamente em Agentes de IA → Configuração). Nada foi reindexado.",
+        "reindexKeyCorrupt": "Não foi possível descriptografar sua chave de embeddings (verifique a ENCRYPTION_KEY e informe a chave novamente na configuração do agente de atendimento). Nada foi reindexado.",
         "loadKbFailed": "Falha ao carregar a base de conhecimento",
         "titleContentRequired": "Título e conteúdo são obrigatórios",
         "saveDocFailed": "Falha ao salvar o documento",
@@ -2955,7 +2956,7 @@
       "titleRequired": "O título é obrigatório"
     },
     "broadcast": {
-      "alreadyRunning": "Já há um envio em andamento para este disparo. Aguarde a conclusão antes de retomar novamente.",
+      "alreadyRunning": "Já há um envio em andamento para esta campanha. Aguarde a conclusão antes de retomar novamente.",
       "recipientsRequired": "Informe `recipients` (preferencial) ou `phone_numbers` — deve ser uma lista não vazia",
       "templateNameRequired": "O nome do modelo é obrigatório",
       "templateMalformed": "O registro local do modelo está corrompido — use \"Sincronizar da Meta\" em Configurações para corrigi-lo antes de disparar.",

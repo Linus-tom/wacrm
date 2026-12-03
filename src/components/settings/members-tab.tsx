@@ -22,6 +22,7 @@
 // ============================================================
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLastDefined } from '@/hooks/use-last-defined'; // AG LABS
 import { toast } from 'sonner';
 import {
   AlertTriangle,
@@ -137,6 +138,7 @@ export function MembersTab() {
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removingMember, setRemovingMember] = useState<Member | null>(null);
+  const shownRemoving = useLastDefined(removingMember);
   const [pendingMemberAction, setPendingMemberAction] = useState<string | null>(
     null,
   );
@@ -581,7 +583,7 @@ export function MembersTab() {
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
               {t.rich('removeDialogDesc', { 
-                name: removingMember?.full_name || t('unnamed'),
+                name: shownRemoving?.full_name || t('unnamed'),
                 bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
               })}
             </DialogDescription>

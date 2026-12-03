@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useLastDefined } from '@/hooks/use-last-defined'; // AG LABS
 import { toast } from 'sonner';
 import { Loader2, Plus, Tag as TagIcon, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -54,6 +55,7 @@ export function TagManager() {
   const [tagToDelete, setTagToDelete] = useState<Tag | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const shownTag = useLastDefined(tagToDelete);
   const [newTagName, setNewTagName] = useState('');
   const [selectedColor, setSelectedColor] = useState(PRESET_COLORS[3].value);
 
@@ -251,7 +253,7 @@ export function TagManager() {
           <DialogHeader>
             <DialogTitle>{t('deleteTag')}</DialogTitle>
             <DialogDescription>
-              {tagToDelete ? t('deleteConfirm', { name: tagToDelete.name }) : null}
+              {shownTag ? t('deleteConfirm', { name: shownTag.name }) : null}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
