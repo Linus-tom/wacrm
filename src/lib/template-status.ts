@@ -43,7 +43,7 @@ export const templateStatusConfig: Record<
   },
   DISABLED: {
     label: t('DISABLED'),
-    classes: 'bg-red-900/30 text-red-700 dark:text-red-500 border-red-900/40',
+    classes: 'bg-red-500/10 text-red-700 border-red-500/20 dark:bg-red-900/30 dark:text-red-500 dark:border-red-900/40',
   },
   IN_APPEAL: {
     label: t('IN_APPEAL'),
