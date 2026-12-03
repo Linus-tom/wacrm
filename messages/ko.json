@@ -689,7 +689,8 @@
       "desc": "Excel, Google 주소록 또는 다른 도구의 CSV를 업로드하세요. 전화번호 열(<b>phone</b>, <b>전화번호</b> 또는 <b>WhatsApp</b>)만 필수이며 이름, 이메일, 회사, 태그는 있으면 가져옵니다.",
       "uploadDropzone": "클릭하여 CSV 파일 선택",
       "uploadHint": "Excel: 파일 › 다른 이름으로 저장 › CSV",
-      "rowsReady": "{count}개 행 준비됨",
+      "rowsReady": "{count, plural, other {#개 준비됨}}",
+      "rowsInvalid": "{count, plural, other {#개 전화번호 오류}}",
       "rowsReady_plural": "{count}개 행 준비됨",
       "preview": "미리보기 · 처음 {count}개",
       "previewTags": "태그 {tags}개 · 연락처 {contacts}개",
@@ -740,7 +741,6 @@
       "countryLabel": "+ 없는 번호",
       "countryNone": "+와 국가 코드 필수",
       "invalidPhoneCell": "국가 또는 지역 번호 없음",
-      "previewInvalid": "{count}개 번호를 인식하지 못해 건너뜁니다. 국가를 확인하세요.",
       "downloadSample": "템플릿 다운로드",
       "sampleCsv": "name,phone,email,company,tags\r\n홍길동,+821012345678,hong@example.com,ACME,\"고객, VIP\"\r\n",
       "sampleFileName": "contacts-template.csv"

@@ -95,15 +95,37 @@ function findColumn(keys: string[], aliases: readonly string[]): number {
   return -1;
 }
 
-/** The column holding phone numbers, also when named "Telefone comercial". */
-function findPhoneColumn(keys: string[]): number {
+/**
+ * Columns holding phone numbers, preferred first: the main one by name,
+ * then any other ("Telefone comercial", Google's "Phone 2 - Value") in
+ * file order. Each row uses the first of them that is filled.
+ */
+function findPhoneColumns(keys: string[]): number[] {
   const exact = findColumn(keys, ALIASES.phone);
-  if (exact >= 0) return exact;
-  return keys.findIndex(
-    (k) =>
-      /\b(phone|telefone|celular|whatsapp)\b/.test(k) &&
-      !/\b(label|rotulo|tipo|type)\b/.test(k),
-  );
+  const others = keys
+    .map((k, i) => ({ k, i }))
+    .filter(
+      ({ k, i }) =>
+        i !== exact &&
+        /\b(phone|telefone|celular|whatsapp)\b/.test(k) &&
+        !/\b(label|rotulo|tipo|type)\b/.test(k),
+    )
+    .map(({ i }) => i);
+  return exact >= 0 ? [exact, ...others] : others;
+}
+
+/**
+ * "Nome" + "Sobrenome" joined. A full name that already ends with the
+ * surname as whole words (Google's Name + Family Name) is kept as is;
+ * "Mariana" + "Ana" is still "Mariana Ana".
+ */
+export function joinName(base: string | undefined, last: string | undefined): string | undefined {
+  if (!base || !last) return base ?? last;
+  const b = base.replace(/\s+/g, ' ').trim();
+  const l = last.replace(/\s+/g, ' ').trim();
+  const lower = b.toLocaleLowerCase('pt-BR');
+  const tail = l.toLocaleLowerCase('pt-BR');
+  return lower === tail || lower.endsWith(` ${tail}`) ? b : `${b} ${l}`;
 }
 
 /** The separator Excel or the exporting tool used: `,`, `;` or tab. */
@@ -200,12 +222,12 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     headers,
   };
   if (records.length < 2) {
-    return { ...empty, hasPhoneColumn: records.length === 1 && findPhoneColumn(headers.map(headerKey)) >= 0 };
+    return { ...empty, hasPhoneColumn: records.length === 1 && findPhoneColumns(headers.map(headerKey)).length > 0 };
   }
 
   const keys = headers.map(headerKey);
-  const phoneIdx = findPhoneColumn(keys);
-  if (phoneIdx === -1) return empty;
+  const phoneIdxs = findPhoneColumns(keys);
+  if (phoneIdxs.length === 0) return empty;
 
   const nameIdx = findColumn(keys, ALIASES.name);
   const firstIdx = findColumn(keys, ALIASES.firstName);
@@ -230,15 +252,10 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     const base =
       cell(values, nameIdx) ??
       ([cell(values, firstIdx), cell(values, middleIdx)].filter(Boolean).join(' ') || undefined);
-    const last = cell(values, lastIdx);
-    // "Nome" + "Sobrenome" are joined; a full name that already ends
-    // with the surname (Google's Name + Family Name) is kept as is.
-    const name =
-      base && last && !base.toLowerCase().includes(last.toLowerCase())
-        ? `${base} ${last}`
-        : (base ?? last);
+    const name = joinName(base, cell(values, lastIdx));
+    const phone = phoneIdxs.map((i) => first(cell(values, i))).find(Boolean) ?? '';
     return {
-      phone: first(cell(values, phoneIdx)) ?? '',
+      phone,
       name,
       email: first(cell(values, emailIdx)),
       company: cell(values, companyIdx),

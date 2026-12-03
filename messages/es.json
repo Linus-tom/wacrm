@@ -689,7 +689,8 @@
       "desc": "Sube un CSV de Excel, Google Contactos u otra herramienta. Solo la columna de teléfono es obligatoria (<b>Teléfono</b>, <b>Celular</b> o <b>WhatsApp</b>); nombre, correo, empresa y etiquetas se importan si existen.",
       "uploadDropzone": "Haz clic para elegir un archivo CSV",
       "uploadHint": "En Excel: Archivo › Guardar como › CSV",
-      "rowsReady": "{count} fila lista",
+      "rowsReady": "{count, plural, =1 {# listo} other {# listos}}",
+      "rowsInvalid": "{count, plural, other {# con teléfono inválido}}",
       "rowsReady_plural": "{count} filas listas",
       "preview": "Vista previa · primeras {count}",
       "previewTags": "{tags} etiqueta · {contacts} contacto",
@@ -740,7 +741,6 @@
       "countryLabel": "Números sin +",
       "countryNone": "Exigir + y código de país",
       "invalidPhoneCell": "Sin código de país o de área",
-      "previewInvalid": "{count, plural, =1 {# número no se reconoció y se omitirá. Revisa el país.} other {# números no se reconocieron y se omitirán. Revisa el país.}}",
       "downloadSample": "Descargar plantilla",
       "sampleCsv": "nombre;telefono;email;empresa;tags\r\nAna López;+34612345678;ana@ejemplo.com;ACME;Cliente, VIP\r\n",
       "sampleFileName": "plantilla-contactos.csv"

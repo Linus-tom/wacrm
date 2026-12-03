@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import {
@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import {
+  ChevronDown,
   Upload,
   FileText,
   Loader2,
@@ -458,7 +459,9 @@ export function ImportModal({
     const digits = toInternationalPhone(raw, country);
     return digits ? formatPhoneDisplay(`+${digits}`) : null;
   };
-  const unreadable = parsedRows.filter((row) => !readPhone(row.phone)).length;
+  // Counts, tags and the button only consider rows that will be imported.
+  const usableRows = parsedRows.filter((row) => readPhone(row.phone));
+  const unreadable = parsedRows.length - usableRows.length;
   const regionNames = new Intl.DisplayNames([locale], { type: 'region' });
   const countryItems = [
     ...PHONE_COUNTRIES.map((c) => ({
@@ -487,16 +490,16 @@ export function ImportModal({
   const previewHasCompany =
     hasCompanyColumn && preview.some((row) => row.company?.trim());
 
-  const tagStats = useMemo(() => {
+  const tagStats = (() => {
     const names = new Set<string>();
     let rowsWithTags = 0;
-    for (const row of parsedRows) {
+    for (const row of usableRows) {
       if (row.tagNames.length === 0) continue;
       rowsWithTags++;
       for (const name of row.tagNames) names.add(name.trim().toLowerCase());
     }
     return { unique: names.size, rowsWithTags };
-  }, [parsedRows]);
+  })();
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -545,9 +548,15 @@ export function ImportModal({
                 >
                   {truncateFilename(file.name)}
                 </p>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {t('rowsReady', { count: parsedRows.length })}
-                </span>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  {t('rowsReady', { count: usableRows.length })}
+                  {unreadable > 0 && (
+                    <span className="text-destructive" title={t('invalidPhoneCell')}>
+                      {' · '}
+                      {t('rowsInvalid', { count: unreadable })}
+                    </span>
+                  )}
+                </p>
               </>
             ) : (
               <>
@@ -609,7 +618,54 @@ export function ImportModal({
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-border ring-1 ring-border/50">
+              {/* Narrow screens: phone and name in view, the rest on tap. */}
+              <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border sm:hidden">
+                {preview.map((row, i) => {
+                  const shown = readPhone(row.phone);
+                  const extra = [row.email, row.company].filter(Boolean);
+                  const hasMore = extra.length > 0 || row.tagNames.length > 0;
+                  return (
+                    <li key={i} className="bg-popover/40 text-xs">
+                      <details className="group">
+                        <summary
+                          className={cn(
+                            'flex list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden',
+                            hasMore && 'cursor-pointer',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'shrink-0 font-mono',
+                              shown ? 'text-muted-foreground' : 'text-destructive',
+                            )}
+                            title={shown ? undefined : t('invalidPhoneCell')}
+                          >
+                            {shown ?? (row.phone || '—')}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-popover-foreground">
+                            {row.name || '—'}
+                          </span>
+                          {hasMore && (
+                            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                          )}
+                        </summary>
+                        {hasMore && (
+                          <div className="space-y-1.5 px-3 pb-2.5 text-muted-foreground">
+                            {extra.map((v) => (
+                              <p key={v} className="break-all">{v}</p>
+                            ))}
+                            {row.tagNames.length > 0 && (
+                              <ImportPreviewTags tagNames={row.tagNames} tagColorByKey={tagColorByKey} />
+                            )}
+                          </div>
+                        )}
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="hidden overflow-hidden rounded-xl border border-border ring-1 ring-border/50 sm:block">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[32rem] text-xs">
                     <thead>
@@ -695,12 +751,6 @@ export function ImportModal({
                 </p>
               )}
 
-              {unreadable > 0 && (
-                <p className="flex items-start gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
-                  <AlertTriangle className="mt-px size-3.5 shrink-0" />
-                  {t('previewInvalid', { count: unreadable })}
-                </p>
-              )}
             </div>
           )}
 
@@ -715,20 +765,20 @@ export function ImportModal({
                   </div>
                 )}
                 {result.tagsAssigned > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-cyan-400">
+                  <div className="flex items-center gap-1.5 text-sm text-cyan-700 dark:text-cyan-400">
                     <CheckCircle className="size-4 shrink-0" />
                     {t('resultTags', { count: result.tagsAssigned })}
                   </div>
                 )}
                 {result.skipped > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-amber-400">
+                  <div className="flex items-center gap-1.5 text-sm text-amber-800 dark:text-amber-400">
                     <AlertTriangle className="size-4 shrink-0" />
                     {t('resultSkipped', { count: result.skipped })}
                   </div>
                 )}
                 {result.invalidPhone > 0 && (
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-sm text-amber-400">
+                    <div className="flex items-center gap-1.5 text-sm text-amber-800 dark:text-amber-400">
                       <AlertTriangle className="size-4 shrink-0" />
                       {t('resultInvalidPhone', { count: result.invalidPhone })}
                     </div>
@@ -738,7 +788,7 @@ export function ImportModal({
                   </div>
                 )}
                 {result.failed > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-red-400">
+                  <div className="flex items-center gap-1.5 text-sm text-red-700 dark:text-red-400">
                     <XCircle className="size-4 shrink-0" />
                     {t('resultFailed', { count: result.failed })}
                   </div>
@@ -781,12 +831,12 @@ export function ImportModal({
           {!result && (
             <Button
               type="button"
-              disabled={parsedRows.length - unreadable === 0 || importing}
+              disabled={usableRows.length === 0 || importing}
               onClick={handleImport}
               className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {importing && <Loader2 className="size-4 animate-spin" />}
-              {t('importBtn', { count: parsedRows.length - unreadable })}
+              {t('importBtn', { count: usableRows.length })}
             </Button>
           )}
         </DialogFooter>

@@ -49,7 +49,7 @@ describe('Portuguese messages in their UI context', () => {
   );
 
   it.each([
-    ['rowsReady', '1 linha pronta', '2 linhas prontas'],
+    ['rowsReady', '1 pronto', '2 prontos'],
     ['moreRows', '+ 1 linha não exibida', '+ 2 linhas não exibidas'],
     ['resultTags', '1 tag atribuída', '2 tags atribuídas'],
     ['resultInvalidPhone', '1 telefone inválido', '2 telefones inválidos'],

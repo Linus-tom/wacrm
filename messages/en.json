@@ -689,7 +689,8 @@
       "desc": "Upload a CSV from Excel, Google Contacts or another tool. Only a phone column is required (<b>phone</b>, <b>mobile</b> or <b>WhatsApp</b>); name, email, company and tags are imported when present.",
       "uploadDropzone": "Click to choose a CSV file",
       "uploadHint": "In Excel: File › Save as › CSV",
-      "rowsReady": "{count} row ready",
+      "rowsReady": "{count, plural, =1 {# ready} other {# ready}}",
+      "rowsInvalid": "{count, plural, other {# with an invalid phone}}",
       "rowsReady_plural": "{count} rows ready",
       "preview": "Preview · first {count}",
       "previewTags": "{tags} tag · {contacts} contact",
@@ -740,7 +741,6 @@
       "countryLabel": "Numbers without +",
       "countryNone": "Require + and country code",
       "invalidPhoneCell": "No country or area code",
-      "previewInvalid": "{count, plural, =1 {# number was not recognized and will be skipped. Check the country.} other {# numbers were not recognized and will be skipped. Check the country.}}",
       "downloadSample": "Download template",
       "sampleCsv": "name,phone,email,company,tags\r\nAlice Smith,+14155550123,alice@example.com,ACME,\"Customer, VIP\"\r\n",
       "sampleFileName": "contacts-template.csv"

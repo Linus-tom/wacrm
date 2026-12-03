@@ -689,7 +689,8 @@
       "desc": "Envie um CSV do Excel, do Google Contatos ou de outro sistema. Só a coluna de telefone é obrigatória (<b>Telefone</b>, <b>Celular</b> ou <b>WhatsApp</b>); nome, e-mail, empresa e tags entram se existirem.",
       "uploadDropzone": "Clique para escolher um arquivo CSV",
       "uploadHint": "No Excel: Arquivo › Salvar como › CSV",
-      "rowsReady": "{count, plural, =1 {# linha pronta} other {# linhas prontas}}",
+      "rowsReady": "{count, plural, =1 {# pronto} other {# prontos}}",
+      "rowsInvalid": "{count, plural, other {# com telefone inválido}}",
       "rowsReady_plural": "{count} linhas prontas",
       "preview": "Pré-visualização · primeiras {count}",
       "previewTags": "{tags, plural, =1 {# tag} other {# tags}} · {contacts, plural, =1 {# contato} other {# contatos}}",
@@ -740,7 +741,6 @@
       "countryLabel": "Números sem +",
       "countryNone": "Exigir + e código do país",
       "invalidPhoneCell": "Número sem DDD ou código do país",
-      "previewInvalid": "{count, plural, =1 {# número não foi reconhecido e será ignorado. Confira o DDD ou o país.} other {# números não foram reconhecidos e serão ignorados. Confira o DDD ou o país.}}",
       "downloadSample": "Baixar modelo",
       "sampleCsv": "nome;telefone;email;empresa;tags\r\nMaria Souza;(64) 99275-4255;maria@exemplo.com;Barbearia Central;Cliente, VIP\r\n",
       "sampleFileName": "modelo-contatos.csv"
