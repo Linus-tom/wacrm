@@ -26,7 +26,8 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { useWhatsAppProvider } from '@/hooks/use-whatsapp-provider'; // AG LABS
 import { useEvolutionCopy } from '@/hooks/use-evolution-copy'; // AG LABS
-import { TemplatePreview } from './template-preview'; // AG LABS
+import { TemplatePreview, WhatsAppText } from './template-preview'; // AG LABS
+import { isOnMeta } from '@/lib/whatsapp/evolution/template-text'; // AG LABS
 import { templateNameFromInput } from '@/lib/whatsapp/template-name'; // AG LABS
 import { fetchAccountTemplates } from '@/lib/settings/account-catalog';
 import { canEditTemplateCategory } from '@/lib/whatsapp/template-category-edit';
@@ -624,7 +625,7 @@ export function TemplateManager() {
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2">
-                      {template.body_text}
+                      <WhatsAppText text={template.body_text} />
                     </p>
                     {template.footer_text && (
                       <p className="text-xs text-muted-foreground italic">
@@ -673,12 +674,12 @@ export function TemplateManager() {
                       onClick={() => setTemplateToDelete(template)}
                       disabled={deletingId === template.id}
                       aria-label={
-                        template.meta_template_id
+                        isOnMeta(template)
                           ? t('deleteMetaLocallyAria')
                           : t('deleteLocallyAria')
                       }
                       title={
-                        template.meta_template_id
+                        isOnMeta(template)
                           ? t('deleteMetaLocallyTitle')
                           : t('deleteLocallyTitle')
                       }
@@ -1198,7 +1199,7 @@ export function TemplateManager() {
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">{t('deleteDialogTitle')}</DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              {templateToDelete?.meta_template_id
+              {templateToDelete && isOnMeta(templateToDelete)
                 ? t('deleteMetaDesc', { name: templateToDelete.name })
                 : t('deleteLocalDesc', { name: templateToDelete?.name || '' })}
             </DialogDescription>

@@ -12,9 +12,9 @@ import {
   evolutionSendText,
   type EvolutionSendResult,
 } from './send';
-import { templateAsText } from './template-text';
+import { LOCAL_TEMPLATE_ID_PREFIX, templateAsText } from './template-text';
 
-export { templateAsText };
+export { LOCAL_TEMPLATE_ID_PREFIX, templateAsText };
 
 export class EvolutionTemplateNotFoundError extends Error {
   constructor(name: string) {
@@ -57,12 +57,6 @@ export async function evolutionSendTemplate(
   return evolutionSendText({ ...base, text }, client);
 }
 
-/**
- * Templates saved on an Evolution account never go to Meta: they are
- * approved on save and carry a local id in `meta_template_id`, so edit
- * and delete skip the Meta calls.
- */
-export const LOCAL_TEMPLATE_ID_PREFIX = 'evo-';
 
 export function localTemplateId(): string {
   return `${LOCAL_TEMPLATE_ID_PREFIX}${crypto.randomUUID()}`;

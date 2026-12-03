@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { templateAsText } from './template-text';
+import { isOnMeta, templateAsText } from './template-text';
 
 // AG LABS: the template editor's preview and the Evolution sender share
 // this function, so what the preview shows is what the customer gets.
@@ -24,3 +24,12 @@ describe('templateAsText', () => {
     );
   });
 });
+
+describe('isOnMeta', () => {
+  it('tells Meta templates from ones saved only in the CRM', () => {
+    expect(isOnMeta({ meta_template_id: '123456789' })).toBe(true);
+    expect(isOnMeta({ meta_template_id: 'evo-3f2a' })).toBe(false);
+    expect(isOnMeta({ meta_template_id: null })).toBe(false);
+  });
+});
+

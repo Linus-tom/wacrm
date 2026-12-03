@@ -92,3 +92,15 @@ export function templateAsText(
     .filter(Boolean)
     .join('\n\n');
 }
+
+/**
+ * Templates saved on an Evolution account never go to Meta: they are
+ * approved on save and carry a local id in `meta_template_id`, so edit
+ * and delete skip the Meta calls.
+ */
+export const LOCAL_TEMPLATE_ID_PREFIX = 'evo-';
+
+/** True when the template exists on Meta (not only in this CRM). */
+export function isOnMeta(template: { meta_template_id?: string | null }): boolean {
+  return !!template.meta_template_id && !template.meta_template_id.startsWith(LOCAL_TEMPLATE_ID_PREFIX);
+}
