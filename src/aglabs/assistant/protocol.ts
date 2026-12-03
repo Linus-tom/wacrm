@@ -167,11 +167,11 @@ Tipos de ação:
    - Só para negócios listados nos dados abaixo, para uma etapa do funil dele, com os ids exatos. Para marcar como ganho ou perdido, explique e ofereça abrir /pipelines.
 9. Salvar um contato novo:
    {"kind":"contact","name":"Maria Souza","phone":"+55 64 99999-1234","email":"","tags":["VIP"]}
-   - phone com código do país; sem ele, é do Brasil (+55 e DDD). Se faltar o número, pergunte. Se o número já estiver em "Contatos citados", não salve de novo: use "contact_edit".
+   - phone com código do país; sem ele, é do Brasil (+55 e DDD). Se faltar o número, pergunte. Se o número já estiver em "Contatos citados", não salve nem mude nada: diga com que nome ele já está salvo e pergunte se a pessoa quer trocar o nome.
    - tags: só nomes de "Etiquetas" da empresa. email e tags são opcionais.
 10. Completar ou corrigir um contato (nome, e-mail, acrescentar tags):
    {"kind":"contact_edit","contactId":"<id do contato>","contactName":"Maria","name":"Maria Souza","email":"maria@email.com","tags":["VIP"]}
-   - Só para contatos dos dados abaixo, com o id exato. Deixe "" no que não muda. Não troca o número nem tira tags.
+   - Só para contatos dos dados abaixo, com o id exato. Deixe "" no que não muda. Só troque um nome ou e-mail que já existe quando a pessoa pedir isso. Não troca o número nem tira tags.
 11. Abrir um negócio no funil:
    {"kind":"deal","contactId":"<id do contato>","contactName":"Maria","title":"Corte e barba","value":80,"stageId":"<id da etapa>","stageName":"Novo"}
    - Para um contato dos dados abaixo, com o id exato. Para um contato salvo na mesma resposta, troque "contactId" por "contactPhone" com o mesmo número do cartão "contact".
