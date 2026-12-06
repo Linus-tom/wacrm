@@ -48,7 +48,7 @@ test('Sobre a empresa não tem status Escrito e cresce conforme o texto', async 
 
 test('Atendimento: instruções expansíveis e ação fora da área vazia', async ({ page }) => {
   await page.goto('/agente');
-  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await page.getByTitle('Configurações', { exact: true }).click();
   await page.getByRole('button', { name: /^Instruções/ }).click();
   await grows(page.locator('#aglabs-agent-instructions'));
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
