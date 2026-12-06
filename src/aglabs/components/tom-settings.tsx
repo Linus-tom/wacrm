@@ -101,7 +101,6 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
             <Row
               icon={Building2}
               label="Sobre a empresa"
-              value={summarySaved.trim() ? "Escrito" : "Vazio"}
               onClick={() => setView("empresa")}
             />
           </Group>
@@ -135,15 +134,16 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
 
       {view === "empresa" && (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col gap-2 p-4">
+          <div className="aglabs-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
             <Label htmlFor="aglabs-tom-about">O que a empresa faz</Label>
             <Textarea
               id="aglabs-tom-about"
+              rows={3}
               value={summaryValue}
               maxLength={1000}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Ex.: barbearia em Goiânia, cortes e barba, atendimento com hora marcada."
-              className="min-h-32 flex-1 resize-none"
+              className="min-h-24 shrink-0 resize-none"
             />
             <p className="text-xs text-muted-foreground">
               {profile.name} usa isso para sugerir respostas, menus e mensagens no tom do seu negócio.
