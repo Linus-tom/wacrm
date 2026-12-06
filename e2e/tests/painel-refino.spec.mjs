@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('aglabs-ui-mode', 'assistente'));
   await page.route('**/api/ai/config', route => route.fulfill({ json: {
     configured: true, has_key: true, provider: 'chatgpt', model: 'gpt-5.6-luna',
-    system_prompt: '', auto_reply_enabled: false,
+    system_prompt: 'Empresa de teste. Atendimento cordial.', auto_reply_enabled: false,
   } }));
   await page.route('**/api/aglabs/ai/chatgpt', route => route.fulfill({ json: {
     connected: true, email: null, model: 'gpt-5.6-luna',
