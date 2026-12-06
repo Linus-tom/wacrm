@@ -248,8 +248,8 @@ export function AiConnect({
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium break-words text-foreground">
               {PROVIDER_NAMES[provider]}
-              {chat?.email ? ` · ${chat.email}` : ""}
             </p>
+            {chat?.email && <p className="break-all text-xs text-muted-foreground">{chat.email}</p>}
             {provider !== "chatgpt" && <p className="text-xs text-muted-foreground">Modelo {config.model}</p>}
           </div>
         </div>
@@ -258,7 +258,7 @@ export function AiConnect({
             <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Modelo">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent side="bottom" align="start" alignItemWithTrigger={false} collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }} className="max-h-64">
+            <SelectContent side="bottom" align="start" alignItemWithTrigger={false} collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }} className="max-h-[min(16rem,var(--available-height))]">
               {(chat.models.includes(chat.model) ? chat.models : [chat.model, ...chat.models]).map((m) => (
                 <SelectItem key={m} value={m}>
                   {m}
