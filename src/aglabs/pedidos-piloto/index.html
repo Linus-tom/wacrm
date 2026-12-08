@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pedidos • Tom CRM</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="panel.css" />
+    <link rel="stylesheet" href="tom-theme.css" />
+    <script src="fixture.js" defer></script>
+    <script src="panel.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="logo.svg" alt="Tom CRM" width="102" height="68" />
+        <div>
+          <span>Organização de pedidos</span>
+        </div>
+      </div>
+      <div class="account-actions"><span class="demo-label">Prévia · dados fictícios</span><button id="settings" class="secondary" hidden>Configurações</button></div>
+    </header>
+    <main>
+      <section id="preview-error" class="login-panel" hidden role="alert">
+        <h1>Prévia indisponível</h1>
+        <p class="muted">Abra Pedidos novamente pelo menu do Tom CRM.</p>
+      </section>
+      <section id="workspace" hidden>
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">ATENDIMENTO</p>
+            <h1>Pedidos</h1>
+          </div>
+          <button id="history-open" class="secondary history-open" type="button" aria-haspopup="dialog">Histórico de hoje <span id="history-count" class="history-count"></span></button>
+        </div>
+        <section id="human-paused" class="human-paused" hidden aria-live="polite">
+          <div class="human-head"><h2 id="human-title">Atendimento humano em andamento</h2><span id="human-count" class="muted"></span><p class="muted" id="human-hint">Agente pausado para estes clientes. Volta automaticamente 60 min depois da última resposta da equipe.</p></div>
+          <div id="human-list" class="sticker-grid"></div>
+        </section>
+        <dialog id="human-dialog" class="order-action-dialog human-dialog" aria-labelledby="human-dialog-title">
+          <p id="human-dialog-tag" class="sticker-tag"></p>
+          <h2 id="human-dialog-title"></h2>
+          <div id="human-dialog-body"></div>
+          <form method="dialog"><button value="close" class="secondary" type="submit">Fechar</button><button id="human-dialog-resume" type="button">Retomar IA</button></form>
+        </dialog>
+        <dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
+          <div class="dialog-toolbar"><h2 id="history-title">Histórico de hoje</h2><form method="dialog"><button id="history-close" class="secondary" type="submit" aria-label="Fechar histórico">Fechar ×</button></form></div>
+          <div id="history-list"></div><button id="history-more" class="secondary" hidden>Mais pedidos</button>
+        </dialog>
+        <div class="toolbar">
+          <label for="status-filter">Etapa</label
+          ><select id="status-filter">
+            <option value="">Todas as etapas</option>
+            <option value="recebido">Novos</option>
+            <option value="confirmado">Agendados</option>
+            <option value="em_producao">Em produção</option>
+            <option value="pronto">Prontos / em entrega</option>
+            <option value="cancelado">Cancelados</option></select
+          ><span id="list-info" class="muted"></span>
+        </div>
+        <div class="panel-layout">
+          <section class="queue" aria-label="Fila de pedidos">
+            <div id="order-list"></div>
+            <button id="load-more" class="secondary" hidden>
+              Carregar mais pedidos
+            </button>
+          </section>
+        </div>
+      </section>
+      <dialog id="settings-dialog" aria-labelledby="settings-title">
+        <div class="dialog-toolbar"><h2 id="settings-title">Configurações</h2><button id="close-settings" class="secondary" type="button" aria-label="Fechar configurações">Fechar ×</button></div>
+        <button id="settings-back" class="secondary" type="button" hidden>Voltar</button>
+        <div id="settings-menu"><button id="open-reports" type="button">Relatórios</button><button id="open-notices" type="button">Avisos</button></div>
+        <section id="notices-view" hidden><p id="notices-feedback" role="status" aria-live="polite"></p><div id="notices-list"></div></section>
+        <section id="reports-view" hidden>
+          <form id="report-form" action="index.html" method="get" target="_blank" rel="noopener">
+            <label for="report-kind">Período</label><select id="report-kind" name="kind"><option value="daily">Diário</option><option value="monthly">Mensal</option></select>
+            <label for="report-period">Dia</label><input id="report-period" name="period" type="date" required min="2000-01-01" max="2100-12-31">
+            <button type="submit">Ver relatório</button>
+          </form>
+        </section>
+      </dialog>
+      <p id="feedback" role="status" aria-live="polite"></p>
+    </main>
+
+  </body>
+</html>

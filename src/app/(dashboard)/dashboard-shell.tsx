@@ -21,7 +21,9 @@ import { EvolutionConnectionHealthAlert } from "@/components/settings/evolution/
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
-function DashboardShellInner({ children }: { children: React.ReactNode }) {
+type DashboardShellProps = { children: React.ReactNode; showPedidosPiloto?: boolean };
+
+function DashboardShellInner({ children, showPedidosPiloto }: DashboardShellProps) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname(); // AG LABS
@@ -67,9 +69,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <BrowserNotificationsListener />
       {/* AG LABS: Modo Assistente has its own sidebar; Avançado keeps upstream's. */}
       {uiMode === "assistente" ? (
-        <AssistenteSidebar open={sidebarOpen} onClose={closeSidebar} />
+        <AssistenteSidebar showPedidosPiloto={showPedidosPiloto} open={sidebarOpen} onClose={closeSidebar} />
       ) : (
-        <Sidebar open={sidebarOpen} onClose={closeSidebar} />
+        <Sidebar showPedidosPiloto={showPedidosPiloto} open={sidebarOpen} onClose={closeSidebar} />
       )}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden" inert={sidebarOpen}>
         <Header onOpenSidebar={() => setSidebarOpen(true)} sidebarOpen={sidebarOpen} />
@@ -86,19 +88,20 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({ children, showPedidosPiloto }: DashboardShellProps) {
   return (
-    <AuthProvider>
-      <Suspense>
+    <Suspense>
+      {/* Keep auth initialization in the same streamed boundary as the shell. */}
+      <AuthProvider>
         <AssistantProvider>
-        <AssistantChatProvider>
-        <UiModeProvider>
-          <DashboardShellInner>{children}</DashboardShellInner>
-          <OnboardingGate />
-        </UiModeProvider>
-        </AssistantChatProvider>
+          <AssistantChatProvider>
+            <UiModeProvider>
+              <DashboardShellInner showPedidosPiloto={showPedidosPiloto}>{children}</DashboardShellInner>
+              <OnboardingGate />
+            </UiModeProvider>
+          </AssistantChatProvider>
         </AssistantProvider>
-      </Suspense>
-    </AuthProvider>
+      </AuthProvider>
+    </Suspense>
   );
 }

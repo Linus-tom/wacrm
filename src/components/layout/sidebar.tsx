@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  Package,
   Radio,
   Settings,
   Shield,
@@ -100,6 +101,8 @@ const navItems: NavItem[] = [
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
 ];
 
+const pedidosPilotoNav: NavItem = { href: PEDIDOS_PILOTO_PAGE, labelKey: "orders", icon: Package };
+
 const bottomNavItems = [
   { href: "/settings", labelKey: "settings", icon: Settings },
 ];
@@ -107,6 +110,7 @@ const bottomNavItems = [
 interface SidebarProps {
   /** Controlled on mobile by the Header's hamburger button. Ignored on lg+. */
   open?: boolean;
+  showPedidosPiloto?: boolean;
   onClose?: () => void;
 }
 
@@ -116,13 +120,17 @@ import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { Wordmark } from "@/aglabs/components/wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
 import { isRouteWithin } from "@/aglabs/nav";
+import { PEDIDOS_PILOTO_PAGE } from "@/aglabs/pedidos-piloto/paths";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 
-export function Sidebar({ open = false, onClose }: SidebarProps) {
+export function Sidebar({ open = false, onClose, showPedidosPiloto = false }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
   const closeButton = useMobileSidebar(open, onClose);
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
+  const visibleNav = showPedidosPiloto
+    ? navItems.flatMap((item) => item.href === "/inbox" ? [item, pedidosPilotoNav] : [item])
+    : navItems;
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
   // Only surface the account-name strip when it actually carries
@@ -189,7 +197,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {visibleNav.map((item) => {
               const isActive =
                 isRouteWithin(pathname, item.href);
 

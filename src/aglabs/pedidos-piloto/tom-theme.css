@@ -1,0 +1,86 @@
+/* In the CRM, fixture.js mirrors the active palette into this isolated preview.
+   These defaults are only for the standalone visual preview. Keep geometry in panel.css. */
+:root {
+  color-scheme: light;
+  --paper: var(--tom-background, oklch(0.99 0.002 260));
+  --surface: var(--tom-card, white);
+  --ink: var(--tom-foreground, oklch(0.21 0.01 260));
+  --muted: var(--tom-muted-foreground, oklch(0.52 0.015 260));
+  --line: var(--tom-border, oklch(0.922 0.004 260));
+  --green: var(--tom-primary, oklch(0.53 0.25 274));
+  --on-primary: var(--tom-primary-foreground, oklch(0.985 0 0));
+  --plum: color-mix(in srgb, var(--green) 42%, var(--ink));
+  --accent-soft: var(--tom-primary-soft, color-mix(in srgb, var(--green) 12%, transparent));
+  --accent-edge: color-mix(in srgb, var(--green) 34%, var(--line));
+  --control-hover: var(--tom-accent, color-mix(in srgb, var(--ink) 6%, var(--surface)));
+  --success: var(--tom-status-good, #0b7f0b);
+  --warning: var(--tom-status-warning, #946100);
+  --delivery: #318ab2;
+  --sticker-ink: #242b25;
+}
+:root[data-mode="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) {
+    color-scheme: dark;
+    --paper: oklch(0.13 0.01 260);
+    --surface: oklch(0.18 0.01 260);
+    --ink: oklch(0.985 0 0);
+    --muted: oklch(0.65 0.01 260);
+    --line: oklch(0.28 0.01 260);
+    --success: #0ca30c;
+    --warning: #fab219;
+  }
+}
+body { font-family: Geist, system-ui, sans-serif; }
+.brand img { width: clamp(68px, 12vw, 108px); height: auto; }
+.demo-label { align-self: center; font-size: 12px; color: var(--muted); }
+input, select, textarea { border-color: var(--tom-input, var(--line)); }
+button { color: var(--on-primary); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline-color: var(--tom-ring, var(--green));
+}
+button:not(.secondary):not(.sticker-resume):not(.sticker-open):not(.order-open):not(.history-row):not([class*="tone-"]):not(:disabled):hover {
+  background: var(--tom-primary-hover, var(--green));
+}
+.secondary:hover, .card-print:hover, #print-order:hover, .card-link:hover { background: var(--control-hover); }
+.badge:not(.review-badge), .history-count { background: var(--accent-soft); color: var(--plum); }
+.eyebrow, .review-link, .order-navigation a { color: var(--plum); }
+.order-card.order-card--agent {
+  background: color-mix(in srgb, var(--green) 7%, var(--surface));
+  border-color: var(--accent-edge);
+}
+:is(.card-action, .primary-action, button).tone-accept {
+  background: var(--green); border-color: var(--green); color: var(--on-primary);
+}
+:is(.card-action, .primary-action, button).tone-accept:hover {
+  background: var(--tom-primary-hover, var(--green));
+}
+:is(.card-action, .primary-action).tone-ready { --action-tone: var(--green); }
+:is(.card-action, .primary-action).tone-out { --action-tone: var(--delivery); }
+:is(.card-action, .primary-action).tone-done { --action-tone: var(--success); }
+:is(.card-action, .primary-action).tone-change { --action-tone: var(--warning); }
+:is(.card-action, .primary-action):is(.tone-ready, .tone-out, .tone-done, .tone-change) {
+  background: color-mix(in srgb, var(--action-tone) 13%, var(--surface));
+  border-color: color-mix(in srgb, var(--action-tone) 37%, var(--line));
+  color: color-mix(in srgb, var(--action-tone) 36%, var(--ink));
+}
+:is(.card-action, .primary-action):is(.tone-ready, .tone-out, .tone-done, .tone-change):hover {
+  background: color-mix(in srgb, var(--action-tone) 20%, var(--surface));
+}
+/* The note itself conveys status, independently of the chosen accent. */
+.sticker-human { border-top-color: #408358; }
+.sticker-open { color: var(--sticker-ink); }
+.sticker-open:focus-visible { outline-color: var(--sticker-ink); }
+.sticker-time { color: #465060; }
+.sticker-resume {
+  background: color-mix(in srgb, var(--green) 12%, white);
+  border-color: color-mix(in srgb, var(--green) 34%, white);
+  color: color-mix(in srgb, var(--green) 34%, var(--sticker-ink));
+}
+.sticker-resume:not(:disabled):hover {
+  background: color-mix(in srgb, var(--green) 20%, white);
+}
+.human-dialog p.human-dialog-subject, .card-review-dialog p.card-review-note {
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  color: var(--ink);
+}

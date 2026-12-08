@@ -1,0 +1,5 @@
+# Prévia interna de Pedidos
+
+Prévia do painel operacional com a marca Tom CRM. Mostra a estrutura, os avisos de atendimento humano, a ordenação e as etapas do fluxo de pedidos. `tom-theme.css` acompanha o acento e o modo claro/escuro do CRM sem mudar as cores de status dos stickers; a rota usa o SVG oficial do Tom CRM que já está em `public/brand/`.
+
+A rota `/pedidos-piloto`, a aba e o endpoint de assets usam a mesma regra no servidor: somente desenvolvimento, `TOMCRM_PEDIDOS_PILOTO=1`, UUID da empresa em `TOMCRM_PEDIDOS_PILOTO_ACCOUNTS` (lista separada por vírgulas) e sessão com perfil operador, administrador ou proprietário. Sem empresas autorizadas, a prévia não aparece. O CRM é o único login; não há senha do painel ou cadastro paralelo. A lista é configuração interna de homologação, não contratação de plano. Use somente empresas de teste. `fixture.js` usa somente exemplos em memória. Sem dados, credenciais, backend ou integração de cliente. Ações de escrita são bloqueadas nesta prévia; integrações e componentes definitivos ficam para depois da aprovação do visual.

@@ -10,7 +10,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LogOut, PanelLeft, Settings, User, X } from "lucide-react";
+import { LogOut, Package, PanelLeft, Settings, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -30,6 +30,7 @@ import { RailTip } from "./rail-tip";
 import { Wordmark } from "./wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
+import { PEDIDOS_PILOTO_PAGE } from "@/aglabs/pedidos-piloto/paths";
 
 const COLLAPSED_KEY = "aglabs-sidebar-collapsed";
 const COLLAPSED_EVENT = "aglabs-sidebar-change";
@@ -68,7 +69,7 @@ export function useSidebarCollapsed(): [boolean, () => void] {
 const ITEM = "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2";
 const ITEM_RAIL = "lg:mx-auto lg:size-10 lg:justify-center lg:gap-0 lg:p-0";
 
-export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
+export function AssistenteSidebar({ open = false, onClose, showPedidosPiloto = false }: { open?: boolean; onClose?: () => void; showPedidosPiloto?: boolean }) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
   const closeButton = useMobileSidebar(open, onClose);
@@ -177,7 +178,11 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
           </div>
 
           <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 aglabs-scroll">
-            <ul className="flex flex-col gap-1">{ASSISTENTE_NAV.map(navLink)}</ul>
+            <ul className="flex flex-col gap-1">{ASSISTENTE_NAV.flatMap((item) =>
+                showPedidosPiloto && item.href === "/inbox"
+                  ? [navLink(item), navLink({ href: PEDIDOS_PILOTO_PAGE, label: "Pedidos", icon: Package })]
+                  : [navLink(item)]
+              )}</ul>
             <ul className="mt-1 flex flex-col gap-1">{ASSISTENTE_BOTTOM_NAV.map(navLink)}</ul>
           </nav>
 
