@@ -1,5 +1,20 @@
 # Prévia interna de Pedidos
 
-Prévia do painel operacional com a marca Tom CRM. Mostra a estrutura, os avisos de atendimento humano, a ordenação e as etapas do fluxo de pedidos. `tom-theme.css` acompanha o acento e o modo claro/escuro do CRM sem mudar as cores de status dos stickers; a rota usa o SVG oficial do Tom CRM que já está em `public/brand/`.
+A prévia preserva a organização visual do painel operacional e acompanha o tema do Tom CRM. A rota `/pedidos-piloto`, a aba e os arquivos do painel compartilham a mesma regra: sessão do Tom CRM, perfil operador ou superior e concessão `orders` na tabela `aglabs_account_modules`. A prévia também exige `NODE_ENV=development` e `TOMCRM_PEDIDOS_PILOTO=1`; nunca abre em produção. Nenhum plano ou cadastro novo recebe a concessão automaticamente.
 
-A rota `/pedidos-piloto`, a aba e o endpoint de assets usam a mesma regra no servidor: somente desenvolvimento, `TOMCRM_PEDIDOS_PILOTO=1`, UUID da empresa em `TOMCRM_PEDIDOS_PILOTO_ACCOUNTS` (lista separada por vírgulas) e sessão com perfil operador, administrador ou proprietário. Sem empresas autorizadas, a prévia não aparece. O CRM é o único login; não há senha do painel ou cadastro paralelo. A lista é configuração interna de homologação, não contratação de plano. Use somente empresas de teste. `fixture.js` usa somente exemplos em memória. Sem dados, credenciais, backend ou integração de cliente. Ações de escrita são bloqueadas nesta prévia; integrações e componentes definitivos ficam para depois da aprovação do visual.
+Em um banco **isolado**, provisionar a empresa fictícia como operador do banco (não como dono da conta no CRM):
+
+```sql
+INSERT INTO public.aglabs_account_modules (account_id, module_key)
+VALUES ('<uuid-da-empresa-fictícia>', 'orders') ON CONFLICT DO NOTHING;
+```
+
+Remover essa linha revoga a concessão. Na próxima recarga a aba some; a página e os arquivos voltam a negar acesso sem reiniciar a aplicação. A concessão nunca é transferida por convite para outra empresa. A página usa somente pedidos fictícios em memória e bloqueia ações de escrita.
+
+## Handoff de homologação
+
+O contrato interno `aglabs_record_agent_handoff(account, conversation, recipient, event)` usa uma conversa do próprio CRM e grava um aviso para um operador da empresa habilitada. O UUID do evento é estável nas repetições; apenas a primeira chamada válida cria notificação enquanto a notificação original existir. A função não recebe número nem conteúdo de mensagem e não atribui conversa ou dispara WhatsApp. Pode ser chamada por `service_role`, não pela UI de clientes. Não há webhook ou integração com a Jasmim nesta etapa.
+
+Para testar, use contas, operadores, conversas e eventos fictícios. A notificação leva à conversa real **do ambiente de teste**; os stickers e pedidos da prévia continuam fictícios. A leitura de pedidos e a projeção dos estados de handoff para stickers são etapas posteriores.
+
+Verificação do contrato: depois de aplicar as migrações **no banco local**, rode `supabase test db --local supabase/tests/aglabs_pedidos.test.sql`. A suíte cria e reverte as empresas e eventos fictícios em uma transação.

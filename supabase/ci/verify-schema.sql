@@ -177,6 +177,22 @@ BEGIN
     RAISE EXCEPTION 'unexpected AG LABS reporting or refresh function grants';
   END IF;
 
+  -- AG LABS: module grants are not mutable by customers. Handoff ingestion
+  -- is a service-only operation and retries are covered by a unique index.
+  IF NOT EXISTS (SELECT 1 FROM pg_class
+                 WHERE oid = to_regclass('public.aglabs_account_modules') AND relrowsecurity)
+     OR has_table_privilege('authenticated', 'public.aglabs_account_modules', 'INSERT, UPDATE, DELETE')
+     OR has_table_privilege('anon', 'public.aglabs_account_modules', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.aglabs_account_modules', 'SELECT') THEN
+    RAISE EXCEPTION 'account modules must be tenant-scoped read-only grants';
+  END IF;
+  IF to_regclass('public.notifications_handoff_event_idx') IS NULL
+     OR has_function_privilege('anon', 'public.aglabs_record_agent_handoff(uuid,uuid,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.aglabs_record_agent_handoff(uuid,uuid,uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.aglabs_record_agent_handoff(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'handoff ingestion must be deduplicated and service-only';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;
