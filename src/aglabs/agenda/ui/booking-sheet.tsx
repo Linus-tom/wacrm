@@ -6,6 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const durationLabel = (m: number) =>
+  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+import {
   Sheet,
   SheetClose,
   SheetContent,
@@ -325,20 +335,24 @@ export function BookingSheet({
                   />
                 </label>
               </div>
-              <label className="flex flex-col gap-1.5 text-sm font-medium">
-                Duração
-                <select
-                  className="bg-background h-9 rounded-md border px-2"
-                  value={form.duration}
-                  onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })}
+              <div className="flex flex-col gap-1.5 text-sm font-medium">
+                <span id="booking-duration">Duração</span>
+                <Select
+                  value={String(form.duration)}
+                  onValueChange={(v) => v && setForm({ ...form, duration: Number(v) })}
                 >
-                  {durationOptions.map((m) => (
-                    <option key={m} value={m}>
-                      {m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <SelectTrigger aria-labelledby="booking-duration" className="w-full">
+                    <SelectValue>{durationLabel(form.duration)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {durationOptions.map((m) => (
+                      <SelectItem key={m} value={String(m)}>
+                        {durationLabel(m)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Observações
                 <Textarea
