@@ -3,6 +3,7 @@
 // foot of the sidebar (assistant-nav.tsx).
 import {
   Home,
+  CalendarDays,
   MessageSquare,
   Users,
   GitBranch,
@@ -34,12 +35,15 @@ export const ASSISTENTE_NAV: AssistenteNavItem[] = [
   { href: "/broadcasts", label: "Campanhas", icon: Radio },
 ];
 
+export const AGENDA_NAV: AssistenteNavItem = { href: "/agenda", label: "Agenda", icon: CalendarDays };
+
 export const ASSISTENTE_BOTTOM_NAV: AssistenteNavItem[] = [
   { href: "/settings", label: "Configurações", icon: Settings },
 ];
 
 const ASSISTENTE_TITLES: Record<string, string> = {
   "/inicio": "Início",
+  "/agenda": "Agenda",
   "/assistente/conectar": "Conectar IA",
   "/assistente": "Assistente",
   "/automacoes": "Automações",

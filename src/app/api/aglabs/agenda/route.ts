@@ -1,0 +1,171 @@
+import { NextResponse } from 'next/server';
+import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { canEditSettings } from '@/lib/auth/roles';
+import { supabaseAdmin } from '@/lib/flows/admin-client';
+import {
+  addDays,
+  civilDate,
+  civilKey,
+  dateInZone,
+  dayBoundary,
+  monday,
+  parsePolicy,
+} from '@/aglabs/agenda/policy';
+
+function json(body: object, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { 'Cache-Control': 'private, no-store' },
+  });
+}
+function hidden() {
+  return json({ error: 'Agenda não habilitada.' }, 404);
+}
+const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+const DEFAULT_ZONE = 'America/Sao_Paulo'; // unconfigured pilot display only; not booking policy
+
+function activeProfessionals(accountId: string) {
+  return supabaseAdmin()
+    .from('aglabs_agenda_professionals')
+    .select('id,display_name,scheduling_policy')
+    .eq('account_id', accountId)
+    .eq('active', true)
+    .order('display_name')
+    .order('id');
+}
+
+export async function GET(req: Request) {
+  if (process.env.TOMCRM_AGENDA_ENABLED !== '1') return hidden();
+  try {
+    const { accountId, role } = await requireRole('agent');
+    const { searchParams } = new URL(req.url);
+    const professional = searchParams.get('professional');
+    const day = searchParams.get('week');
+    const parsedDay = day === null ? null : civilDate(day);
+    if (
+      (professional !== null && !uuid.test(professional)) ||
+      (day !== null && parsedDay === null)
+    ) {
+      return json({ error: 'Profissional ou semana inválida.' }, 400);
+    }
+    if (searchParams.get('access') === '1') {
+      const { data, error } = await activeProfessionals(accountId).limit(1);
+      if (error) throw error;
+      return data.length ? json({ enabled: true }) : hidden();
+    }
+    const { data, error } = await activeProfessionals(accountId).limit(101);
+    if (error) throw error;
+    if (data.length > 100)
+      return json({ error: 'Limite de profissionais excedido.' }, 422);
+    const selected =
+      professional === null ? data[0] : data.find((p) => p.id === professional);
+    if (!selected) return hidden();
+    const policy = parsePolicy(selected.scheduling_policy);
+    const timeZone = policy?.timeZone ?? DEFAULT_ZONE;
+    const today = civilDate(dateInZone(Date.now(), timeZone));
+    if (today === null) throw new Error('Unsupported current date');
+    const week = monday(parsedDay ?? today);
+    if (
+      civilDate(civilKey(week)) === null ||
+      civilDate(civilKey(addDays(week, 7))) === null
+    ) {
+      return json({ error: 'Semana fora do intervalo suportado.' }, 400);
+    }
+    const start = new Date(dayBoundary(week, timeZone)).toISOString();
+    const end = new Date(dayBoundary(addDays(week, 7), timeZone)).toISOString();
+    const result = await supabaseAdmin()
+      .from('aglabs_agenda_reservations')
+      .select('id,starts_at,ends_at')
+      .eq('account_id', accountId)
+      .eq('professional_id', selected.id)
+      .is('cancelled_at', null)
+      .gt('ends_at', start)
+      .lt('starts_at', end)
+      .order('starts_at')
+      .limit(501);
+    if (result.error) throw result.error;
+    if (result.data.length > 500)
+      return json({ error: 'Limite de reservas nesta semana excedido.' }, 422);
+    return json({
+      professionals: data.map(({ id, display_name }) => ({
+        id,
+        name: display_name,
+      })),
+      selected: selected.id,
+      policy,
+      timeZone,
+      week: civilKey(week),
+      today: civilKey(today),
+      reservations: result.data,
+      canEdit: canEditSettings(role),
+    });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+async function boundedJson(req: Request) {
+  if (!req.body) throw new Error('Missing body');
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  let raw = '';
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > 8192) {
+        await reader.cancel();
+        throw new Error('Body too large');
+      }
+      raw += decoder.decode(part.value, { stream: true });
+    }
+    return JSON.parse(raw + decoder.decode()) as unknown;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function PUT(req: Request) {
+  if (process.env.TOMCRM_AGENDA_ENABLED !== '1') return hidden();
+  try {
+    const { accountId } = await requireRole('admin');
+    const id = new URL(req.url).searchParams.get('professional');
+    if (
+      !id ||
+      !uuid.test(id) ||
+      !/^application\/json(?:\s*;|$)/i.test(
+        req.headers.get('content-type') ?? ''
+      )
+    ) {
+      return json({ error: 'Pedido inválido.' }, 400);
+    }
+    let body: unknown;
+    try {
+      body = await boundedJson(req);
+    } catch {
+      return json({ error: 'Configuração inválida.' }, 400);
+    }
+    const policy = parsePolicy(body);
+    if (!policy)
+      return json(
+        {
+          error: 'Revise o fuso, a duração, a grade e os horários sobrepostos.',
+        },
+        400
+      );
+    const { data, error } = await supabaseAdmin()
+      .from('aglabs_agenda_professionals')
+      .update({ scheduling_policy: policy })
+      .eq('account_id', accountId)
+      .eq('id', id)
+      .eq('active', true)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    return data ? json({ policy }) : hidden();
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
