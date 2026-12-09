@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(21);
+SELECT plan(25);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('99000000-0000-4000-8000-000000000001', 'agenda-a@example.invalid', '{}'),
@@ -73,6 +73,22 @@ SET LOCAL ROLE service_role;
 SELECT is(pg_temp.reserve('a', 1, 1, '09:00', '09:30')->>'status', 'cancelled', 'replay cannot resurrect cancellation');
 SELECT is(pg_temp.reserve('a', 1, 12, '09:00', '09:30')->>'status', 'reserved', 'cancellation releases the slot for a new ID');
 RESET ROLE;
+
+-- A failed invite must leave the source company, agenda and unused invite intact.
+INSERT INTO public.account_invitations(account_id, token_hash, role, created_by_user_id, expires_at)
+VALUES (current_setting('test.agenda_b')::uuid, 'agenda-keep', 'agent',
+ '99000000-0000-4000-8000-000000000002', now() + interval '1 hour');
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claim.sub" TO '99000000-0000-4000-8000-000000000001';
+SELECT throws_ok($$SELECT public.redeem_invitation('agenda-keep')$$, '23503', NULL,
+ 'accepting an invitation cannot delete an account containing an agenda');
+RESET ROLE;
+SELECT is((SELECT account_id FROM public.profiles WHERE user_id = '99000000-0000-4000-8000-000000000001'),
+ current_setting('test.agenda_a')::uuid, 'failed invite rolls membership back');
+SELECT ok((SELECT accepted_at IS NULL FROM public.account_invitations WHERE token_hash = 'agenda-keep'),
+ 'failed invite does not consume the invite');
+SELECT is((SELECT count(*) FROM public.aglabs_agenda_reservations WHERE account_id = current_setting('test.agenda_a')::uuid),
+ 4::bigint, 'failed invite leaves all reservations intact');
 
 SELECT * FROM finish();
 ROLLBACK;

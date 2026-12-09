@@ -15,7 +15,8 @@
   empresa, incluindo requisições simultâneas. A chave de solicitação é por empresa;
   reapresentar a mesma solicitação recupera a reserva, e mudar o intervalo ou a
   profissional usando a mesma chave é erro. A migração não cria registros de
-  clientes, tela, credenciais, integração nem gatilhos de atendimento.
+  clientes, tela, credenciais, integração nem gatilhos de atendimento. Aceitar
+  um convite para outra conta não pode apagar a Agenda da conta atual.
 - A operação interna faz somente o armazenamento atômico. **Não deve ser exposta
   diretamente ao navegador ou ao Hermes.** O serviço de agendamento ainda deve
   resolver a empresa pela sessão/conector, checar perfil e habilitação, validar

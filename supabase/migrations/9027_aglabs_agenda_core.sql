@@ -2,7 +2,9 @@
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
 
 CREATE TABLE public.aglabs_agenda_professionals (
-  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  -- A populated agenda must never disappear when its owner redeems an invite.
+  account_id uuid NOT NULL CONSTRAINT aglabs_agenda_professional_account_fk
+    REFERENCES public.accounts(id) ON DELETE RESTRICT,
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   display_name text NOT NULL CHECK (length(btrim(display_name)) BETWEEN 1 AND 120),
   active boolean NOT NULL DEFAULT true,
@@ -19,7 +21,7 @@ CREATE TABLE public.aglabs_agenda_reservations (
   cancelled_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (account_id, professional_id)
-    REFERENCES public.aglabs_agenda_professionals (account_id, id) ON DELETE CASCADE,
+    REFERENCES public.aglabs_agenda_professionals (account_id, id) ON DELETE RESTRICT,
   UNIQUE (account_id, request_id),
   CHECK (isfinite(starts_at) AND isfinite(ends_at) AND starts_at < ends_at),
   CONSTRAINT aglabs_agenda_no_overlap EXCLUDE USING gist (
