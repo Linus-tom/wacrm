@@ -628,7 +628,7 @@ function Calendar({
               return (
                 <article
                   key={day}
-                  className={`flex min-h-56 min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 ${
+                  className={`flex min-w-0 flex-col gap-3 rounded-xl xl:min-h-64 border bg-card p-3 ${
                     civilKey(day) === week.today
                       ? 'border-primary/60 ring-1 ring-primary/30'
                       : 'border-border'
@@ -638,10 +638,10 @@ function Calendar({
                   }
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">
+                    <h3 className="flex min-w-0 flex-col items-start gap-0.5 text-sm font-semibold text-foreground">
                       {dayNames[i]}
                       <span
-                        className={`ml-1.5 text-xs font-normal whitespace-nowrap ${
+                        className={`text-xs font-normal whitespace-nowrap ${
                           civilKey(day) === week.today ? 'rounded-full bg-primary px-1.5 py-0.5 font-medium text-primary-foreground' : 'text-muted-foreground'
                         }`}
                       >
@@ -736,7 +736,7 @@ function Calendar({
                     )
                   )}
                   {bookings.length === 0 && (
-                    <p className="mt-auto rounded-lg border border-dashed border-border py-3 text-center text-xs text-muted-foreground">
+                    <p className="rounded-lg border border-dashed border-border py-3 text-center text-xs text-muted-foreground xl:mt-auto">
                       Sem agendamentos
                     </p>
                   )}
