@@ -75,7 +75,9 @@ export async function GET(req: Request) {
     const end = new Date(dayBoundary(addDays(week, 7), timeZone)).toISOString();
     const result = await supabaseAdmin()
       .from('aglabs_agenda_reservations')
-      .select('id,starts_at,ends_at')
+      .select(
+        'id,starts_at,ends_at,title,note,source,kind,conflict,sync_state,sync_error,contact:contacts(id,name,phone)'
+      )
       .eq('account_id', accountId)
       .eq('professional_id', selected.id)
       .is('cancelled_at', null)
@@ -86,7 +88,17 @@ export async function GET(req: Request) {
     if (result.error) throw result.error;
     if (result.data.length > 500)
       return json({ error: 'Limite de reservas nesta semana excedido.' }, 422);
+    const google = await supabaseAdmin()
+      .from('aglabs_agenda_google_connections')
+      .select('status,calendar_summary')
+      .eq('account_id', accountId)
+      .eq('professional_id', selected.id)
+      .maybeSingle();
+    if (google.error) throw google.error;
     return json({
+      google: google.data
+        ? { status: google.data.status, calendarName: google.data.calendar_summary }
+        : { status: 'disconnected' },
       professionals: data.map(({ id, display_name }) => ({
         id,
         name: display_name,

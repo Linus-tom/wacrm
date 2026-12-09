@@ -122,6 +122,7 @@ describe('Agenda authorization and persistence boundary', () => {
     expect(mocks.eq).toHaveBeenCalledWith('account_id', 'own-tenant');
   });
   it('queries overlapping non-cancelled reservations in civil week with tenant and resource filters', async () => {
+    mocks.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
     mocks.limit.mockResolvedValueOnce({
       data: [
         { id: professional, display_name: 'Demo', scheduling_policy: policy },
@@ -136,6 +137,8 @@ describe('Agenda authorization and persistence boundary', () => {
     expect(mocks.eq.mock.calls).toEqual([
       ['account_id', 'own-tenant'],
       ['active', true],
+      ['account_id', 'own-tenant'],
+      ['professional_id', professional],
       ['account_id', 'own-tenant'],
       ['professional_id', professional],
     ]);

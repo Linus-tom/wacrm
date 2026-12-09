@@ -1,0 +1,206 @@
+// Create, reschedule, edit and cancel appointments from the CRM. Changes are
+// written atomically in Postgres and then sent to Google when linked.
+import { randomUUID } from 'node:crypto';
+import { after } from 'next/server';
+import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { supabaseAdmin } from '@/lib/flows/admin-client';
+import {
+  activeProfessional,
+  agendaEnabled,
+  boundedJson,
+  hidden,
+  json,
+  uuid,
+} from '@/aglabs/agenda/http';
+import { runGoogleSync } from '@/aglabs/agenda/google/sync';
+
+export const dynamic = 'force-dynamic';
+
+const MAX_SPAN_MS = 24 * 3_600_000;
+
+type Input = {
+  professional?: unknown;
+  id?: unknown;
+  requestId?: unknown;
+  startsAt?: unknown;
+  endsAt?: unknown;
+  title?: unknown;
+  note?: unknown;
+  contactId?: unknown;
+};
+
+function text(value: unknown, max: number) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length > max) return undefined;
+  return trimmed || null;
+}
+
+function interval(input: Input) {
+  if (typeof input.startsAt !== 'string' || typeof input.endsAt !== 'string') return null;
+  const start = Date.parse(input.startsAt);
+  const end = Date.parse(input.endsAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return null;
+  if (end - start > MAX_SPAN_MS) return null;
+  return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
+}
+
+async function contactOf(accountId: string, value: unknown) {
+  if (value === undefined || value === null || value === '') return { id: null };
+  if (typeof value !== 'string' || !uuid.test(value)) return null;
+  const { data, error } = await supabaseAdmin()
+    .from('contacts')
+    .select('id')
+    .eq('account_id', accountId)
+    .eq('id', value)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { id: data.id as string } : null;
+}
+
+const statusMessage: Record<string, [number, string]> = {
+  slot_unavailable: [409, 'Já existe um agendamento nesse horário.'],
+  professional_unavailable: [404, 'Profissional indisponível.'],
+  request_mismatch: [409, 'Pedido repetido com dados diferentes. Recarregue a Agenda.'],
+  invalid_interval_or_identity: [400, 'Horário inválido.'],
+  not_found: [404, 'Agendamento não encontrado.'],
+  cancelled: [409, 'Este agendamento já foi cancelado.'],
+};
+
+function sync(accountId: string, professionalId: string) {
+  after(() =>
+    runGoogleSync(supabaseAdmin(), { accountId, professionalId }).catch(() => undefined)
+  );
+}
+
+/** Contact search for the booking form (same company only). */
+export async function GET(req: Request) {
+  if (!agendaEnabled()) return hidden();
+  try {
+    const { accountId } = await requireRole('agent');
+    const q = (new URL(req.url).searchParams.get('contacts') ?? '').trim().slice(0, 60);
+    if (q.length < 2) return json({ contacts: [] });
+    const safe = q.replace(/[\\%_,().*"]/g, ' ').trim();
+    if (safe.length < 2) return json({ contacts: [] });
+    const pattern = `%${safe}%`;
+    const { data, error } = await supabaseAdmin()
+      .from('contacts')
+      .select('id,name,phone')
+      .eq('account_id', accountId)
+      .or(`name.ilike.${pattern},phone.ilike.${pattern}`)
+      .order('name')
+      .limit(8);
+    if (error) throw error;
+    return json({ contacts: data ?? [] });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+export async function POST(req: Request) {
+  if (!agendaEnabled()) return hidden();
+  try {
+    const { accountId } = await requireRole('agent');
+    let input: Input;
+    try {
+      input = (await boundedJson(req)) as Input;
+    } catch {
+      return json({ error: 'Pedido inválido.' }, 400);
+    }
+    const professional = await activeProfessional(
+      accountId,
+      typeof input.professional === 'string' ? input.professional : null
+    );
+    if (!professional) return hidden();
+    const span = interval(input);
+    const title = text(input.title, 200);
+    const note = text(input.note, 2000);
+    const contact = await contactOf(accountId, input.contactId);
+    const requestId =
+      typeof input.requestId === 'string' && uuid.test(input.requestId)
+        ? input.requestId
+        : randomUUID();
+    if (!span || title === undefined || note === undefined || !contact)
+      return json({ error: 'Confira o horário e os dados do agendamento.' }, 400);
+    const { data, error } = await supabaseAdmin().rpc('aglabs_agenda_book_internal', {
+      p_account_id: accountId,
+      p_professional_id: professional.id,
+      p_request_id: requestId,
+      p_starts_at: span.startsAt,
+      p_ends_at: span.endsAt,
+      p_contact_id: contact.id,
+      p_title: title,
+      p_note: note,
+    });
+    if (error) throw error;
+    const result = data as { status: string; id?: string };
+    if (result.status !== 'reserved') {
+      const [status, message] = statusMessage[result.status] ?? [400, 'Não foi possível agendar.'];
+      return json({ error: message, status: result.status }, status);
+    }
+    sync(accountId, professional.id);
+    return json({ id: result.id }, 201);
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+async function change(req: Request, cancel: boolean) {
+  if (!agendaEnabled()) return hidden();
+  try {
+    const { accountId } = await requireRole('agent');
+    let input: Input;
+    try {
+      input = (await boundedJson(req)) as Input;
+    } catch {
+      return json({ error: 'Pedido inválido.' }, 400);
+    }
+    if (typeof input.id !== 'string' || !uuid.test(input.id))
+      return json({ error: 'Pedido inválido.' }, 400);
+    const { data: row, error: readError } = await supabaseAdmin()
+      .from('aglabs_agenda_reservations')
+      .select('professional_id')
+      .eq('account_id', accountId)
+      .eq('id', input.id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!row || !(await activeProfessional(accountId, row.professional_id)))
+      return json({ error: 'Agendamento não encontrado.' }, 404);
+    const span = cancel ? null : interval(input);
+    const title = cancel ? null : text(input.title, 200);
+    const note = cancel ? null : text(input.note, 2000);
+    const contact = cancel ? { id: null } : await contactOf(accountId, input.contactId);
+    if (!cancel && (!span || title === undefined || note === undefined || !contact))
+      return json({ error: 'Confira o horário e os dados do agendamento.' }, 400);
+    const { data, error } = await supabaseAdmin().rpc('aglabs_agenda_update_internal', {
+      p_account_id: accountId,
+      p_reservation: input.id,
+      p_starts_at: span?.startsAt ?? null,
+      p_ends_at: span?.endsAt ?? null,
+      p_contact_id: contact?.id ?? null,
+      p_title: title,
+      p_note: note,
+      p_cancel: cancel,
+    });
+    if (error) throw error;
+    const result = data as { status: string };
+    const ok = cancel ? result.status === 'cancelled' : result.status === 'updated';
+    if (!ok) {
+      const [status, message] = statusMessage[result.status] ?? [400, 'Não foi possível salvar.'];
+      return json({ error: message, status: result.status }, status);
+    }
+    sync(accountId, row.professional_id);
+    return json({ status: result.status });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+export function PATCH(req: Request) {
+  return change(req, false);
+}
+
+export function DELETE(req: Request) {
+  return change(req, true);
+}

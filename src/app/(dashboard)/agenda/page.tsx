@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
+  AlertTriangle,
   CalendarDays,
+  Clock3,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -32,6 +35,9 @@ import {
   type SchedulingPolicy,
   type Shift,
 } from '@/aglabs/agenda/policy';
+import { BookingSheet, type BookingTarget } from '@/aglabs/agenda/ui/booking-sheet';
+import { GooglePanel } from '@/aglabs/agenda/ui/google-panel';
+import type { Booking, GoogleSummary } from '@/aglabs/agenda/ui/types';
 
 type Week = {
   professionals: { id: string; name: string }[];
@@ -41,7 +47,17 @@ type Week = {
   week: string;
   today: string;
   canEdit: boolean;
-  reservations: { id: string; starts_at: string; ends_at: string }[];
+  reservations: Booking[];
+  google: GoogleSummary;
+};
+
+const googleResults: Record<string, [boolean, string]> = {
+  connected: [true, 'Conta Google conectada. Escolha a agenda para sincronizar.'],
+  reconnected: [true, 'Google Agenda reconectado.'],
+  cancelled: [false, 'Conexão com o Google cancelada.'],
+  scopes: [false, 'Autorize o acesso à agenda e aos eventos para conectar.'],
+  expired: [false, 'A conexão expirou. Tente conectar novamente.'],
+  failed: [false, 'Não foi possível conectar ao Google. Tente novamente.'],
 };
 const dayNames = [
   'Segunda',
@@ -373,9 +389,16 @@ function PolicyEditor({
   );
 }
 
-function Calendar() {
+function Calendar({
+  initialProfessional,
+  googleResult,
+}: {
+  initialProfessional: string;
+  googleResult: string | null;
+}) {
   const [date, setDate] = useState('');
-  const [professional, setProfessional] = useState('');
+  const [professional, setProfessional] = useState(initialProfessional);
+  const [target, setTarget] = useState<BookingTarget | null>(null);
   const [version, refresh] = useState(0);
   const [result, setResult] = useState<{
     key: string;
@@ -438,7 +461,7 @@ function Calendar() {
           (slot) => slot.start < boundaries[i + 1] && slot.end > boundaries[i]
         )
         .map((slot) => ({
-          id: slot.id,
+          booking: slot,
           from: slot.start < boundaries[i] ? '00:00' : formatTime(slot.start),
           to: slot.end >= boundaries[i + 1] ? '24:00' : formatTime(slot.end),
         })),
@@ -460,8 +483,7 @@ function Calendar() {
           <CalendarDays className="size-6" /> Agenda
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          Expediente e horários ocupados. Reservas automáticas ainda não estão
-          habilitadas.
+          Agendamentos, expediente e horários ocupados.
         </p>
       </header>
       {error && (
@@ -536,6 +558,26 @@ function Calendar() {
                 {week.professionals[0]?.name}
               </span>
             )}
+            <Button
+              type="button"
+              onClick={() => {
+                const today = civilDate(week.today);
+                const inWeek =
+                  today !== null && today >= start && today < addDays(start, 7);
+                setTarget({ mode: 'new', date: civilKey(inWeek ? today : start) });
+              }}
+            >
+              <Plus className="size-4" /> Novo agendamento
+            </Button>
+            <GooglePanel
+              key={`google/${week.selected}`}
+              professionalId={week.selected}
+              professionalName={
+                week.professionals.find((p) => p.id === week.selected)?.name ?? ''
+              }
+              autoOpen={googleResult === 'connected' || googleResult === 'scopes'}
+              onChanged={() => refresh((value) => value + 1)}
+            />
             {week.canEdit && (
               <PolicyEditor
                 key={week.selected}
@@ -549,7 +591,10 @@ function Calendar() {
             )}
           </div>
           <p className="text-muted-foreground text-sm">
-            Agenda interna · {week.timeZone}
+            {week.google.status === 'active'
+              ? `Sincronizada com o Google (${week.google.calendarName ?? 'agenda'})`
+              : 'Agenda interna'}{' '}
+            · {week.timeZone}
             {week.policy
               ? ` · Duração padrão: ${week.policy.durationMinutes} min`
               : ' · Expediente ainda não configurado'}
@@ -564,12 +609,24 @@ function Calendar() {
                     civilKey(day) === week.today ? 'date' : undefined
                   }
                 >
-                  <h2 className="font-medium">
-                    {dayNames[i]}{' '}
-                    <span className="text-muted-foreground text-sm whitespace-nowrap">
-                      {shortDate.format(day)}
-                    </span>
-                  </h2>
+                  <div className="flex items-start justify-between gap-1">
+                    <h2 className="font-medium">
+                      {dayNames[i]}{' '}
+                      <span className="text-muted-foreground text-sm whitespace-nowrap">
+                        {shortDate.format(day)}
+                      </span>
+                    </h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Agendar: ${dayNames[i]} ${shortDate.format(day)}`}
+                      title="Novo agendamento"
+                      onClick={() => setTarget({ mode: 'new', date: civilKey(day) })}
+                    >
+                      <Plus className="size-4" />
+                    </Button>
+                  </div>
                   <div className="text-muted-foreground text-sm">
                     {shifts?.length
                       ? shifts.map((shift) => (
@@ -581,32 +638,117 @@ function Calendar() {
                         ? 'Fechado'
                         : 'Sem expediente definido'}
                   </div>
-                  {bookings.map((slot) => (
-                    <p
-                      key={slot.id}
-                      className="bg-primary/10 rounded p-2 text-sm"
-                    >
-                      Ocupado
-                      <br />
-                      {slot.from}–{slot.to}
-                    </p>
-                  ))}
+                  {bookings.map(({ booking, from, to }) =>
+                    booking.kind === 'block' ? (
+                      <p
+                        key={booking.id}
+                        className="bg-muted text-muted-foreground rounded p-2 text-xs"
+                      >
+                        <span className="font-medium">{booking.title ?? 'Ocupado'}</span>
+                        <br />
+                        Dia ocupado · Google
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        key={booking.id}
+                        onClick={() => setTarget({ mode: 'edit', booking })}
+                        className={`hover:ring-primary/40 w-full rounded p-2 text-left text-sm transition hover:ring-2 ${
+                          booking.conflict
+                            ? 'bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100'
+                            : 'bg-primary/10'
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-1">
+                          <span className="font-medium tabular-nums">
+                            {from}–{to}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            {booking.conflict && (
+                              <AlertTriangle
+                                className="size-3.5"
+                                aria-label="Conflito de horário"
+                              />
+                            )}
+                            {booking.sync_state === 'pending' && (
+                              <Clock3
+                                className="text-muted-foreground size-3.5"
+                                aria-label="Enviando ao Google"
+                              />
+                            )}
+                            {booking.sync_state === 'error' && (
+                              <AlertTriangle
+                                className="text-destructive size-3.5"
+                                aria-label="Erro ao enviar ao Google"
+                              />
+                            )}
+                            {booking.source === 'google' && (
+                              <span
+                                className="text-muted-foreground text-[10px] font-semibold"
+                                title="Marcado no Google Agenda"
+                              >
+                                G
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        <span className="block truncate">
+                          {booking.title || booking.contact?.name || 'Agendamento'}
+                        </span>
+                        {booking.title && booking.contact?.name && (
+                          <span className="text-muted-foreground block truncate text-xs">
+                            {booking.contact.name}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  )}
                   {bookings.length === 0 && (
                     <p className="text-muted-foreground text-xs">
-                      Sem reservas
+                      Sem agendamentos
                     </p>
                   )}
                 </article>
               );
             })}
           </div>
+          <BookingSheet
+            target={target}
+            professionalId={week.selected}
+            professionalName={
+              week.professionals.find((p) => p.id === week.selected)?.name ?? ''
+            }
+            timeZone={week.timeZone}
+            defaultDuration={week.policy?.durationMinutes ?? 30}
+            googleCalendar={
+              week.google.status === 'active' ? (week.google.calendarName ?? 'Google') : null
+            }
+            onClose={() => setTarget(null)}
+            onSaved={(message) => {
+              setTarget(null);
+              toast.success(message);
+              refresh((value) => value + 1);
+            }}
+          />
         </>
       )}
     </section>
   );
 }
-export default function AgendaPage() {
+function AgendaContent() {
   const { accountId, user, accountRole, accountStatus } = useAuth();
+  const params = useSearchParams();
+  const router = useRouter();
+  const googleResult = params.get('google');
+  const initialProfessional = params.get('professional') ?? '';
+  // Result of the Google sign-in redirect: show once, then clean the URL.
+  useEffect(() => {
+    if (!googleResult) return;
+    const [ok, message] = googleResults[googleResult] ?? googleResults.failed;
+    if (ok) toast.success(message);
+    else toast.error(message);
+    router.replace('/agenda', { scroll: false });
+  }, [googleResult, router]);
   if (accountStatus === 'loading') {
     return (
       <p role="status" className="text-muted-foreground">
@@ -614,5 +756,25 @@ export default function AgendaPage() {
       </p>
     );
   }
-  return <Calendar key={`${user?.id}/${accountId}/${accountRole}`} />;
+  return (
+    <Calendar
+      key={`${user?.id}/${accountId}/${accountRole}`}
+      initialProfessional={/^[\da-f-]{36}$/i.test(initialProfessional) ? initialProfessional : ''}
+      googleResult={googleResult}
+    />
+  );
+}
+
+export default function AgendaPage() {
+  return (
+    <Suspense
+      fallback={
+        <p role="status" className="text-muted-foreground">
+          Carregando Agenda…
+        </p>
+      }
+    >
+      <AgendaContent />
+    </Suspense>
+  );
 }

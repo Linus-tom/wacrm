@@ -81,3 +81,47 @@ fictícios e o teste desfaz a transação no final.
   reserva, mesmo se tiver encontrado horário. Bloqueios avulsos, durações por
   procedimento, conector Google, reserva/remarcação e ferramenta Hermes ainda
   não estão nesta entrega.
+
+## Terceira fatia: agendamentos e Google Agenda (bidirecional)
+
+- **Agendar no CRM:** operadores criam, remarcam, editam e cancelam agendamentos
+  pela Agenda (painel lateral). Contato opcional da mesma empresa, título e
+  observações. A gravação continua atômica (`aglabs_agenda_book_internal` /
+  `aglabs_agenda_update_internal`, migração 9029): dois agendamentos não ocupam o
+  mesmo horário da mesma profissional.
+- **Google Agenda por profissional:** um administrador conecta a conta Google no
+  painel “Google Agenda” e escolhe a agenda (somente agendas com permissão de
+  escrita). OAuth com `calendar.events` e `calendar.calendarlist.readonly`,
+  estado assinado e ligado à empresa, usuário, profissional e navegador. Tokens
+  ficam cifrados (`ENCRYPTION_KEY`) em `aglabs_agenda_google_connections`, só
+  acessível pelo servidor.
+- **CRM → Google:** cada alteração marca a reserva como `pending` (fila na própria
+  tabela) e é enviada logo após a resposta e pelo cron. O evento criado pelo CRM
+  tem ID determinístico (sem duplicar em reenvios) e a propriedade privada
+  `tomcrmReservationId`. Falhas usam espera crescente; após 8 tentativas ficam
+  como erro e “Sincronizar agora” tenta de novo. Eventos criados no Google só têm
+  o horário alterado pelo CRM; título e descrição continuam os do Google.
+- **Google → CRM:** leitura incremental (`syncToken`) a cada minuto. Eventos novos
+  aparecem como agendamentos de origem Google; dia inteiro vira bloqueio do dia;
+  “Disponível”, recusados e excluídos liberam o horário. Mudanças do CRM ainda não
+  enviadas prevalecem. Evento marcado no Google por cima de outro agendamento é
+  mantido e sinalizado como conflito (não some, não bloqueia a gravação).
+- **Desconectar:** revoga o acesso no Google, remove do CRM o que veio só do Google
+  e mantém os agendamentos do CRM (e os eventos já criados no Google).
+- **Configuração do servidor:** `GOOGLE_CALENDAR_CLIENT_ID`,
+  `GOOGLE_CALENDAR_CLIENT_SECRET`, `NEXT_PUBLIC_SITE_URL` (callback
+  `/api/aglabs/agenda/google/callback` cadastrado no cliente OAuth) e o cron
+  `GET /api/aglabs/agenda/google/cron` com `x-cron-secret` a cada minuto.
+  Enquanto o app OAuth estiver em modo Teste no Google, só contas cadastradas como
+  testadoras conectam e o acesso expira a cada 7 dias (o painel pede reconexão).
+
+### Teste de integração da sincronização
+
+```bash
+AGENDA_IT_SUPABASE_URL=... AGENDA_IT_SERVICE_KEY=... \
+AGENDA_IT_ACCOUNT_ID=... AGENDA_IT_PROFESSIONAL_ID=... \
+npx vitest run src/aglabs/agenda/google/sync.integration.test.ts
+```
+
+Usa um banco local descartável com uma profissional ativa e sem reservas, e um
+Google Agenda simulado em memória.
