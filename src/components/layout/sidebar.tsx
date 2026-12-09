@@ -101,7 +101,7 @@ const navItems: NavItem[] = [
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
 ];
 
-const pedidosPilotoNav: NavItem = { href: PEDIDOS_PILOTO_PAGE, labelKey: "orders", icon: Package };
+const ordersNav: NavItem = { href: ORDERS_PATH, labelKey: "orders", icon: Package };
 
 const bottomNavItems = [
   { href: "/settings", labelKey: "settings", icon: Settings },
@@ -110,7 +110,7 @@ const bottomNavItems = [
 interface SidebarProps {
   /** Controlled on mobile by the Header's hamburger button. Ignored on lg+. */
   open?: boolean;
-  showPedidosPiloto?: boolean;
+  showOrders?: boolean;
   onClose?: () => void;
 }
 
@@ -120,16 +120,16 @@ import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { Wordmark } from "@/aglabs/components/wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
 import { isRouteWithin } from "@/aglabs/nav";
-import { PEDIDOS_PILOTO_PAGE } from "@/aglabs/pedidos-piloto/paths";
+import { ORDERS_PATH } from "@/aglabs/orders/paths";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 
-export function Sidebar({ open = false, onClose, showPedidosPiloto = false }: SidebarProps) {
+export function Sidebar({ open = false, onClose, showOrders = false }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
   const closeButton = useMobileSidebar(open, onClose);
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
-  const visibleNav = showPedidosPiloto
-    ? navItems.flatMap((item) => item.href === "/inbox" ? [item, pedidosPilotoNav] : [item])
+  const visibleNav = showOrders
+    ? navItems.flatMap((item) => item.href === "/inbox" ? [item, ordersNav] : [item])
     : navItems;
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
@@ -215,6 +215,7 @@ export function Sidebar({ open = false, onClose, showPedidosPiloto = false }: Si
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={item.href === ORDERS_PATH ? false : undefined}
                     aria-current={pathname === item.href ? "page" : isActive ? "location" : undefined}
                     className={cn(
                       // Taller on mobile so fingers can hit the row reliably (≥44px).

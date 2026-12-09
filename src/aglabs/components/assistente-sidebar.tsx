@@ -30,7 +30,7 @@ import { RailTip } from "./rail-tip";
 import { Wordmark } from "./wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
-import { PEDIDOS_PILOTO_PAGE } from "@/aglabs/pedidos-piloto/paths";
+import { ORDERS_PATH } from "@/aglabs/orders/paths";
 
 const COLLAPSED_KEY = "aglabs-sidebar-collapsed";
 const COLLAPSED_EVENT = "aglabs-sidebar-change";
@@ -69,7 +69,7 @@ export function useSidebarCollapsed(): [boolean, () => void] {
 const ITEM = "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2";
 const ITEM_RAIL = "lg:mx-auto lg:size-10 lg:justify-center lg:gap-0 lg:p-0";
 
-export function AssistenteSidebar({ open = false, onClose, showPedidosPiloto = false }: { open?: boolean; onClose?: () => void; showPedidosPiloto?: boolean }) {
+export function AssistenteSidebar({ open = false, onClose, showOrders = false }: { open?: boolean; onClose?: () => void; showOrders?: boolean }) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
   const closeButton = useMobileSidebar(open, onClose);
@@ -90,6 +90,7 @@ export function AssistenteSidebar({ open = false, onClose, showPedidosPiloto = f
         <RailTip label={item.label} enabled={collapsed}>
           <Link
             href={item.href}
+            prefetch={item.href === ORDERS_PATH ? false : undefined}
             aria-label={collapsed ? item.label : undefined}
             aria-current={pathname === item.href ? "page" : active ? "location" : undefined}
             className={cn(
@@ -179,8 +180,8 @@ export function AssistenteSidebar({ open = false, onClose, showPedidosPiloto = f
 
           <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 aglabs-scroll">
             <ul className="flex flex-col gap-1">{ASSISTENTE_NAV.flatMap((item) =>
-                showPedidosPiloto && item.href === "/inbox"
-                  ? [navLink(item), navLink({ href: PEDIDOS_PILOTO_PAGE, label: "Pedidos", icon: Package })]
+                showOrders && item.href === "/inbox"
+                  ? [navLink(item), navLink({ href: ORDERS_PATH, label: t("orders"), icon: Package })]
                   : [navLink(item)]
               )}</ul>
             <ul className="mt-1 flex flex-col gap-1">{ASSISTENTE_BOTTOM_NAV.map(navLink)}</ul>

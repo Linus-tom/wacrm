@@ -1,5 +1,5 @@
--- A provisioning grant belongs to the old account; never transfer or
--- silently discard it when its sole owner accepts an invitation elsewhere.
+-- Do not silently delete a provisioned account or its retained orders
+-- when the sole owner accepts an invitation elsewhere.
 -- Preserve the behavior in 9011 and the upstream sync checks.
 CREATE OR REPLACE FUNCTION public.redeem_invitation(
   p_token_hash TEXT
@@ -98,8 +98,9 @@ BEGIN
       AND (coalesce(btrim(business_summary), '') <> '' OR cardinality(goals) > 0
            OR name <> 'Tom' OR eyes <> 'oval'
            OR (shape, upper(color)) NOT IN (('bubble', '#6366F1'), ('squircle', '#2F6FED'))) -- /AG LABS
-    -- AG LABS: do not delete a provisioned account when accepting an invite.
-    UNION ALL SELECT 1 FROM aglabs_account_modules WHERE account_id = v_old_account_id -- /AG LABS
+    -- AG LABS: revocation hides data; it does not make the company disposable.
+    UNION ALL SELECT 1 FROM aglabs_account_modules WHERE account_id = v_old_account_id
+    UNION ALL SELECT 1 FROM aglabs_order_snapshots WHERE account_id = v_old_account_id -- /AG LABS
     LIMIT 1
   ) INTO v_has_data;
 

@@ -21,6 +21,7 @@ import { AiError, type AiConfig, type ProviderResult } from '@/lib/ai/types'
 import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
+import { answerOrderQuestion, parseOrderQuestion } from "@/aglabs/orders/tom"
 import { CRM_GUIDE } from '@/aglabs/assistant/guide'
 import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
 import { parseOperation } from '@/aglabs/assistant/operator-intent'
@@ -169,7 +170,8 @@ async function callModel(
 
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId, role } = await requireRole('viewer')
+    const account = await requireRole('viewer')
+    const { supabase, accountId, userId, role } = account
 
     const userLimit = checkRateLimit(`aglabs-assistant:${userId}`, RATE_LIMITS.aiDraft)
     if (!userLimit.success) return rateLimitResponse(userLimit)
@@ -179,6 +181,12 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null)
     const turns = parseTurns(body)
     if (!turns) return NextResponse.json({ error: 'invalid_messages' }, { status: 400 })
+
+    const orderQuestion = parseOrderQuestion(turns[turns.length - 1].content)
+    if (orderQuestion) {
+      const reply = await answerOrderQuestion(account, orderQuestion, parseFocus(body))
+      return NextResponse.json({ reply, actions: [] }, { headers: { 'Cache-Control': 'private, no-store' } })
+    }
 
     const operation = parseOperation(turns[turns.length - 1].content)
     if (operation) {

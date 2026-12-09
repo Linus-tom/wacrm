@@ -15,6 +15,7 @@ export async function hasAccountModule(
     .select('module_key')
     .eq('account_id', accountId)
     .eq('module_key', module)
+    .abortSignal(AbortSignal.timeout(4_000))
     .maybeSingle();
 
   if (error) {

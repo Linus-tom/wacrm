@@ -11,6 +11,7 @@ import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 // AG LABS: Assistente / Avançado mode (src/aglabs).
 import { UiModeProvider, useUiMode } from "@/aglabs/ui-mode";
+import { OrdersVisibilityProvider, useShowOrders } from "@/aglabs/orders/context";
 import { AssistenteSidebar } from "@/aglabs/components/assistente-sidebar";
 import { AssistantProvider } from "@/aglabs/assistant/context";
 import { AssistantChatProvider } from "@/aglabs/assistant/chat";
@@ -21,9 +22,10 @@ import { EvolutionConnectionHealthAlert } from "@/components/settings/evolution/
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
-type DashboardShellProps = { children: React.ReactNode; showPedidosPiloto?: boolean };
+type DashboardShellProps = { children: React.ReactNode };
 
-function DashboardShellInner({ children, showPedidosPiloto }: DashboardShellProps) {
+function DashboardShellInner({ children }: DashboardShellProps) {
+  const showOrders = useShowOrders(); // AG LABS
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname(); // AG LABS
@@ -69,9 +71,9 @@ function DashboardShellInner({ children, showPedidosPiloto }: DashboardShellProp
       <BrowserNotificationsListener />
       {/* AG LABS: Modo Assistente has its own sidebar; Avançado keeps upstream's. */}
       {uiMode === "assistente" ? (
-        <AssistenteSidebar showPedidosPiloto={showPedidosPiloto} open={sidebarOpen} onClose={closeSidebar} />
+        <AssistenteSidebar showOrders={showOrders} open={sidebarOpen} onClose={closeSidebar} />
       ) : (
-        <Sidebar showPedidosPiloto={showPedidosPiloto} open={sidebarOpen} onClose={closeSidebar} />
+        <Sidebar showOrders={showOrders} open={sidebarOpen} onClose={closeSidebar} />
       )}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden" inert={sidebarOpen}>
         <Header onOpenSidebar={() => setSidebarOpen(true)} sidebarOpen={sidebarOpen} />
@@ -88,7 +90,7 @@ function DashboardShellInner({ children, showPedidosPiloto }: DashboardShellProp
   );
 }
 
-export function DashboardShell({ children, showPedidosPiloto }: DashboardShellProps) {
+export function DashboardShell({ children }: DashboardShellProps) {
   return (
     <Suspense>
       {/* Keep auth initialization in the same streamed boundary as the shell. */}
@@ -96,7 +98,9 @@ export function DashboardShell({ children, showPedidosPiloto }: DashboardShellPr
         <AssistantProvider>
           <AssistantChatProvider>
             <UiModeProvider>
-              <DashboardShellInner showPedidosPiloto={showPedidosPiloto}>{children}</DashboardShellInner>
+              <OrdersVisibilityProvider>
+                <DashboardShellInner>{children}</DashboardShellInner>
+              </OrdersVisibilityProvider>
               <OnboardingGate />
             </UiModeProvider>
           </AssistantChatProvider>

@@ -5,7 +5,7 @@ import { hasAccountModule } from './account-modules';
 function makeContext(role: AccountContext['role'], data: unknown, error: unknown = null) {
   const maybeSingle = vi.fn().mockResolvedValue({ data, error });
   const eq = vi.fn().mockReturnThis();
-  const select = vi.fn(() => ({ eq, maybeSingle }));
+  const select = vi.fn(() => ({ eq, abortSignal: vi.fn().mockReturnThis(), maybeSingle }));
   const from = vi.fn(() => ({ select }));
   const ctx = { accountId: 'current-account', role, supabase: { from } } as unknown as AccountContext;
   return { ctx, from, select, eq, maybeSingle };

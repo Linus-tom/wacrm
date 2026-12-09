@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useShowOrders } from "@/aglabs/orders/context"; // AG LABS
+import { ORDERS_PATH } from "@/aglabs/orders/paths"; // AG LABS
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -20,6 +23,7 @@ import type {
 } from "@/types";
 import {
   MessageSquare,
+  Package,
   ChevronDown,
   UserPlus,
   Check,
@@ -192,6 +196,8 @@ export function MessageThread({
   const locale = useLocale();
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
+  const tSidebar = useTranslations("Sidebar");
+  const showOrders = useShowOrders();
 
   const { user } = useAuth();
   const { getPresence, getRow, now } = usePresence();
@@ -1058,6 +1064,13 @@ export function MessageThread({
         </div>
 
         <div className="flex items-center gap-2">
+          {showOrders && conversation && (
+            <Link href={`${ORDERS_PATH}?conversa=${encodeURIComponent(conversation.id)}`} prefetch={false}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring"
+              aria-label={tSidebar("orders")} title={tSidebar("orders")}>
+              <Package className="size-4" aria-hidden />
+            </Link>
+          )}
           {/* Contact-panel toggle — desktop only. The contact sidebar
               eats a chunk of horizontal width that crowds the thread on
               smaller laptops; this lets agents reclaim it when they just

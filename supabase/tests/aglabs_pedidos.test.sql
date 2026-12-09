@@ -48,9 +48,9 @@ SELECT throws_ok($$INSERT INTO public.aglabs_account_modules (account_id, module
   VALUES (current_setting('test.orders_b')::uuid, 'orders')$$, '42501', NULL, 'owner cannot self-provision a grant');
 SELECT throws_ok($$DELETE FROM public.aglabs_account_modules
   WHERE account_id = current_setting('test.orders_a')::uuid$$, '42501', NULL, 'owner cannot revoke a grant');
-SELECT throws_ok($$SELECT public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
-  '40000000-0000-4000-8000-000000000001')$$, '42501', NULL, 'owner cannot ingest a handoff');
+SELECT throws_ok($$SELECT public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000001')$$, '42501', NULL, 'owner cannot ingest a handoff');
 
 SET LOCAL "request.jwt.claim.sub" TO '10000000-0000-4000-8000-000000000004';
 SELECT is((SELECT count(*) FROM public.aglabs_account_modules), 0::bigint, 'viewer cannot read the grant');
@@ -62,27 +62,27 @@ RESET ROLE;
 SET LOCAL "request.jwt.claim.sub" TO '';
 
 SET LOCAL ROLE service_role;
-SELECT is(public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003',
-  '40000000-0000-4000-8000-000000000001'), NULL::uuid, 'conversation must belong to the same company');
-SELECT is(public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
-  '40000000-0000-4000-8000-000000000001'), NULL::uuid, 'recipient must belong to the same company');
-SELECT is(public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004',
-  '40000000-0000-4000-8000-000000000001'), NULL::uuid, 'viewer cannot receive a handoff');
-SELECT is(public.aglabs_record_agent_handoff(current_setting('test.orders_b')::uuid,
-  '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002',
-  '40000000-0000-4000-8000-000000000001'), NULL::uuid, 'disabled company cannot ingest a handoff');
-SELECT ok(public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003',
-  '40000000-0000-4000-8000-000000000001') IS NOT NULL, 'valid handoff creates an alert');
-SELECT is(public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003',
-  '40000000-0000-4000-8000-000000000001'), NULL::uuid, 'retry of same event is ignored');
-SELECT is(public.aglabs_record_agent_handoff(current_setting('test.orders_a')::uuid,
-  '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
-  '40000000-0000-4000-8000-000000000001'), NULL::uuid, 'retry with a changed valid recipient is also ignored');
+SELECT throws_ok($$SELECT public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000003')$$, '23503', NULL, 'conversation must belong to the same company');
+SELECT throws_ok($$SELECT public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000002')$$, '42501', NULL, 'recipient must belong to the same company');
+SELECT throws_ok($$SELECT public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000004')$$, '42501', NULL, 'viewer cannot receive a handoff');
+SELECT throws_ok($$SELECT public.aglabs_apply_order_handoff(current_setting('test.orders_b')::uuid,
+  '30000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000002')$$, '42501', NULL, 'disabled company cannot ingest a handoff');
+SELECT ok(public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000003'), 'valid handoff creates an alert');
+SELECT is(public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000003'), false, 'retry of same event is ignored');
+SELECT is(public.aglabs_apply_order_handoff(current_setting('test.orders_a')::uuid,
+  '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001',
+  1, 'called', now(), '10000000-0000-4000-8000-000000000001'), false, 'retry with a changed valid recipient is also ignored');
 RESET ROLE;
 
 SELECT is((SELECT assigned_agent_id FROM public.conversations

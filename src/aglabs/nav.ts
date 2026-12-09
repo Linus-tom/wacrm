@@ -1,7 +1,7 @@
 // AG LABS: lean navigation for Modo Assistente (assistente-sidebar.tsx).
 // The assistant and the customer-service agent have their own rows at the
 // foot of the sidebar (assistant-nav.tsx).
-import { PEDIDOS_PILOTO_PAGE } from "./pedidos-piloto/paths";
+import { ORDERS_PATH } from "./orders/paths";
 import {
   Home,
   MessageSquare,
@@ -47,7 +47,7 @@ const ASSISTENTE_TITLES: Record<string, string> = {
   "/agente": "Agente de atendimento",
   "/dashboard": "Visão geral",
   "/inbox": "Conversas",
-  [PEDIDOS_PILOTO_PAGE]: "Pedidos",
+  [ORDERS_PATH]: "Pedidos",
   "/contacts": "Contatos",
   "/pipelines": "Funil",
   "/broadcasts": "Campanhas",

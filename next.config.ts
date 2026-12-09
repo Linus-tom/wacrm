@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
-import { PEDIDOS_PILOTO_ASSETS } from "./src/aglabs/pedidos-piloto/paths";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -162,15 +161,6 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [...SECURITY_HEADERS],
       },
-      // AG LABS: allow only the two authenticated fixture documents to
-      // render inside their own CRM, never cross-origin or in production.
-      ...(process.env.NODE_ENV === "development" ? ["index.html", "pedido.html"].map((name) => ({
-        source: `${PEDIDOS_PILOTO_ASSETS}/${name.replace(".", "\\.")}`,
-        headers: [
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Content-Security-Policy-Report-Only", value: "frame-ancestors 'self'" },
-        ],
-      })) : []),
     ];
   },
 };

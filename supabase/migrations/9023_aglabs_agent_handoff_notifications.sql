@@ -32,38 +32,3 @@ GRANT SELECT (user_id, account_id, account_role) ON public.profiles TO service_r
 GRANT SELECT (id, account_id, handoff_event_id) ON public.notifications TO service_role;
 GRANT INSERT (account_id, user_id, type, conversation_id, contact_id, title, handoff_event_id)
   ON public.notifications TO service_role;
-
--- Server-only. No public ingestion endpoint in this change. Validate the
--- conversation, its linked contact, the recipient and the entitlement in
--- one statement. Neither assigns the conversation nor sends a message.
-CREATE FUNCTION public.aglabs_record_agent_handoff(
-  p_account_id uuid,
-  p_conversation_id uuid,
-  p_recipient_user_id uuid,
-  p_event_id uuid
-) RETURNS uuid
-LANGUAGE sql
-SECURITY INVOKER
-SET search_path = ''
-AS $$
-  INSERT INTO public.notifications (
-    account_id, user_id, type, conversation_id, contact_id, title, handoff_event_id
-  )
-  SELECT c.account_id, p.user_id, 'agent_handoff_requested', c.id, ct.id,
-         'The service agent called the team', p_event_id
-  FROM public.conversations c
-  JOIN public.contacts ct ON ct.id = c.contact_id AND ct.account_id = c.account_id
-  JOIN public.profiles p ON p.user_id = p_recipient_user_id AND p.account_id = c.account_id
-  JOIN public.aglabs_account_modules m ON m.account_id = c.account_id AND m.module_key = 'orders'
-  WHERE c.id = p_conversation_id
-    AND c.account_id = p_account_id
-    AND p.account_role IN ('agent', 'admin', 'owner')
-    AND p_event_id IS NOT NULL
-  ON CONFLICT (account_id, handoff_event_id) WHERE handoff_event_id IS NOT NULL DO NOTHING
-  RETURNING id;
-$$;
-
-REVOKE ALL ON FUNCTION public.aglabs_record_agent_handoff(uuid, uuid, uuid, uuid)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.aglabs_record_agent_handoff(uuid, uuid, uuid, uuid)
-  TO service_role;

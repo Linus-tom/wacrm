@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { getPedidosPilotoAccess } from "@/aglabs/pedidos-piloto/access";
 import { DashboardShell } from "./dashboard-shell";
 
-// Server layout: no-index metadata and server-resolved module access
+// Server layout whose only job is to declare "do not index" metadata
 // for the authed app. robots.ts already disallows these paths at the
 // crawler-level and middleware redirects unauthenticated visitors, so
 // this is belt-and-suspenders — but SEO-critical if a URL ever leaks
@@ -20,11 +19,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function DashboardLayout({
+export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const showPedidosPiloto = await getPedidosPilotoAccess() === "allowed";
-  return <DashboardShell showPedidosPiloto={showPedidosPiloto}>{children}</DashboardShell>;
+  // Keep this layout free of request data: dashboard pages stay prerendered.
+  // Module visibility is resolved per session in OrdersVisibilityProvider.
+  return <DashboardShell>{children}</DashboardShell>;
 }
