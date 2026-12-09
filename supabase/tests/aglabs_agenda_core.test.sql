@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(25);
+SELECT plan(29);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('99000000-0000-4000-8000-000000000001', 'agenda-a@example.invalid', '{}'),
@@ -41,9 +41,13 @@ SELECT throws_ok('SELECT * FROM public.aglabs_agenda_professionals', '42501', NU
 SELECT throws_ok('SELECT * FROM public.aglabs_agenda_reservations', '42501', NULL, 'session cannot read reservations directly');
 SELECT throws_ok($$SELECT pg_temp.reserve('a', 1, 1, '09:00', '09:30')$$,
  '42501', NULL, 'session cannot call internal RPC even for its own tenant');
+SELECT throws_ok($$UPDATE public.aglabs_agenda_professionals SET scheduling_policy = '{}'$$, '42501', NULL, 'session cannot write policy directly');
 RESET ROLE;
 
 SET LOCAL ROLE service_role;
+SELECT ok((SELECT bool_and(scheduling_policy IS NULL) FROM public.aglabs_agenda_professionals WHERE account_id = current_setting('test.agenda_a')::uuid), 'hours are unset by default');
+SELECT lives_ok($$UPDATE public.aglabs_agenda_professionals SET scheduling_policy = '{"timeZone":"America/Sao_Paulo","durationMinutes":45,"stepMinutes":15,"shifts":[]}' WHERE account_id = current_setting('test.agenda_a')::uuid$$, 'trusted server can store policy');
+SELECT throws_ok($$UPDATE public.aglabs_agenda_professionals SET scheduling_policy = '[]' WHERE account_id = current_setting('test.agenda_a')::uuid$$, '23514', NULL, 'database rejects a non-object policy');
 SELECT is(pg_temp.reserve('a', 1, 1, '09:00', '09:30')->>'status', 'reserved', 'server can reserve');
 SELECT is(pg_temp.reserve('a', 1, 1, '09:00', '09:30')->>'id',
  (SELECT id::text FROM public.aglabs_agenda_reservations WHERE account_id = current_setting('test.agenda_a')::uuid),

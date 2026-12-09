@@ -54,3 +54,30 @@ supabase test db --local supabase/tests/aglabs_agenda_core.test.sql
 
 Use apenas um banco de desenvolvimento descartável. Os dados do pgTAP são
 fictícios e o teste desfaz a transação no final.
+
+## Segunda fatia: semana e expediente por profissional
+
+- Em homologação, habilite `TOMCRM_AGENDA_ENABLED=1` no servidor e provisione
+  uma profissional ativa somente na empresa de teste. Com a flag desligada ou
+  sem profissional ativa, não há acesso aos dados pela API ou pelo menu.
+  Operadores leem o calendário e admins podem salvar o expediente. Nenhuma
+  conta ou profissional é criada pela migração. Não ativar em produção.
+- **Tom CRM é a fonte das regras de horário:** fuso IANA, turnos semanais,
+  pausas (turnos separados), duração padrão e grade. Dia sem turno é fechado;
+  expediente não configurado não equivale a disponibilidade. Não altere nem
+  cancele reservas quando o expediente muda. A tela exibe os ocupados no fuso
+  da profissional e não oferece gravação de reservas nesta fase.
+- A Bia mantém no Hermes a forma de conversar, as orientações de atendimento
+  aprovadas e procedimentos da clínica. Conversas de treinamento não são
+  fonte oficial de expediente. Confirme com a Dra. Gabrielle o expediente,
+  as durações por tipo, feriados/bloqueios e se já usa Google Agenda. Não copiar
+  histórico, notas clínicas ou gravações para configurar o conector.
+- Próxima integração: consulta somente leitura por credencial dedicada e
+  revogável, vinculada no servidor à empresa/profissional da Bia. Não aceitar
+  um `account_id` escolhido pelo agente e não expor a chave administrativa.
+  A resposta traz apenas horários, não nomes nem eventos de terceiros. Testar
+  expediente, data fechada, indisponibilidade e transferência humana com dados
+  fictícios. Até o serviço transacional fazer as verificações, a Bia não promete
+  reserva, mesmo se tiver encontrado horário. Bloqueios avulsos, durações por
+  procedimento, conector Google, reserva/remarcação e ferramenta Hermes ainda
+  não estão nesta entrega.

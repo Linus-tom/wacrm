@@ -115,12 +115,14 @@ import { useTranslations } from "next-intl";
 import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { Wordmark } from "@/aglabs/components/wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
-import { isRouteWithin } from "@/aglabs/nav";
+import { AGENDA_NAV, isRouteWithin } from "@/aglabs/nav";
+import { useAgendaAccess } from "@/aglabs/agenda/use-access";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const showAgenda = useAgendaAccess();
   const closeButton = useMobileSidebar(open, onClose);
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
@@ -189,7 +191,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {(showAgenda ? [...navItems, { ...AGENDA_NAV, labelKey: "agenda" }] : navItems).map((item) => {
               const isActive =
                 isRouteWithin(pathname, item.href);
 
@@ -217,7 +219,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     )}
                   >
                     <item.icon className="h-4 w-4" />
-                    <span className="flex-1">{t(item.labelKey as string)}</span>
+                    <span className="flex-1">{item.labelKey === "agenda" ? AGENDA_NAV.label : t(item.labelKey as string)}</span>
                     {item.beta && (
                       <span
                         aria-label={t("beta")}
