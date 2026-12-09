@@ -638,14 +638,13 @@ function Calendar({
                   }
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">
                       {dayNames[i]}
                       <span
                         className={`ml-1.5 text-xs font-normal whitespace-nowrap ${
-                          civilKey(day) === week.today ? 'text-primary' : 'text-muted-foreground'
+                          civilKey(day) === week.today ? 'rounded-full bg-primary px-1.5 py-0.5 font-medium text-primary-foreground' : 'text-muted-foreground'
                         }`}
                       >
-                        {civilKey(day) === week.today ? 'Hoje · ' : ''}
                         {shortDate.format(day)}
                       </span>
                     </h3>
