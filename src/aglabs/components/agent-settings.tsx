@@ -179,14 +179,15 @@ export function AgentSettings({
 
       {view === "instrucoes" && (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col gap-2 p-4">
+          <div className="aglabs-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
             <Label htmlFor="aglabs-agent-instructions">Contexto do negócio e instruções</Label>
             <Textarea
               id="aglabs-agent-instructions"
+              rows={3}
               value={promptValue}
               maxLength={8000}
               onChange={(e) => setPrompt(e.target.value)}
-              className="min-h-40 flex-1 resize-none"
+              className="min-h-24 shrink-0 resize-none"
             />
             {blanks.length > 0 ? (
               <BlanksHint blanks={blanks} />
