@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   stored: null as Record<string, unknown> | null,
   validateCalls: [] as { provider: string; apiKey: string; baseUrl: string | null }[],
   updates: [] as Record<string, unknown>[],
+  updated: true,
 }))
 
 vi.mock('next/server', () => ({
@@ -31,12 +32,17 @@ vi.mock('@/lib/auth/account', () => ({
             maybeSingle: async () => ({ data: h.stored, error: null }),
           }),
         }),
-        update: (patch: Record<string, unknown>) => ({
-          eq: async () => {
-            h.updates.push(patch)
-            return { error: null }
-          },
-        }),
+        update: (patch: Record<string, unknown>) => {
+          const update = {
+            eq: () => update,
+            select: () => update,
+            maybeSingle: async () => {
+              h.updates.push(patch)
+              return { data: h.updated ? { id: 'cfg-1' } : null, error: null }
+            },
+          }
+          return update
+        },
       }),
     },
   }),
@@ -77,6 +83,7 @@ beforeEach(() => {
   __resetRateLimitForTests()
   h.validateCalls = []
   h.updates = []
+  h.updated = true
   h.stored = {
     id: 'cfg-1',
     provider: 'chatgpt',

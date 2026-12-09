@@ -6,7 +6,7 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
   decrypt: (v: string) => `plain:${v}`,
 }))
 
-import { loadAiConfig } from './config'
+import { isAutoReplyConnectionCurrent, loadAiConfig, loadEmbeddingsKey } from './config'
 
 function dbReturning(row: Record<string, unknown> | null): SupabaseClient {
   const chain = {
@@ -19,6 +19,7 @@ function dbReturning(row: Record<string, unknown> | null): SupabaseClient {
 }
 
 const ROW = {
+  id: 'cfg-1',
   provider: 'openai',
   model: 'gpt-x',
   base_url: null,
@@ -49,5 +50,33 @@ describe('loadAiConfig requireActive', () => {
     expect(
       await loadAiConfig(dbReturning(null), 'acct', { requireActive: false }),
     ).toBeNull()
+  })
+})
+
+
+describe('native AI disconnection', () => {
+  it('leaves no saved key for embeddings ingestion', async () => {
+    expect(await loadEmbeddingsKey(dbReturning(null), 'acct')).toEqual({ key: null, corrupt: false })
+  })
+
+  it('checks only the original active auto-reply connection, without loading a key', async () => {
+    const chain = {
+      from: vi.fn(() => chain),
+      select: vi.fn(() => chain),
+      eq: vi.fn(() => chain),
+      neq: vi.fn(() => chain),
+      maybeSingle: vi.fn().mockResolvedValueOnce({ data: { id: 'cfg-1' }, error: null })
+        .mockResolvedValueOnce({ data: null, error: null })
+        .mockResolvedValueOnce({ data: null, error: new Error('unavailable') }),
+    }
+    const db = chain as unknown as SupabaseClient
+    expect(await isAutoReplyConnectionCurrent(db, 'acct', 'cfg-1')).toBe(true)
+    expect(chain.from).toHaveBeenCalledWith('ai_configs')
+    expect(chain.select).toHaveBeenCalledWith('id')
+    expect(chain.eq.mock.calls).toEqual([
+      ['account_id', 'acct'], ['id', 'cfg-1'], ['is_active', true], ['auto_reply_enabled', true],
+    ])
+    expect(await isAutoReplyConnectionCurrent(db, 'acct', 'cfg-1')).toBe(false)
+    await expect(isAutoReplyConnectionCurrent(db, 'acct', 'cfg-1')).rejects.toThrow('unavailable')
   })
 })
