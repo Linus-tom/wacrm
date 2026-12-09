@@ -1,14 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Plus,
   Settings2,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Sheet,
+  SheetTrigger,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { useAuth } from '@/hooks/use-auth';
 import {
   addDays,
@@ -46,184 +58,306 @@ const shortDate = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'UTC',
 });
 
+function normalizeTime(value: string) {
+  return value.trim().replace(/^(\d{2})(\d{2})$/, '$1:$2');
+}
+
 function PolicyEditor({ week, onSaved }: { week: Week; onSaved: () => void }) {
-  const [draft, setDraft] = useState<SchedulingPolicy>(
-    week.policy ?? {
-      timeZone: week.timeZone,
-      durationMinutes: 30,
-      stepMinutes: 15,
-      shifts: [],
-    }
-  );
+  const title = useRef<HTMLHeadingElement>(null);
+  const initialPolicy = week.policy ?? {
+    timeZone: week.timeZone,
+    durationMinutes: 30,
+    stepMinutes: 15,
+    shifts: [],
+  };
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<SchedulingPolicy>(initialPolicy);
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
-  const change = (i: number, value: Partial<Shift>) =>
+  const change = (index: number, value: Partial<Shift>) =>
     setDraft((state) => ({
       ...state,
-      shifts: state.shifts.map((s, j) => (i === j ? { ...s, ...value } : s)),
+      shifts: state.shifts.map((shift, i) =>
+        i === index ? { ...shift, ...value } : shift
+      ),
     }));
-  const field = 'rounded-md border bg-background px-2 py-1.5';
+
   return (
-    <form
-      className="bg-card space-y-4 rounded-lg border p-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (saving) return;
-        const policy = parsePolicy(draft);
-        if (!policy) {
-          setStatus(
-            'Revise o fuso e os turnos. Turnos do mesmo dia não podem se sobrepor.'
-          );
+    <Sheet
+      open={open}
+      disablePointerDismissal
+      onOpenChange={(next, event) => {
+        if (saving) {
+          event.cancel();
           return;
         }
-        setStatus('');
-        setSaving(true);
-        try {
-          const result = await fetch(
-            `/api/aglabs/agenda?professional=${encodeURIComponent(week.selected)}`,
-            {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(policy),
-            }
-          );
-          if (!result.ok) throw new Error();
-          onSaved();
-        } catch {
-          setStatus(
-            'Não foi possível salvar. Recarregue a Agenda e tente novamente.'
-          );
-        } finally {
-          setSaving(false);
+        if (next) {
+          setDraft(initialPolicy);
+          setStatus('');
         }
+        setOpen(next);
       }}
     >
-      <h2 className="font-semibold">Expediente da profissional</h2>
-      <p className="text-muted-foreground text-sm">
-        Use mais de um turno para separar manhã e tarde. Dia sem turno fica
-        fechado. Salvar a configuração não altera reservas existentes.
-      </p>
-      <fieldset disabled={saving} className="space-y-4">
-        <div className="flex flex-wrap gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            Fuso horário
-            <input
-              className={field}
-              maxLength={80}
-              required
-              value={draft.timeZone}
-              onChange={(e) => setDraft({ ...draft, timeZone: e.target.value })}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Duração (min)
-            <input
-              type="number"
-              className={`${field} w-28`}
-              min={5}
-              max={480}
-              required
-              value={draft.durationMinutes}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  durationMinutes: e.target.valueAsNumber || 0,
-                })
-              }
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Grade (min)
-            <input
-              type="number"
-              className={`${field} w-28`}
-              min={5}
-              max={120}
-              required
-              value={draft.stepMinutes}
-              onChange={(e) =>
-                setDraft({ ...draft, stepMinutes: e.target.valueAsNumber || 0 })
-              }
-            />
-          </label>
-        </div>
-        {draft.shifts.map((shift, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label={`Dia do turno ${i + 1}`}
-              className={field}
-              value={shift.day}
-              onChange={(e) => change(i, { day: Number(e.target.value) })}
-            >
-              {dayNames.map((day, j) => (
-                <option key={day} value={j + 1}>
-                  {day}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label={`Início do turno ${i + 1}`}
-              className={field}
-              required
-              type="time"
-              value={shift.opens}
-              onChange={(e) => change(i, { opens: e.target.value })}
-            />
-            <span aria-hidden="true">–</span>
-            <input
-              aria-label={`Fim do turno ${i + 1} (HH:MM)`}
-              className={`${field} w-24`}
-              inputMode="numeric"
-              placeholder="HH:MM"
-              required
-              maxLength={5}
-              value={shift.closes}
-              onChange={(e) => change(i, { closes: e.target.value })}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Remover turno ${i + 1}`}
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  shifts: draft.shifts.filter((_, j) => i !== j),
-                })
-              }
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        ))}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={draft.shifts.length >= 28}
-            onClick={() =>
-              setDraft({
-                ...draft,
-                shifts: [
-                  ...draft.shifts,
-                  { day: 1, opens: '08:00', closes: '12:00' },
-                ],
-              })
+      <SheetTrigger render={<Button type="button" variant="outline" />}>
+        <Settings2 className="size-4" /> Expediente
+      </SheetTrigger>
+      <SheetContent
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[32rem]"
+        showCloseButton={false}
+        initialFocus={title}
+      >
+        <div className="border-b px-4 py-4 pr-14 sm:px-5 sm:pr-14">
+          <SheetTitle
+            ref={title}
+            tabIndex={-1}
+            className="text-lg font-semibold outline-none"
+          >
+            Configurar expediente
+          </SheetTitle>
+          <SheetDescription>
+            {week.professionals.find((p) => p.id === week.selected)?.name}
+          </SheetDescription>
+          <SheetClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute top-4 right-4"
+                aria-label="Fechar expediente"
+                disabled={saving}
+              />
             }
           >
-            Adicionar turno
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? 'Salvando…' : 'Salvar expediente'}
-          </Button>
+            <X className="size-4" />
+          </SheetClose>
         </div>
-      </fieldset>
-      {status && (
-        <p role="alert" className="text-destructive text-sm">
-          {status}
-        </p>
-      )}
-    </form>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (saving) return;
+            const policy = parsePolicy({
+              ...draft,
+              timeZone: draft.timeZone.trim(),
+              shifts: draft.shifts.map((shift) => ({
+                ...shift,
+                opens: normalizeTime(shift.opens),
+                closes: normalizeTime(shift.closes),
+              })),
+            });
+            if (!policy) {
+              setStatus(
+                'Confira o fuso e os horários: o início deve vir antes do fim e os turnos não podem se sobrepor.'
+              );
+              return;
+            }
+            setStatus('');
+            setSaving(true);
+            try {
+              const result = await fetch(
+                `/api/aglabs/agenda?professional=${encodeURIComponent(week.selected)}`,
+                {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(policy),
+                }
+              );
+              if (!result.ok) throw new Error();
+              setOpen(false);
+              onSaved();
+            } catch {
+              setStatus(
+                'Não foi possível salvar o expediente. Seus ajustes continuam aqui; tente novamente.'
+              );
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+            <fieldset disabled={saving} className="grid grid-cols-2 gap-3">
+              <legend className="mb-2 text-sm font-semibold">
+                Regras de agendamento
+              </legend>
+              <label className="flex min-w-0 flex-col gap-1.5 font-medium">
+                Duração (min)
+                <Input
+                  type="number"
+                  min={5}
+                  max={480}
+                  required
+                  value={draft.durationMinutes || ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      durationMinutes: e.target.valueAsNumber || 0,
+                    })
+                  }
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5 font-medium">
+                Oferecer a cada (min)
+                <Input
+                  type="number"
+                  min={5}
+                  max={120}
+                  required
+                  value={draft.stepMinutes || ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      stepMinutes: e.target.valueAsNumber || 0,
+                    })
+                  }
+                />
+              </label>
+              <label className="col-span-2 flex min-w-0 flex-col gap-1.5 font-medium">
+                Fuso horário
+                <Input
+                  maxLength={80}
+                  required
+                  value={draft.timeZone}
+                  placeholder="America/Sao_Paulo"
+                  onChange={(e) =>
+                    setDraft({ ...draft, timeZone: e.target.value })
+                  }
+                />
+              </label>
+            </fieldset>
+            <fieldset disabled={saving} className="mt-5">
+              <legend className="text-sm font-semibold">
+                Horários da semana
+              </legend>
+              <p className="text-muted-foreground mt-1 mb-2 text-xs">
+                Adicione dois turnos para ter uma pausa. Dias sem turno ficam
+                fechados.
+              </p>
+              <div className="divide-border divide-y rounded-lg border">
+                {dayNames.map((day, index) => {
+                  const shifts = draft.shifts.flatMap((shift, i) =>
+                    shift.day === index + 1 ? [{ shift, i }] : []
+                  );
+                  return (
+                    <div
+                      key={day}
+                      className="px-2.5 py-1.5 sm:px-3"
+                      role="group"
+                      aria-label={day}
+                    >
+                      <div className="flex min-h-7 items-center justify-between gap-2">
+                        <span className="font-medium">{day}</span>
+                        <div className="flex items-center gap-2">
+                          {!shifts.length && (
+                            <span className="text-muted-foreground text-xs">
+                              Fechado
+                            </span>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Adicionar turno: ${day}`}
+                            title={`Adicionar turno: ${day}`}
+                            disabled={draft.shifts.length >= 28}
+                            onClick={() =>
+                              setDraft((state) => ({
+                                ...state,
+                                shifts: [
+                                  ...state.shifts,
+                                  {
+                                    day: index + 1,
+                                    opens: shifts.length ? '' : '08:00',
+                                    closes: shifts.length ? '' : '12:00',
+                                  },
+                                ],
+                              }))
+                            }
+                          >
+                            <Plus className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      {shifts.map(({ shift, i }, order) => (
+                        <div
+                          key={i}
+                          className="mt-1.5 mb-1 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2"
+                        >
+                          <Input
+                            aria-label={`Início: ${day}, turno ${order + 1}`}
+                            required
+                            inputMode="numeric"
+                            maxLength={5}
+                            placeholder="HH:MM"
+                            value={shift.opens}
+                            onChange={(e) =>
+                              change(i, { opens: e.target.value })
+                            }
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                          >
+                            até
+                          </span>
+                          <Input
+                            aria-label={`Fim: ${day}, turno ${order + 1} (HH:MM)`}
+                            required
+                            inputMode="numeric"
+                            maxLength={5}
+                            placeholder="HH:MM"
+                            value={shift.closes}
+                            onChange={(e) =>
+                              change(i, { closes: e.target.value })
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Remover: ${day}, turno ${order + 1}`}
+                            onClick={() =>
+                              setDraft((state) => ({
+                                ...state,
+                                shifts: state.shifts.filter((_, j) => i !== j),
+                              }))
+                            }
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+          <div className="bg-popover border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+            {status && (
+              <p role="alert" className="text-destructive mb-2 text-xs">
+                {status}
+              </p>
+            )}
+            <p className="text-muted-foreground mb-2 text-xs">
+              Reservas existentes não serão alteradas.
+            </p>
+            <div className="flex justify-end gap-2">
+              <SheetClose
+                render={
+                  <Button type="button" variant="outline" disabled={saving} />
+                }
+              >
+                Cancelar
+              </SheetClose>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Salvando…' : 'Salvar expediente'}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -233,12 +367,12 @@ function Calendar() {
   const [version, refresh] = useState(0);
   const [result, setResult] = useState<{
     key: string;
+    scope?: string;
     data?: Week;
     error?: string;
   }>();
-  const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState('');
-  const key = `${professional}/${date}/${version}`;
+  const scope = `${professional}/${date}`;
+  const key = `${scope}/${version}`;
   useEffect(() => {
     const abort = new AbortController();
     const q = new URLSearchParams();
@@ -256,7 +390,7 @@ function Calendar() {
               ? 'Agenda indisponível para esta empresa ou perfil.'
               : 'Não foi possível carregar a Agenda.',
           };
-        return { key, data: (await response.json()) as Week };
+        return { key, scope, data: (await response.json()) as Week };
       })
       .then((value) => {
         if (!abort.signal.aborted) setResult(value);
@@ -266,13 +400,39 @@ function Calendar() {
           setResult({ key, error: 'Não foi possível carregar a Agenda.' });
       });
     return () => abort.abort();
-  }, [date, professional, key]);
-  const week = result?.key === key ? result.data : undefined;
+  }, [date, professional, key, scope]);
+  const week = result?.scope === scope && result.data ? result.data : undefined;
   const error = result?.key === key ? result.error : undefined;
   const start = week ? civilDate(week.week) : null;
+  const days = useMemo(() => {
+    if (!week || start === null) return [];
+    const formatTime = new Intl.DateTimeFormat('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: week.timeZone,
+    }).format;
+    const dates = Array.from({ length: 8 }, (_, i) => addDays(start, i));
+    const boundaries = dates.map((day) => dayBoundary(day, week.timeZone));
+    const reservations = week.reservations.map((slot) => ({
+      ...slot,
+      start: Date.parse(slot.starts_at),
+      end: Date.parse(slot.ends_at),
+    }));
+    return dates.slice(0, 7).map((day, i) => ({
+      day,
+      shifts: week.policy?.shifts.filter((shift) => shift.day === isoDay(day)),
+      bookings: reservations
+        .filter(
+          (slot) => slot.start < boundaries[i + 1] && slot.end > boundaries[i]
+        )
+        .map((slot) => ({
+          id: slot.id,
+          from: slot.start < boundaries[i] ? '00:00' : formatTime(slot.start),
+          to: slot.end >= boundaries[i + 1] ? '24:00' : formatTime(slot.end),
+        })),
+    }));
+  }, [start, week]);
   function navigate(ms: number | '') {
-    setNotice('');
-    setEditing(false);
     setDate(ms === '' ? '' : civilKey(ms));
   }
   return (
@@ -310,11 +470,6 @@ function Calendar() {
       {!week && !error && (
         <p role="status" className="text-muted-foreground">
           Carregando semana…
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="text-sm">
-          {notice}
         </p>
       )}
       {week && start !== null && (
@@ -356,8 +511,6 @@ function Calendar() {
                 value={week.selected}
                 onChange={(e) => {
                   setProfessional(e.target.value);
-                  setEditing(false);
-                  setNotice('');
                 }}
               >
                 {week.professionals.map((p) => (
@@ -372,14 +525,14 @@ function Calendar() {
               </span>
             )}
             {week.canEdit && (
-              <Button
-                type="button"
-                variant="outline"
-                aria-expanded={editing}
-                onClick={() => setEditing(!editing)}
-              >
-                <Settings2 className="size-4" /> Expediente
-              </Button>
+              <PolicyEditor
+                key={week.selected}
+                week={week}
+                onSaved={() => {
+                  toast.success('Expediente salvo.');
+                  refresh((value) => value + 1);
+                }}
+              />
             )}
           </div>
           <p className="text-muted-foreground text-sm">
@@ -388,34 +541,8 @@ function Calendar() {
               ? ` · Duração padrão: ${week.policy.durationMinutes} min`
               : ' · Expediente ainda não configurado'}
           </p>
-          {editing && week.canEdit && (
-            <PolicyEditor
-              key={week.selected}
-              week={week}
-              onSaved={() => {
-                setEditing(false);
-                setNotice('Expediente salvo.');
-                refresh(version + 1);
-              }}
-            />
-          )}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
-            {Array.from({ length: 7 }, (_, i) => {
-              const day = addDays(start, i);
-              const startMs = dayBoundary(day, week.timeZone);
-              const endMs = dayBoundary(addDays(day, 1), week.timeZone);
-              const time = new Intl.DateTimeFormat('pt-BR', {
-                hour: '2-digit',
-                minute: '2-digit',
-                timeZone: week.timeZone,
-              });
-              const shifts = week.policy?.shifts.filter(
-                (shift) => shift.day === isoDay(day)
-              );
-              const bookings = week.reservations.filter(
-                ({ starts_at, ends_at }) =>
-                  Date.parse(starts_at) < endMs && Date.parse(ends_at) > startMs
-              );
+            {days.map(({ day, shifts, bookings }, i) => {
               return (
                 <article
                   key={day}
@@ -448,13 +575,7 @@ function Calendar() {
                     >
                       Ocupado
                       <br />
-                      {Date.parse(slot.starts_at) < startMs
-                        ? '00:00'
-                        : time.format(Date.parse(slot.starts_at))}
-                      –
-                      {Date.parse(slot.ends_at) >= endMs
-                        ? '24:00'
-                        : time.format(Date.parse(slot.ends_at))}
+                      {slot.from}–{slot.to}
                     </p>
                   ))}
                   {bookings.length === 0 && (
@@ -472,6 +593,13 @@ function Calendar() {
   );
 }
 export default function AgendaPage() {
-  const { accountId, user, accountRole } = useAuth();
+  const { accountId, user, accountRole, accountStatus } = useAuth();
+  if (accountStatus === 'loading') {
+    return (
+      <p role="status" className="text-muted-foreground">
+        Carregando Agenda…
+      </p>
+    );
+  }
   return <Calendar key={`${user?.id}/${accountId}/${accountRole}`} />;
 }
