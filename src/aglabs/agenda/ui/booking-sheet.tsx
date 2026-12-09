@@ -221,7 +221,7 @@ export function BookingSheet({
       }}
     >
       <SheetContent
-        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[28rem]"
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[30rem]"
         showCloseButton={false}
         initialFocus={title}
       >
@@ -363,7 +363,7 @@ export function BookingSheet({
             )}
             {confirmCancel ? (
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <span className="mr-auto text-sm">Cancelar este agendamento?</span>
+                <span className="mr-auto text-sm">Desmarcar este agendamento?</span>
                 <Button
                   type="button"
                   variant="outline"
@@ -384,7 +384,7 @@ export function BookingSheet({
                       );
                   }}
                 >
-                  {saving ? 'Cancelando…' : 'Cancelar agendamento'}
+                  {saving ? 'Desmarcando…' : 'Desmarcar'}
                 </Button>
               </div>
             ) : (
@@ -397,7 +397,7 @@ export function BookingSheet({
                     disabled={saving}
                     onClick={() => setConfirmCancel(true)}
                   >
-                    <Trash2 className="size-4" /> Cancelar
+                    <Trash2 className="size-4" /> Desmarcar
                   </Button>
                 )}
                 <SheetClose

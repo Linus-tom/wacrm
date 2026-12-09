@@ -229,7 +229,7 @@ export function GooglePanel({
         {dot && <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />}
       </SheetTrigger>
       <SheetContent
-        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[28rem]"
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[30rem]"
         showCloseButton={false}
         initialFocus={title}
       >
@@ -260,9 +260,9 @@ export function GooglePanel({
             </p>
           )}
           {!state && !error && (
-            <p role="status" className="text-muted-foreground">
-              Carregando…
-            </p>
+            <div role="status" aria-label="Carregando" className="flex h-32 items-center justify-center">
+              <Loader2 className="size-5 animate-spin text-primary" />
+            </div>
           )}
           {state && !state.configured && (
             <p className="text-muted-foreground">
@@ -271,19 +271,22 @@ export function GooglePanel({
           )}
           {state?.configured && status === 'disconnected' && (
             <>
-              <p>
-                Conecte uma conta Google para manter esta agenda igual nos dois lados:
+              <p className="text-muted-foreground">
+                Conecte uma conta Google para manter esta agenda igual nos dois lados.
               </p>
-              <ul className="text-muted-foreground list-disc space-y-1 pl-5">
-                <li>agendamentos criados, remarcados ou cancelados no CRM vão para o Google;</li>
-                <li>compromissos marcados ou alterados pelo celular aparecem aqui em até 1 minuto;</li>
-                <li>horários ocupados no Google não ficam livres no CRM.</li>
+              <ul className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3">
+                {[
+                  'Agendamentos criados, remarcados ou desmarcados no CRM vão para o Google.',
+                  'Compromissos marcados ou alterados pelo celular aparecem aqui em até 1 minuto.',
+                  'Horários ocupados no Google não ficam livres no CRM.',
+                ].map((item) => (
+                  <li key={item} className="flex gap-2">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ul>
-              {state.canManage ? (
-                <Button className="w-full" nativeButton={false} render={<a href={connectHref} />}>
-                  <GoogleMark /> Conectar Google Agenda
-                </Button>
-              ) : (
+              {!state.canManage && (
                 <p className="text-muted-foreground">Peça a um administrador para conectar.</p>
               )}
             </>
@@ -295,11 +298,6 @@ export function GooglePanel({
                 O acesso ao Google expirou ou foi removido. As alterações do CRM ficam guardadas e
                 serão enviadas quando você reconectar.
               </p>
-              {state.canManage && (
-                <Button className="w-full" nativeButton={false} render={<a href={connectHref} />}>
-                  <GoogleMark /> Reconectar Google Agenda
-                </Button>
-              )}
             </>
           )}
           {state?.configured && status === 'calendar_required' && (
@@ -315,7 +313,7 @@ export function GooglePanel({
           )}
           {state?.configured && status === 'active' && (
             <>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 p-3">
                 <dt className="text-muted-foreground">Conta</dt>
                 <dd className="truncate">{connection?.googleAccount ?? '—'}</dd>
                 <dt className="text-muted-foreground">Agenda</dt>
@@ -343,45 +341,15 @@ export function GooglePanel({
                   )}
                 </div>
               )}
-              {changing ? (
-                calendarChooser
-              ) : (
-                state.canManage && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!!busy}
-                      onClick={async () => {
-                        if (await act('sync')) toast.success('Agenda sincronizada.');
-                      }}
-                    >
-                      {busy === 'sync' ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : (
-                        <RefreshCw className="size-4" />
-                      )}
-                      Sincronizar agora
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!!busy}
-                      onClick={() => setChanging(true)}
-                    >
-                      Trocar agenda
-                    </Button>
-                  </div>
-                )
-              )}
+              {changing && calendarChooser}
             </>
           )}
         </div>
-        {state?.canManage && status !== 'disconnected' && (
+        {state?.configured && state.canManage && !changing && (
           <div className="bg-popover border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
             {confirmDisconnect ? (
               <div className="space-y-2">
-                <p className="text-xs">
+                <p className="text-xs text-muted-foreground">
                   Os agendamentos do CRM continuam aqui e os eventos já criados continuam no
                   Google. Compromissos que vieram só do Google deixam de aparecer no CRM.
                 </p>
@@ -411,15 +379,60 @@ export function GooglePanel({
                 </div>
               </div>
             ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive"
-                disabled={!!busy}
-                onClick={() => setConfirmDisconnect(true)}
-              >
-                <Unplug className="size-4" /> Desconectar Google
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {status !== 'disconnected' && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="mr-auto text-destructive"
+                    disabled={!!busy}
+                    onClick={() => setConfirmDisconnect(true)}
+                  >
+                    <Unplug className="size-4" /> Desconectar
+                  </Button>
+                )}
+                {status === 'disconnected' && (
+                  <>
+                    <SheetClose render={<Button type="button" variant="outline" />}>
+                      Fechar
+                    </SheetClose>
+                    <Button nativeButton={false} render={<a href={connectHref} />}>
+                      <GoogleMark /> Conectar Google Agenda
+                    </Button>
+                  </>
+                )}
+                {status === 'reconnect_required' && (
+                  <Button nativeButton={false} render={<a href={connectHref} />}>
+                    <GoogleMark /> Reconectar
+                  </Button>
+                )}
+                {status === 'active' && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!!busy}
+                      onClick={() => setChanging(true)}
+                    >
+                      Trocar agenda
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={!!busy}
+                      onClick={async () => {
+                        if (await act('sync')) toast.success('Agenda sincronizada.');
+                      }}
+                    >
+                      {busy === 'sync' ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="size-4" />
+                      )}
+                      Sincronizar agora
+                    </Button>
+                  </>
+                )}
+              </div>
             )}
           </div>
         )}

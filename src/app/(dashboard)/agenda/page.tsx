@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
-  CalendarDays,
   Clock3,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Plus,
   Settings2,
   Trash2,
@@ -16,6 +16,13 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Sheet,
   SheetTrigger,
@@ -130,7 +137,7 @@ function PolicyEditor({
         <Settings2 className="size-4" /> Expediente
       </SheetTrigger>
       <SheetContent
-        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[32rem]"
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[30rem]"
         showCloseButton={false}
         initialFocus={title}
       >
@@ -470,111 +477,31 @@ function Calendar({
   function navigate(ms: number | '') {
     setDate(ms === '' ? '' : civilKey(ms));
   }
+  const selectedName =
+    week?.professionals.find((p) => p.id === week.selected)?.name ?? '';
+  const newBooking = () => {
+    if (!week || start === null) return;
+    const today = civilDate(week.today);
+    const inWeek = today !== null && today >= start && today < addDays(start, 7);
+    setTarget({ mode: 'new', date: civilKey(inWeek ? today : start) });
+  };
   return (
-    <section
-      className="mx-auto max-w-7xl space-y-5"
-      aria-labelledby="agenda-title"
-    >
-      <header>
-        <h1
-          id="agenda-title"
-          className="flex items-center gap-2 text-2xl font-semibold"
-        >
-          <CalendarDays className="size-6" /> Agenda
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Agendamentos, expediente e horários ocupados.
-        </p>
-      </header>
-      {error && (
-        <p role="alert">
-          {error}{' '}
-          <Button
-            variant="outline"
-            onClick={() => {
-              setProfessional('');
-              navigate('');
-              refresh(version + 1);
-            }}
-          >
-            Atualizar
-          </Button>
-        </p>
-      )}
-      {!week && !error && (
-        <p role="status" className="text-muted-foreground">
-          Carregando semana…
-        </p>
-      )}
-      {week && start !== null && (
-        <>
+    <div className="space-y-6" aria-labelledby="agenda-title">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 id="agenda-title" className="text-2xl font-bold text-foreground">
+            Agenda
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Agendamentos, expediente e horários ocupados.
+          </p>
+        </div>
+        {week && start !== null && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label="Semana anterior"
-              onClick={() => navigate(addDays(start, -7))}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate('')}
-            >
-              Hoje
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label="Próxima semana"
-              onClick={() => navigate(addDays(start, 7))}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-            <span className="font-medium">
-              {shortDate.format(start)} a {shortDate.format(addDays(start, 6))}{' '}
-              · {week.week.slice(0, 4)}
-            </span>
-            {week.professionals.length > 1 ? (
-              <select
-                aria-label="Profissional"
-                className="bg-background rounded-md border px-2 py-1.5"
-                value={week.selected}
-                onChange={(e) => {
-                  setProfessional(e.target.value);
-                }}
-              >
-                {week.professionals.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="text-muted-foreground text-sm">
-                {week.professionals[0]?.name}
-              </span>
-            )}
-            <Button
-              type="button"
-              onClick={() => {
-                const today = civilDate(week.today);
-                const inWeek =
-                  today !== null && today >= start && today < addDays(start, 7);
-                setTarget({ mode: 'new', date: civilKey(inWeek ? today : start) });
-              }}
-            >
-              <Plus className="size-4" /> Novo agendamento
-            </Button>
             <GooglePanel
               key={`google/${week.selected}`}
               professionalId={week.selected}
-              professionalName={
-                week.professionals.find((p) => p.id === week.selected)?.name ?? ''
-              }
+              professionalName={selectedName}
               autoOpen={googleResult === 'connected' || googleResult === 'scopes'}
               onChanged={() => refresh((value) => value + 1)}
             />
@@ -589,33 +516,139 @@ function Calendar({
                 }}
               />
             )}
+            <Button type="button" onClick={newBooking}>
+              <Plus className="size-4" /> Novo agendamento
+            </Button>
           </div>
-          <p className="text-muted-foreground text-sm">
-            {week.google.status === 'active'
-              ? `Sincronizada com o Google (${week.google.calendarName ?? 'agenda'})`
-              : 'Agenda interna'}{' '}
-            · {week.timeZone}
-            {week.policy
-              ? ` · Duração padrão: ${week.policy.durationMinutes} min`
-              : ' · Expediente ainda não configurado'}
+        )}
+      </div>
+      {error && (
+        <div className="flex h-64 flex-col items-center justify-center gap-2">
+          <p role="alert" className="text-sm text-destructive">
+            {error}
           </p>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setProfessional('');
+              navigate('');
+              refresh(version + 1);
+            }}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+      {!week && !error && (
+        <div role="status" aria-label="Carregando semana" className="flex h-64 items-center justify-center">
+          <Loader2 className="size-6 animate-spin text-primary" />
+        </div>
+      )}
+      {week && start !== null && (
+        <>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center rounded-lg border border-border bg-card">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="rounded-r-none"
+                  aria-label="Semana anterior"
+                  onClick={() => navigate(addDays(start, -7))}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="rounded-none border-x border-border"
+                  onClick={() => navigate('')}
+                >
+                  Hoje
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="rounded-l-none"
+                  aria-label="Próxima semana"
+                  onClick={() => navigate(addDays(start, 7))}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                {shortDate.format(start)} – {shortDate.format(addDays(start, 6))}
+                <span className="ml-1.5 font-normal text-muted-foreground">
+                  {week.week.slice(0, 4)}
+                </span>
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 rounded-full ${week.google.status === 'active' ? 'bg-emerald-500' : 'bg-muted-foreground/50'}`}
+                />
+                {week.google.status === 'active'
+                  ? `Google: ${week.google.calendarName ?? 'agenda'}`
+                  : 'Agenda interna'}
+              </span>
+              <span className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground">
+                {week.policy
+                  ? `${week.policy.durationMinutes} min por atendimento`
+                  : 'Expediente não configurado'}
+              </span>
+              {week.professionals.length > 1 ? (
+                <Select
+                  value={week.selected}
+                  onValueChange={(v) => v && setProfessional(v as string)}
+                >
+                  <SelectTrigger aria-label="Profissional" className="min-w-44 bg-card">
+                    <SelectValue>{selectedName}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {week.professionals.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground">
+                  {selectedName}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
             {days.map(({ day, shifts, bookings }, i) => {
               return (
                 <article
                   key={day}
-                  className="bg-card min-w-0 space-y-3 rounded-lg border p-3"
+                  className={`flex min-h-56 min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 ${
+                    civilKey(day) === week.today
+                      ? 'border-primary/60 ring-1 ring-primary/30'
+                      : 'border-border'
+                  }`}
                   aria-current={
                     civilKey(day) === week.today ? 'date' : undefined
                   }
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <h2 className="font-medium">
-                      {dayNames[i]}{' '}
-                      <span className="text-muted-foreground text-sm whitespace-nowrap">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {dayNames[i]}
+                      <span
+                        className={`ml-1.5 text-xs font-normal whitespace-nowrap ${
+                          civilKey(day) === week.today ? 'text-primary' : 'text-muted-foreground'
+                        }`}
+                      >
+                        {civilKey(day) === week.today ? 'Hoje · ' : ''}
                         {shortDate.format(day)}
                       </span>
-                    </h2>
+                    </h3>
                     <Button
                       type="button"
                       variant="ghost"
@@ -627,12 +660,12 @@ function Calendar({
                       <Plus className="size-4" />
                     </Button>
                   </div>
-                  <div className="text-muted-foreground text-sm">
+                  <div className="text-xs text-muted-foreground tabular-nums">
                     {shifts?.length
                       ? shifts.map((shift) => (
-                          <p key={shift.opens}>
+                          <span key={shift.opens} className="mr-2 inline-block">
                             {shift.opens}–{shift.closes}
-                          </p>
+                          </span>
                         ))
                       : week.policy
                         ? 'Fechado'
@@ -642,7 +675,7 @@ function Calendar({
                     booking.kind === 'block' ? (
                       <p
                         key={booking.id}
-                        className="bg-muted text-muted-foreground rounded p-2 text-xs"
+                        className="rounded-lg border-l-2 border-muted-foreground/40 bg-muted px-2.5 py-2 text-xs text-muted-foreground"
                       >
                         <span className="font-medium">{booking.title ?? 'Ocupado'}</span>
                         <br />
@@ -653,10 +686,10 @@ function Calendar({
                         type="button"
                         key={booking.id}
                         onClick={() => setTarget({ mode: 'edit', booking })}
-                        className={`hover:ring-primary/40 w-full rounded p-2 text-left text-sm transition hover:ring-2 ${
+                        className={`w-full rounded-lg border-l-2 px-2.5 py-2 text-left text-sm transition-colors ${
                           booking.conflict
-                            ? 'bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100'
-                            : 'bg-primary/10'
+                            ? 'border-amber-500 bg-amber-100 text-amber-950 hover:bg-amber-200/70 dark:bg-amber-950 dark:text-amber-100'
+                            : 'border-primary bg-primary/10 hover:bg-primary/15'
                         }`}
                       >
                         <span className="flex items-center justify-between gap-1">
@@ -704,7 +737,7 @@ function Calendar({
                     )
                   )}
                   {bookings.length === 0 && (
-                    <p className="text-muted-foreground text-xs">
+                    <p className="mt-auto rounded-lg border border-dashed border-border py-3 text-center text-xs text-muted-foreground">
                       Sem agendamentos
                     </p>
                   )}
@@ -732,7 +765,7 @@ function Calendar({
           />
         </>
       )}
-    </section>
+    </div>
   );
 }
 function AgendaContent() {
@@ -751,9 +784,9 @@ function AgendaContent() {
   }, [googleResult, router]);
   if (accountStatus === 'loading') {
     return (
-      <p role="status" className="text-muted-foreground">
-        Carregando Agenda…
-      </p>
+      <div role="status" aria-label="Carregando Agenda" className="flex h-64 items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-primary" />
+      </div>
     );
   }
   return (
@@ -769,9 +802,9 @@ export default function AgendaPage() {
   return (
     <Suspense
       fallback={
-        <p role="status" className="text-muted-foreground">
-          Carregando Agenda…
-        </p>
+        <div role="status" aria-label="Carregando Agenda" className="flex h-64 items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-primary" />
+      </div>
       }
     >
       <AgendaContent />
