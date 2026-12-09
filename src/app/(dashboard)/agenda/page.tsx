@@ -62,7 +62,15 @@ function normalizeTime(value: string) {
   return value.trim().replace(/^(\d{2})(\d{2})$/, '$1:$2');
 }
 
-function PolicyEditor({ week, onSaved }: { week: Week; onSaved: () => void }) {
+function PolicyEditor({
+  week,
+  refreshing,
+  onSaved,
+}: {
+  week: Week;
+  refreshing: boolean;
+  onSaved: () => void;
+}) {
   const title = useRef<HTMLHeadingElement>(null);
   const initialPolicy = week.policy ?? {
     timeZone: week.timeZone,
@@ -87,7 +95,7 @@ function PolicyEditor({ week, onSaved }: { week: Week; onSaved: () => void }) {
       open={open}
       disablePointerDismissal
       onOpenChange={(next, event) => {
-        if (saving) {
+        if (saving || (next && refreshing)) {
           event.cancel();
           return;
         }
@@ -98,7 +106,11 @@ function PolicyEditor({ week, onSaved }: { week: Week; onSaved: () => void }) {
         setOpen(next);
       }}
     >
-      <SheetTrigger render={<Button type="button" variant="outline" />}>
+      <SheetTrigger
+        render={
+          <Button type="button" variant="outline" aria-disabled={refreshing} />
+        }
+      >
         <Settings2 className="size-4" /> Expediente
       </SheetTrigger>
       <SheetContent
@@ -528,6 +540,7 @@ function Calendar() {
               <PolicyEditor
                 key={week.selected}
                 week={week}
+                refreshing={result?.key !== key}
                 onSaved={() => {
                   toast.success('Expediente salvo.');
                   refresh((value) => value + 1);
