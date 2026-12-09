@@ -2872,6 +2872,7 @@
       "embeddingsKeyError": "Chave de embeddings: {message}",
       "validateEmbeddingsFailed": "Não foi possível validar a chave de embeddings.",
       "saveConfigFailed": "Falha ao salvar a configuração de IA",
+      "configChanged": "A configuração da IA mudou. Recarregue e tente de novo.",
       "deleteConfigFailed": "Falha ao excluir a configuração de IA",
       "conversationIdRequired": "conversation_id é obrigatório",
       "storedKeyUndecryptable": "Não foi possível descriptografar a chave de API salva.",

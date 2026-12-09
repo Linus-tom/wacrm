@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './admin-client'
-import { loadAiConfig } from './config'
+import { isAutoReplyConnectionCurrent, loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
@@ -113,6 +113,9 @@ export async function dispatchInboundToAiReply(
       return
     }
 
+    const stillEnabled = () => isAutoReplyConnectionCurrent(db, accountId, config.id)
+    if (!(await stillEnabled())) return
+
     // Every gate has passed — we're committed to attempting a reply, so
     // show the customer "typing…" (and mark their message read) while the
     // retrieval + LLM round trips run. Meta clears the indicator after
@@ -137,6 +140,8 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
+    if (!(await stillEnabled())) return
+
     const { text, handoff, usage } = await generateReply({
       config,
       systemPrompt,
@@ -156,6 +161,10 @@ export async function dispatchInboundToAiReply(
       model: config.model,
       usage,
     })
+
+    // A disconnect while retrieval or generation was running must not
+    // leave a native reply, handoff, or tools job behind.
+    if (!(await stillEnabled())) return
 
     // AG LABS: the agent's tools (Funil, contact card), alongside the send.
     void runAgentTools({ db, accountId, conversationId, contactId, userId: configOwnerUserId, config, messages, reply: text })
@@ -215,7 +224,7 @@ export async function dispatchInboundToAiReply(
       console.error('[ai auto-reply] claim_ai_reply_slot failed:', claimErr)
       return
     }
-    if (claimed !== true) return
+    if (claimed !== true || !(await stillEnabled())) return
 
     await engineSendText({
       accountId,
