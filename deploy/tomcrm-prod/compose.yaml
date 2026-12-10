@@ -1,0 +1,48 @@
+name: tomcrm-prod
+
+x-defaults: &defaults
+  image: ${TOMCRM_IMAGE:?Defina a imagem da release em .env}
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  app:
+    <<: *defaults
+    env_file:
+      - path: app.env
+        format: raw
+    ports:
+      - '127.0.0.1:3410:3000'
+    cpus: 1.5
+    mem_limit: 2g
+    pids_limit: 160
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/login', {redirect:'manual', signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.status===200?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  cron:
+    <<: *defaults
+    profiles: [scheduler]
+    entrypoint: ['node', '/app/cron.mjs']
+    command: []
+    env_file:
+      - path: cron.env
+        format: raw
+    volumes:
+      - ./cron.mjs:/app/cron.mjs:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    cpus: 0.25
+    mem_limit: 160m
+    pids_limit: 32
