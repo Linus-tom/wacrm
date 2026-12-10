@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { AiConfig } from './types'
+import type { StoredAiConfig } from './config'
 
 // Shared, hoisted mock state so the module mocks can close over it.
 const h = vi.hoisted(() => ({
   loadAiConfig: vi.fn(),
+  isAutoReplyConnectionCurrent: vi.fn(),
+  runAgentTools: vi.fn(),
   buildConversationContext: vi.fn(),
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
@@ -21,7 +23,11 @@ const h = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
+vi.mock('./config', () => ({
+  loadAiConfig: h.loadAiConfig,
+  isAutoReplyConnectionCurrent: h.isAutoReplyConnectionCurrent,
+}))
+vi.mock('@/aglabs/agent/run-tools', () => ({ runAgentTools: h.runAgentTools }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
@@ -96,8 +102,9 @@ const ARGS = {
   inboundMessageId: 'wamid.inbound-1',
 }
 
-function aiConfig(overrides: Partial<AiConfig> = {}): AiConfig {
+function aiConfig(overrides: Partial<StoredAiConfig> = {}): StoredAiConfig {
   return {
+    id: 'cfg-1',
     provider: 'openai',
     model: 'gpt-test',
     baseUrl: null,
@@ -125,6 +132,7 @@ beforeEach(() => {
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
   h.loadAiConfig.mockResolvedValue(aiConfig())
+  h.isAutoReplyConnectionCurrent.mockReset().mockResolvedValue(true)
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
   h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false })
@@ -198,7 +206,39 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
   it('skips when AI is off / not configured', async () => {
     h.loadAiConfig.mockResolvedValue(null)
     await dispatchInboundToAiReply(ARGS)
+    expect(h.sendTypingIndicator).not.toHaveBeenCalled()
+    expect(h.runAgentTools).not.toHaveBeenCalled()
     expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('drops a pending turn before typing if its connection was deleted', async () => {
+    h.isAutoReplyConnectionCurrent.mockResolvedValue(false)
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.isAutoReplyConnectionCurrent).toHaveBeenCalledWith(expect.anything(), 'acct-1', 'cfg-1')
+    expect(h.sendTypingIndicator).not.toHaveBeenCalled()
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('discards a reply and skips handoff/tools if disconnected during generation', async () => {
+    h.generateReply.mockImplementationOnce(async () => {
+      h.isAutoReplyConnectionCurrent.mockResolvedValue(false)
+      return { text: '', handoff: true }
+    })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.runAgentTools).not.toHaveBeenCalled()
+    expect(h.state.updates).toEqual([])
+    expect(h.state.rpcCalls).toEqual([])
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('does not send if disconnected while claiming the slot', async () => {
+    h.isAutoReplyConnectionCurrent
+      .mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.rpcCalls).toHaveLength(1)
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 

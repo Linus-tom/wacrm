@@ -33,7 +33,8 @@ const SUBTITLES: Record<AgentStep, string> = {
 /** Lean look for upstream's knowledge card inside our pages. */
 export const KNOWLEDGE_LEAN = cn(
   "[&_[data-slot=card-header]]:hidden [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:bg-transparent",
-  "[&_[data-slot=card]]:py-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card-content]]:px-0"
+  "[&_[data-slot=card]]:py-0 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card]]:overflow-visible [&_[data-slot=card-content]]:px-1",
+  "[&_[data-slot=card-content]>p]:min-h-24 [&_[data-slot=card-content]>p]:rounded-lg [&_[data-slot=card-content]>p]:border [&_[data-slot=card-content]>p]:border-border [&_[data-slot=card-content]>p]:p-3"
 );
 
 export function AgentSetup({

@@ -1,9 +1,41 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isConnected, saveAiConfig } from "./ai-config-client";
+import { AI_DISCONNECTED_EVENT, disconnectAiConfig, isConnected, saveAiConfig } from "./ai-config-client";
 
-afterEach(() => vi.unstubAllGlobals());
+import { fetchAiAccountStatus, invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
+
+afterEach(() => {
+  invalidateAiAccountStatus();
+  vi.unstubAllGlobals();
+});
 
 describe("AI connection settings", () => {
+  it("clears cached auto-reply status and announces a successful disconnection", async () => {
+    const window = new EventTarget();
+    const onDisconnect = vi.fn();
+    window.addEventListener(AI_DISCONNECTED_EVENT, onDisconnect);
+    vi.stubGlobal("window", window);
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ configured: true, is_active: true, auto_reply_enabled: true }))
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(Response.json({ configured: false }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await fetchAiAccountStatus("acct")).toEqual({ autoReplyOn: true });
+    await disconnectAiConfig("acct");
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/ai/config", { method: "DELETE" });
+    expect(onDisconnect).toHaveBeenCalledTimes(1);
+    expect(await fetchAiAccountStatus("acct")).toEqual({ autoReplyOn: false });
+  });
+
+  it("leaves the connection status alone when deletion fails", async () => {
+    const window = new EventTarget();
+    const onDisconnect = vi.fn();
+    window.addEventListener(AI_DISCONNECTED_EVENT, onDisconnect);
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: "Proibido" }, { status: 403 })));
+    await expect(disconnectAiConfig("acct")).rejects.toThrow("Proibido");
+    expect(onDisconnect).not.toHaveBeenCalled();
+  });
+
   it("does not consider an unreadable credential connected", () => {
     expect(isConnected({ configured: true, has_key: true, key_unreadable: true })).toBe(false);
     expect(isConnected({ configured: true, has_key: true, key_unreadable: false })).toBe(true);
