@@ -214,6 +214,7 @@ async function sendOne(
   for (const variant of phoneVariants(recipient.phone)) {
     try {
       const r = await sendTemplateMessage({
+        accountId: plan.accountId,
         phoneNumberId: plan.phoneNumberId,
         accessToken: plan.accessToken,
         to: variant,
