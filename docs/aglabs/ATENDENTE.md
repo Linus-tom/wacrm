@@ -24,7 +24,7 @@ As ferramentas do agente seguem os módulos da empresa ([MODULOS.md](./MODULOS.m
 
 `--new-tools-key` emite a chave das ferramentas (`TOMCRM_MCP_KEY`, escopo `aglabs:attendant`, revogando a anterior) para o `.env` do agente. `AGENT_KEY` só é necessária na primeira conexão ou para trocar a chave.
 
-No Hermes, o perfil do atendente usa o plugin `tomcrm-agenda` com `TOMCRM_MCP_URL` (`https://<crm>/api/aglabs/mcp`) e `TOMCRM_MCP_KEY`, e `platform_toolsets.api_server: [tomcrm_agenda]`.
+No Hermes, o perfil do atendente usa o plugin `tomcrm-agenda` (código em [integrations/hermes](../../integrations/hermes/README.md)) com `TOMCRM_MCP_URL` (`https://<crm>/api/aglabs/mcp`) e `TOMCRM_MCP_KEY`, e `platform_toolsets.api_server: [tomcrm_agenda]`.
 
 ## Regras
 - A Agenda só oferece e marca horários do expediente, com a antecedência e o horizonte configurados, e só para o cliente da conversa (referência assinada).
