@@ -48,7 +48,8 @@ export async function GET() {
       )
     }
 
-    if (!data) return NextResponse.json({ configured: false })
+    const headers = { 'Cache-Control': 'private, no-store' }
+    if (!data) return NextResponse.json({ configured: false }, { headers })
     // The keys are selected only to derive the has_* flags; neither is
     // returned to the client.
     const { api_key, embeddings_api_key, ...safe } = data
@@ -63,7 +64,7 @@ export async function GET() {
       has_key: !!api_key,
       has_embeddings_key: !!embeddings_api_key,
       ...safe,
-    })
+    }, { headers })
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -140,11 +141,13 @@ export async function POST(request: Request) {
     const clearEmbeddingsKey = body.embeddings_api_key === null
 
     // Reuse the stored key when the form didn't send a fresh one.
-    const { data: existing } = await supabase
+    const { data: existing, error: readError } = await supabase
       .from('ai_configs')
       .select('id, provider, model, base_url, api_key')
       .eq('account_id', accountId)
       .maybeSingle()
+
+    if (readError) throw readError
 
     // AG LABS: a ChatGPT subscription is connected by signing in, never by a typed key;
     // here it can only keep its stored credential (model, prompt, switches).
@@ -254,16 +257,24 @@ export async function POST(request: Request) {
     }
 
     if (existing) {
-      const { error: upErr } = await supabase
+      const { data: updated, error: upErr } = await supabase
         .from('ai_configs')
         .update(encryptedKey ? { ...shared, api_key: encryptedKey } : shared)
         .eq('account_id', accountId)
+        .eq('id', existing.id)
+        .select('id')
+        .maybeSingle()
       if (upErr) {
         console.error('[ai/config POST] update error:', upErr)
         return NextResponse.json(
           { error: t('ai.saveConfigFailed') },
           { status: 500 },
         )
+      }
+      // If the provider was disconnected while validation was in flight,
+      // don't report success or update a newer connection.
+      if (!updated) {
+        return NextResponse.json({ error: t('ai.configChanged') }, { status: 409 })
       }
     } else {
       const { error: insErr } = await supabase.from('ai_configs').insert({
@@ -290,12 +301,16 @@ export async function POST(request: Request) {
 /**
  * DELETE /api/ai/config  (admin+)
  *
- * Removes the account's AI config (turns everything off and forgets the
- * key). Also used to recover from a corrupted encrypted key.
+ * Deletes only this account's native AI row: provider/model, chat and
+ * embeddings credentials, and native auto-reply settings. No decryption
+ * or provider calls: it also works when the stored credential is corrupt.
  */
 export async function DELETE() {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('admin')
+    const limit = checkRateLimit(`ai-disconnect:${userId}`, RATE_LIMITS.adminAction)
+    if (!limit.success) return rateLimitResponse(limit)
+
     const { error } = await supabase
       .from('ai_configs')
       .delete()

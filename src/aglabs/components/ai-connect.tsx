@@ -8,12 +8,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Check, CheckCircle2, Copy, Eye, EyeOff, KeyRound, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
-import { AI_CONNECTED_EVENT, isConnected, loadAiConfigState, PROVIDER_NAMES, saveAiConfig, type AiConfigState } from "@/aglabs/agent/ai-config-client";
+import { AI_CONNECTED_EVENT, disconnectAiConfig, isConnected, loadAiConfigState, PROVIDER_NAMES, saveAiConfig, type AiConfigState } from "@/aglabs/agent/ai-config-client";
 
 type KeyProvider = "openai" | "anthropic" | "openrouter";
 const KEY_PROVIDERS: Record<
@@ -68,7 +69,7 @@ export function AiConnect({
    * configuration this component already reloaded after connecting. */
   onDone?: (config: AiConfigState) => void;
 }) {
-  const { accountId } = useAuth();
+  const { accountId, canEditSettings } = useAuth();
   const [loadFailed, setLoadFailed] = useState(false);
   const [config, setConfig] = useState<AiConfigState | null>(null);
   const [chat, setChat] = useState<ChatGptInfo | null>(null);
@@ -81,6 +82,8 @@ export function AiConnect({
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
 
   const load = useCallback(async () => {
     const next = await loadAiConfigState();
@@ -222,6 +225,52 @@ export function AiConnect({
     }
   };
 
+  const disconnect = async () => {
+    if (!accountId || disconnecting) return;
+    setDisconnecting(true);
+    try {
+      await disconnectAiConfig(accountId);
+      setConfirmDisconnect(false);
+      setConfig({ configured: false });
+      setChat(null);
+      setEditing(false);
+      setDevice(null);
+      setSignin("idle");
+      setCopied(false);
+      setApiKey("");
+      setShowKey(false);
+      toast.success("IA desconectada");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não consegui desconectar a IA.");
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
+  const disconnectControl = canEditSettings && accountId && config?.configured && (
+    <Dialog open={confirmDisconnect} onOpenChange={(open) => !disconnecting && setConfirmDisconnect(open)}>
+      <DialogTrigger render={<Button variant="ghost" size="sm" className="text-destructive" disabled={saving || signin === "starting" || signin === "waiting"} />}>
+        Desconectar IA
+      </DialogTrigger>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Desconectar a IA nativa?</DialogTitle>
+          <DialogDescription>
+            O Tom e as respostas automáticas da IA nativa ficam sem provedor. O modelo, as credenciais e os ajustes do agente nativo, incluindo as instruções, serão removidos. Os documentos da base de conhecimento, o WhatsApp, o Hermes e os fluxos não mudam.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setConfirmDisconnect(false)} disabled={disconnecting}>
+            Cancelar
+          </Button>
+          <Button variant="destructive" size="sm" onClick={() => void disconnect()} disabled={disconnecting}>
+            {disconnecting ? "Desconectando…" : "Desconectar IA"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (loadFailed) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -268,9 +317,10 @@ export function AiConnect({
           </Select>
         )}
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+          <Button variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(true)}>
             Trocar
           </Button>
+          {disconnectControl}
           {onDone && (
             <Button size="sm" onClick={() => onDone(config)} disabled={saving}>
               OK
@@ -284,6 +334,7 @@ export function AiConnect({
   const p = KEY_PROVIDERS[keyProvider];
   return (
     <div className="flex flex-col gap-4 text-left">
+      {!isConnected(config) && disconnectControl}
       {config.key_unreadable && (
         <p role="alert" className="text-sm text-muted-foreground">Não consegui ler a credencial salva. Conecte a IA de novo.</p>
       )}
