@@ -8,7 +8,7 @@ import { availableSlots, type Interval } from '@/aglabs/agenda/availability';
 import { addDays, civilDate, civilKey, dateInZone, isoDay, parsePolicy, type SchedulingPolicy } from '@/aglabs/agenda/policy';
 import { localInstant, localParts } from '@/aglabs/agenda/time';
 import type { Attendant } from './config';
-import { verifyConversationRef } from './ref';
+import { verifyRef } from './ref';
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -30,20 +30,35 @@ function str(value: unknown, max: number): string | null {
 }
 
 async function conversation(ctx: Ctx, ref: unknown) {
-  const id = verifyConversationRef(ctx.attendant.accountId, ref);
-  if (!id) throw new ToolError('Referência da conversa inválida. Use a referência enviada no contexto desta conversa.');
-  const { data, error } = await ctx.db
-    .from('conversations')
-    .select('id,contact_id,contact:contacts(name,phone)')
+  const found = verifyRef(ctx.attendant.accountId, ref);
+  if (!found) throw new ToolError('Referência da conversa inválida. Use a referência enviada no contexto desta conversa.');
+  let contactId: string;
+  let id: string;
+  if ('conversationId' in found) {
+    const { data, error } = await ctx.db
+      .from('conversations')
+      .select('id,contact_id')
+      .eq('account_id', ctx.attendant.accountId)
+      .eq('id', found.conversationId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data?.contact_id) throw new ToolError('Conversa não encontrada.');
+    id = data.id as string;
+    contactId = data.contact_id as string;
+  } else {
+    // Dashboard test chat: no conversation, the test contact itself.
+    id = found.contactId;
+    contactId = found.contactId;
+  }
+  const { data: contact, error } = await ctx.db
+    .from('contacts')
+    .select('name,phone')
     .eq('account_id', ctx.attendant.accountId)
-    .eq('id', id)
+    .eq('id', contactId)
     .maybeSingle();
   if (error) throw error;
-  if (!data?.contact_id) throw new ToolError('Conversa não encontrada.');
-  const contact = (Array.isArray(data.contact) ? data.contact[0] : data.contact) as
-    | { name: string | null; phone: string | null }
-    | null;
-  return { id: data.id as string, contactId: data.contact_id as string, label: contact?.name || contact?.phone || 'Cliente' };
+  if (!contact) throw new ToolError('Cliente não encontrado.');
+  return { id, contactId, label: (contact.name as string | null) || (contact.phone as string | null) || 'Cliente' };
 }
 
 async function professional(ctx: Ctx, wanted: unknown): Promise<Professional> {

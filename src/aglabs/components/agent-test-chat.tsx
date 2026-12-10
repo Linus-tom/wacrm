@@ -26,6 +26,8 @@ export function AgentTestChat({
   handoffLabel,
   onTeach,
   autoReply,
+  suggestions = SUGGESTIONS,
+  pausedHint = " Quando gostar das respostas, ligue Responder sozinho.",
 }: {
   turns: TestTurn[];
   setTurns: (turns: TestTurn[]) => void;
@@ -35,6 +37,10 @@ export function AgentTestChat({
   /** Opens the instructions, so a handoff that should not happen gets taught. */
   onTeach?: () => void;
   autoReply: boolean;
+  /** Quick first messages (the managed agent brings its own). */
+  suggestions?: string[];
+  /** Hint shown while the agent is not answering on WhatsApp. */
+  pausedHint?: string;
 }) {
   const [text, setText] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
@@ -85,11 +91,11 @@ export function AgentTestChat({
               <p className="text-lg font-semibold text-foreground">Oi! Me teste como se fosse um cliente.</p>
               <p className="max-w-md text-sm text-muted-foreground">
                 Respondo como no WhatsApp, mas nada daqui é enviado.
-                {!autoReply && " Quando gostar das respostas, ligue Responder sozinho."}
+                {!autoReply && pausedHint}
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
+              {suggestions.map((s) => (
                 <button
                   key={s}
                   type="button"

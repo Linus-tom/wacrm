@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { conversationRef, verifyConversationRef } from './ref';
+import { contactRef, conversationRef, verifyConversationRef, verifyRef } from './ref';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -22,5 +22,11 @@ describe('conversation reference', () => {
     expect(verifyConversationRef(A, `${ref.slice(0, -1)}${ref.endsWith('A') ? 'B' : 'A'}`)).toBeNull();
     expect(verifyConversationRef(A, 'c.not-a-uuid.xxxxxxxxxxxxxxxxxxxxxx')).toBeNull();
     expect(verifyConversationRef(A, 42)).toBeNull();
+  });
+  it('tells a test-contact reference apart from a conversation one', () => {
+    expect(verifyRef(A, contactRef(A, C))).toEqual({ contactId: C });
+    expect(verifyConversationRef(A, contactRef(A, C))).toBeNull();
+    expect(verifyRef(A, contactRef(A, C).replace(/^k\./, 'c.'))).toBeNull();
+    expect(verifyRef(B, contactRef(A, C))).toBeNull();
   });
 });

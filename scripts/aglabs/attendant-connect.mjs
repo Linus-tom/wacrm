@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// AG LABS: connect (or update) a company's managed agent — Bia, Jasmim…
+//
+// Runs where the CRM runs (needs NEXT_PUBLIC_SUPABASE_URL,
+// SUPABASE_SERVICE_ROLE_KEY and ENCRYPTION_KEY), for example:
+//   docker exec -i -e AGENT_KEY <app> node - < scripts/aglabs/attendant-connect.mjs \
+//     --account <uuid> --name Bia --url https://bia.example/atendimento/v1 --model atendimento \
+//     --modules agenda --notice-hours 24 [--paused] [--new-tools-key]
+//
+// AGENT_KEY is the agent endpoint's key (stored encrypted). With
+// --new-tools-key it also issues the key the agent uses for the CRM tools
+// (/api/aglabs/mcp, scope aglabs:attendant), revoking the previous one, and
+// prints it once. Nothing else is printed in clear.
+import crypto from 'node:crypto';
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i === -1 ? fallback : args[i + 1];
+};
+const flag = (name) => args.includes(`--${name}`);
+
+const SB = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const EK = process.env.ENCRYPTION_KEY;
+const account = opt('account');
+const name = opt('name');
+const url = opt('url');
+const model = opt('model');
+const agentKey = (process.env.AGENT_KEY ?? '').trim();
+if (!SB || !SK || !EK) throw new Error('Run inside the CRM (Supabase and encryption env missing).');
+if (!/^[\da-f-]{36}$/i.test(account ?? '') || !name || !/^https:\/\//.test(url ?? '') || !model)
+  throw new Error('Use --account <uuid> --name <nome> --url https://… --model <modelo>.');
+
+const headers = { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' };
+async function rest(path, init = {}) {
+  const res = await fetch(`${SB}/rest/v1/${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${res.status} ${path}: ${text.slice(0, 300)}`);
+  return text ? JSON.parse(text) : null;
+}
+function encrypt(text) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', Buffer.from(EK, 'hex'), iv);
+  const ct = c.update(text, 'utf8', 'hex') + c.final('hex');
+  return `${iv.toString('hex')}:${ct}:${c.getAuthTag().toString('hex')}`;
+}
+
+const [acc] = await rest(`accounts?id=eq.${account}&select=id,name`);
+if (!acc) throw new Error('Empresa não encontrada.');
+const [current] = await rest(`aglabs_attendants?account_id=eq.${account}&select=api_key`);
+if (!current && !agentKey) throw new Error('Primeira conexão: informe AGENT_KEY.');
+
+const row = {
+  account_id: account,
+  name,
+  base_url: url.replace(/\/+$/, ''),
+  model,
+  api_key: agentKey ? encrypt(agentKey) : current.api_key,
+  enabled: true,
+  paused: flag('paused'),
+  modules: (opt('modules', '') || '').split(',').map((m) => m.trim()).filter(Boolean),
+  agenda_notice_hours: Number(opt('notice-hours', '0')),
+  agenda_horizon_days: Number(opt('horizon-days', '30')),
+  max_replies_per_conversation: Number(opt('max-replies', '30')),
+  updated_at: new Date().toISOString(),
+};
+await rest('aglabs_attendants?on_conflict=account_id', {
+  method: 'POST',
+  headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+  body: JSON.stringify(row),
+});
+// The avatar keeps its look; its name follows the agent's.
+await rest(`aglabs_assistant?account_id=eq.${account}`, {
+  method: 'PATCH',
+  headers: { Prefer: 'return=minimal' },
+  body: JSON.stringify({ agent_name: name }),
+});
+console.log(`Atendente ${name} conectado à empresa "${acc.name}" (${row.paused ? 'pausado' : 'respondendo'}).`);
+
+if (flag('new-tools-key')) {
+  const now = new Date().toISOString();
+  await rest(`api_keys?account_id=eq.${account}&scopes=cs.{aglabs:attendant}&revoked_at=is.null`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ revoked_at: now }),
+  });
+  const body = crypto.randomBytes(32).toString('base64url');
+  const plaintext = `wacrm_live_${body}`;
+  await rest('api_keys', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      account_id: account,
+      name: `AG LABS — ${name}`,
+      key_prefix: `wacrm_live_${body.slice(0, 8)}`,
+      key_hash: crypto.createHash('sha256').update(plaintext).digest('hex'),
+      scopes: ['aglabs:attendant'],
+    }),
+  });
+  // Printed once, on its own line, for the agent's .env (TOMCRM_MCP_KEY).
+  console.log(`TOMCRM_MCP_KEY=${plaintext}`);
+}

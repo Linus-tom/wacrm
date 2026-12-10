@@ -8,6 +8,9 @@ import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
 import { AiError, type ChatMessage } from '@/lib/ai/types'
 import { getT } from '@/lib/i18n/translate'
+import { supabaseAdmin } from '@/lib/flows/admin-client' // AG LABS
+import { loadAttendant } from '@/aglabs/attendant/config' // AG LABS
+import { attendantTestPrompt } from '@/aglabs/attendant/turn' // AG LABS
 
 const t = getT('Api')
 
@@ -54,6 +57,15 @@ export async function POST(request: Request) {
         { error: t('ai.sendMessageToTest') },
         { status: 400 },
       )
+    }
+
+    // AG LABS: a company with an agent managed by AG LABS tests that agent
+    // (even while paused), with the same context as on WhatsApp.
+    const attendant = await loadAttendant(supabaseAdmin(), accountId)
+    if (attendant?.enabled) {
+      const systemPrompt = await attendantTestPrompt(supabaseAdmin(), attendant, userId)
+      const { text, handoff } = await generateReply({ config: attendant.ai, systemPrompt, messages })
+      return NextResponse.json({ reply: text, handoff })
     }
 
     const config = await loadAiConfig(supabase, accountId, {

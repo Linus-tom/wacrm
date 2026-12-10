@@ -5,7 +5,7 @@ import { parsePolicy } from '@/aglabs/agenda/policy';
 import { buildHandoffSummary } from '@/lib/ai/handoff';
 import type { ChatMessage } from '@/lib/ai/types';
 import type { Attendant } from './config';
-import { conversationRef } from './ref';
+import { contactRef, conversationRef } from './ref';
 import { DEFAULT_TIME_ZONE, buildAttendantContext } from './prompt';
 import { handoffRecipients, notifyHandoff } from './handoff';
 
@@ -32,13 +32,7 @@ async function contactOf(db: SupabaseClient, accountId: string, contactId: strin
   return { name: (data?.name as string | null) ?? null, phone: (data?.phone as string | null) ?? null };
 }
 
-export async function attendantSystemPrompt(
-  db: SupabaseClient,
-  attendant: Attendant,
-  conversationId: string,
-  contactId: string,
-  now = new Date()
-) {
+async function promptFor(db: SupabaseClient, attendant: Attendant, contactId: string, ref: string, now: Date) {
   const [timeZone, contact] = await Promise.all([
     companyTimeZone(db, attendant.accountId),
     contactOf(db, attendant.accountId, contactId),
@@ -48,9 +42,52 @@ export async function attendantSystemPrompt(
     timeZone,
     contactName: contact.name,
     contactPhone: contact.phone,
-    ref: conversationRef(attendant.accountId, conversationId),
+    ref,
     modules: attendant.modules,
   });
+}
+
+export function attendantSystemPrompt(
+  db: SupabaseClient,
+  attendant: Attendant,
+  conversationId: string,
+  contactId: string,
+  now = new Date()
+) {
+  return promptFor(db, attendant, contactId, conversationRef(attendant.accountId, conversationId), now);
+}
+
+/** Placeholder phone of the dashboard's test customer: never a real WhatsApp number. */
+export const TEST_CONTACT_PHONE = '+000000000000';
+export const TEST_CONTACT_NAME = 'Cliente de teste';
+
+/** Context for the dashboard's "test as a customer" chat. Bookings made there
+ *  are real (so the Agenda can be checked) and belong to a test contact. */
+export async function attendantTestPrompt(
+  db: SupabaseClient,
+  attendant: Attendant,
+  userId: string,
+  now = new Date()
+) {
+  const { data: found, error } = await db
+    .from('contacts')
+    .select('id')
+    .eq('account_id', attendant.accountId)
+    .eq('phone', TEST_CONTACT_PHONE)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  let contactId = found?.id as string | undefined;
+  if (!contactId) {
+    const created = await db
+      .from('contacts')
+      .insert({ account_id: attendant.accountId, user_id: userId, phone: TEST_CONTACT_PHONE, name: TEST_CONTACT_NAME })
+      .select('id')
+      .single();
+    if (created.error) throw created.error;
+    contactId = created.data.id as string;
+  }
+  return promptFor(db, attendant, contactId, contactRef(attendant.accountId, contactId), now);
 }
 
 /** Stop the agent on this conversation and tell the team. Never throws. */
