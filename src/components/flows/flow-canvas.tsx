@@ -114,6 +114,7 @@ const NODE_WIDTH = 240;
 const NODE_HEIGHT = 90;
 const SLOT_ROW_HEIGHT = 24;
 
+/** Multi-slot cards (buttons, lists, conditions) grow one row per slot. */
 function layoutHeight(node: BuilderNode): number {
   const slots = outgoingSlots(node).length;
   return slots > 1 ? NODE_HEIGHT + 16 + slots * SLOT_ROW_HEIGHT : NODE_HEIGHT;
@@ -314,9 +315,7 @@ function FlowCanvasInner() {
           builderNodes.map((n) => ({
             id: n.node_key,
             width: NODE_WIDTH,
-            // AG LABS: multi-slot cards (buttons, lists, conditions) grow
-            // one row per slot; without it dagre stacks the next rank
-            // on top of their buttons.
+            // Real height, or dagre stacks the next rank on top of the buttons.
             height: layoutHeight(n),
           })),
           canvasEdges.map((e) => ({ source: e.source, target: e.target })),
