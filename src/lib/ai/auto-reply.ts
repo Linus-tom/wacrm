@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './admin-client'
-import { loadAiConfig } from './config'
+import { isAutoReplyConnectionCurrent, loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
@@ -120,6 +120,13 @@ export async function dispatchInboundToAiReply(
       return
     }
 
+    // AG LABS: a managed agent is gated by its own switch, not ai_configs.
+    const stillEnabled = () =>
+      attendant
+        ? isAttendantActive(db, accountId)
+        : isAutoReplyConnectionCurrent(db, accountId, config.id)
+    if (!(await stillEnabled())) return
+
     // Every gate has passed — we're committed to attempting a reply, so
     // show the customer "typing…" (and mark their message read) while the
     // retrieval + LLM round trips run. Meta clears the indicator after
@@ -145,6 +152,8 @@ export async function dispatchInboundToAiReply(
             latestUserMessage(messages),
           ),
         })
+
+    if (!(await stillEnabled())) return
 
     const generated = await generateReply({
       config,
@@ -172,6 +181,10 @@ export async function dispatchInboundToAiReply(
       model: config.model,
       usage,
     })
+
+    // A disconnect while retrieval or generation was running must not
+    // leave a native reply, handoff, or tools job behind.
+    if (!(await stillEnabled())) return
 
     // AG LABS: the agent's tools (Funil, contact card), alongside the send.
     // With a managed agent they run on Tom's AI, never on the agent's.
@@ -259,9 +272,7 @@ export async function dispatchInboundToAiReply(
       console.error('[ai auto-reply] claim_ai_reply_slot failed:', claimErr)
       return
     }
-    if (claimed !== true) return
-    // AG LABS: paused (or switched off) while the agent was thinking.
-    if (attendant && !(await isAttendantActive(db, accountId))) return
+    if (claimed !== true || !(await stillEnabled())) return
 
     await engineSendText({
       accountId,

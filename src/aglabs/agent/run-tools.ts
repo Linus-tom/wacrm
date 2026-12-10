@@ -4,7 +4,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateReply } from '@/lib/ai/generate'
 import { logAiUsage } from '@/lib/ai/usage'
-import type { AiConfig, ChatMessage } from '@/lib/ai/types'
+import { isAutoReplyConnectionCurrent, type StoredAiConfig } from '@/lib/ai/config'
+import type { ChatMessage } from '@/lib/ai/types'
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import {
   normalizeAgentTools,
@@ -26,7 +27,7 @@ export interface AgentToolsArgs {
   contactId: string
   /** Author of the deal and the note (the account's WhatsApp config owner). */
   userId: string
-  config: AiConfig
+  config: StoredAiConfig
   messages: ChatMessage[]
   /** The agent's answer this turn, when it wrote one. */
   reply: string | null
@@ -113,6 +114,8 @@ export async function runAgentTools(args: AgentToolsArgs): Promise<void> {
     if (args.reply?.trim()) turns.push({ role: 'assistant', content: args.reply })
     if (!turns.some((t) => t.role === 'user')) return
 
+    if (!(await isAutoReplyConnectionCurrent(db, accountId, config.id))) return
+
     const { text, usage } = await generateReply({
       config,
       systemPrompt: system,
@@ -128,7 +131,7 @@ export async function runAgentTools(args: AgentToolsArgs): Promise<void> {
     })
 
     const plan = planToolActions(parseToolsAnswer(text), state, turns)
-    if (planIsEmpty(plan)) return
+    if (planIsEmpty(plan) || !(await isAutoReplyConnectionCurrent(db, accountId, config.id))) return
 
     const done: Parameters<typeof toolsNote>[1] = { tags: [] }
 

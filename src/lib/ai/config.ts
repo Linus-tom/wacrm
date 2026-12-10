@@ -10,7 +10,10 @@ export class AiKeyUnreadableError extends Error {
   }
 }
 
+export type StoredAiConfig = AiConfig & { id: string }
+
 interface AiConfigRow {
+  id: string
   provider: 'openai' | 'anthropic' | 'openai_compatible' | 'chatgpt' // AG LABS
   model: string
   base_url: string | null
@@ -24,7 +27,7 @@ interface AiConfigRow {
 }
 
 const CONFIG_COLUMNS =
-  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key'
+  'id, provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key'
 
 /**
  * Load and decrypt the account's AI config for *use* (draft or
@@ -41,7 +44,7 @@ export async function loadAiConfig(
   db: SupabaseClient,
   accountId: string,
   opts: { requireActive?: boolean } = {},
-): Promise<AiConfig | null> {
+): Promise<StoredAiConfig | null> {
   const { requireActive = true } = opts
   const { data, error } = await db
     .from('ai_configs')
@@ -59,7 +62,7 @@ export async function loadAiConfig(
   // Defensive: the column is NOT NULL, but a partial write / manual DB
   // edit could leave it empty. Treat a missing key as "not configured"
   // rather than letting decrypt() throw on null.
-  if (!row.api_key) return null
+  if (!row.api_key || !row.model.trim()) return null
 
   let apiKey: string
   try {
@@ -86,6 +89,7 @@ export async function loadAiConfig(
   }
 
   return {
+    id: row.id,
     provider: row.provider,
     model: row.model,
     baseUrl: row.base_url,
@@ -97,6 +101,27 @@ export async function loadAiConfig(
     handoffAgentId: row.handoff_agent_id,
     embeddingsApiKey,
   }
+}
+
+/** Never let a queued reply from a deleted connection use a later one.
+ * Fail closed on DB errors. No credential needs to be read or decrypted.
+ */
+export async function isAutoReplyConnectionCurrent(
+  db: SupabaseClient,
+  accountId: string,
+  configId: string,
+): Promise<boolean> {
+  const { data, error } = await db
+    .from('ai_configs')
+    .select('id')
+    .eq('account_id', accountId)
+    .eq('id', configId)
+    .eq('is_active', true)
+    .eq('auto_reply_enabled', true)
+    .neq('api_key', '')
+    .maybeSingle()
+  if (error) throw error
+  return !!data
 }
 
 /**

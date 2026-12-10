@@ -156,11 +156,11 @@ interface ProfileRow {
 
 /**
  * AuthProvider — wrap this around the dashboard layout.
- * Makes ONE getSession() call for the whole tree instead of one per
- * component, avoiding internal lock contention in the Supabase client.
+ * Shares one browser auth subscription and profile lookup across the tree.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [identityRevision, setIdentityRevision] = useState(0);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [account, setAccount] = useState<AccountSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -173,19 +173,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // window they're in — see the type doc above.
   const [profileLoading, setProfileLoading] = useState(true);
 
-  // Tracks the user ID we've successfully initiated/completed fetching
-  // a profile for. This prevents redundant re-fetches and toggling
-  // profileLoading back to true on window focus events/token refresh.
-  const lastFetchedUserIdRef = useRef<string | null>(null);
+  const currentUserId = useRef<string | null>(null);
+  const profileRequest = useRef<AbortController | null>(null);
 
-  // Shared across init, auth-state-change listener, and the exposed
-  // refreshProfile() callback. Reads the current session's user id and
-  // pulls the matching profile row along with its account summary.
+  // Read membership from the RLS-protected profile, never from user metadata.
   const fetchProfile = useCallback(async (userId: string) => {
+    if (currentUserId.current !== userId) return;
+    profileRequest.current?.abort();
+    const request = new AbortController();
+    profileRequest.current = request;
+    const { signal } = request;
     const supabase = createClient();
     setProfileLoading(true);
     setStatusDetail(null);
-    lastFetchedUserIdRef.current = userId;
     try {
       let data: ProfileRow | null = null;
       for (let attempt = 1; ; attempt++) {
@@ -195,7 +195,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             "id, full_name, email, avatar_url, role, beta_features, account_id, account_role",
           )
           .eq("user_id", userId)
+          .abortSignal(signal)
           .maybeSingle();
+        if (signal.aborted) return;
 
         if (!result.error) {
           data = result.data;
@@ -215,9 +217,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Retry, then hand the reason to the UI.
         if (attempt < PROFILE_FETCH_ATTEMPTS) {
           await sleep(PROFILE_FETCH_RETRY_MS);
+          if (signal.aborted) return;
           continue;
         }
-        lastFetchedUserIdRef.current = null;
         setStatusDetail(error.message);
         return;
       }
@@ -241,7 +243,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // USD fallback below for older schemas where it reads null.
             .select("id, name, default_currency")
             .eq("id", data.account_id)
+            .abortSignal(signal)
             .maybeSingle();
+          if (signal.aborted) return;
           if (accountErr) {
             console.error("[AuthProvider] fetchAccount error:", {
               message: accountErr.message,
@@ -293,15 +297,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           );
         }
       } else {
-        lastFetchedUserIdRef.current = null;
         setStatusDetail("no profiles row for the signed-in user");
       }
     } catch (err) {
+      if (signal.aborted) return;
       console.error("[AuthProvider] fetchProfile threw:", err);
-      lastFetchedUserIdRef.current = null;
       setStatusDetail(err instanceof Error ? err.message : "profile fetch failed");
     } finally {
-      setProfileLoading(false);
+      if (!signal.aborted) setProfileLoading(false);
     }
   }, []);
 
@@ -309,80 +312,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = createClient();
     let mounted = true;
 
-    const safetyTimer = setTimeout(() => {
-      if (mounted) {
-        console.warn("[AuthProvider] getSession() timed out after 3s");
-        setLoading(false);
-        setProfileLoading(false);
-      }
-    }, 3000);
-
-    const init = async () => {
-      try {
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession();
-
-        if (error) console.error("[AuthProvider] getSession error:", error.message);
-
-        if (!mounted) return;
-        const currentUser = session?.user ?? null;
-        setUser(currentUser);
-
-        if (currentUser) {
-          // Don't block session loading on profile fetch — chrome
-          // (header, sidebar) can render from the user object alone,
-          // profile enriches async. Callers that need to branch on
-          // profile data gate on `profileLoading` instead.
-          fetchProfile(currentUser.id);
-        } else {
-          // No user → no profile to load. Flip profileLoading off so
-          // pages that gate on it don't wait forever on the logged-out
-          // path (the route guard or redirect should fire instead).
-          setProfileLoading(false);
-        }
-      } catch (err) {
-        console.error("[AuthProvider] init threw:", err);
-      } finally {
-        if (mounted) setLoading(false);
-        clearTimeout(safetyTimer);
-      }
-    };
-
-    init();
-
+    let initialized = false;
+    // Supabase emits INITIAL_SESSION once it has read/refreshed the stored
+    // session. Don't race it with getSession() or treat a slow read as logout.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-
-      if (currentUser) {
-        if (currentUser.id !== lastFetchedUserIdRef.current) {
-          fetchProfile(currentUser.id);
-        }
-      } else {
-        lastFetchedUserIdRef.current = null;
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted || (initialized && event === "INITIAL_SESSION")) return;
+      initialized = true;
+      const nextUser = session?.user ?? null;
+      const nextId = nextUser?.id ?? null;
+      if (currentUserId.current !== nextId) {
+        profileRequest.current?.abort();
+        currentUserId.current = nextId;
+        setIdentityRevision((value) => value + 1);
         setProfile(null);
         setAccount(null);
+        setStatusDetail(null);
+        setProfileLoading(!!nextId);
+      } else if (!nextId) {
         setProfileLoading(false);
       }
-
+      setUser(nextUser);
       setLoading(false);
     });
 
     return () => {
       mounted = false;
-      clearTimeout(safetyTimer);
+      profileRequest.current?.abort();
       subscription.unsubscribe();
     };
-  }, [fetchProfile]);
+  }, []);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    // Run outside the Supabase auth callback, which may hold an auth lock.
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void fetchProfile(userId);
+    });
+    return () => { cancelled = true; };
+  }, [userId, identityRevision, fetchProfile]);
 
   const signOut = useCallback(async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    profileRequest.current?.abort();
+    currentUserId.current = null;
     setUser(null);
     setProfile(null);
     setAccount(null);

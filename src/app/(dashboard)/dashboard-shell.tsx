@@ -1,8 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
@@ -10,47 +9,92 @@ import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 // AG LABS: Assistente / Avançado mode (src/aglabs).
-import { UiModeProvider, useUiMode } from "@/aglabs/ui-mode";
+import { HOME_OF, UiModeProvider, useUiMode } from "@/aglabs/ui-mode";
 import { AssistenteSidebar } from "@/aglabs/components/assistente-sidebar";
 import { AssistantProvider } from "@/aglabs/assistant/context";
 import { AssistantChatProvider } from "@/aglabs/assistant/chat";
-import { OnboardingGate, ONBOARDING_PATH } from "@/aglabs/components/onboarding-gate";
+import {
+  BootstrapLoading,
+  OnboardingProvider,
+  ONBOARDING_PATH,
+  useOnboardingStatus,
+} from "@/aglabs/components/onboarding-gate";
+import { resolveLanding } from "@/aglabs/onboarding/landing";
 import { EvolutionConnectionHealthAlert } from "@/components/settings/evolution/connection-health-alert"; // AG LABS
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
-function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+function DashboardSetup({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { uiMode, ready } = useUiMode();
+  const atHome = pathname === HOME_OF.assistente;
+  // The upstream post-login landing goes to Início, unless this is an
+  // explicit Visão geral visit. Pick the final route without mounting an
+  // intermediate dashboard (or Início when the wizard should auto-start).
+  const fromDashboard =
+    ready &&
+    uiMode === "assistente" &&
+    pathname === "/dashboard" &&
+    !params.has("visao");
+  const assistenteEntry =
+    ready && uiMode === "assistente" && (atHome || fromDashboard);
+  const home = ready && (atHome || fromDashboard);
+  return (
+    <OnboardingProvider
+      active={home || (ready && pathname === ONBOARDING_PATH)}
+      home={home}
+    >
+      <DashboardShellInner
+        assistenteEntry={assistenteEntry}
+        fromDashboard={fromDashboard}
+      >
+        {children}
+      </DashboardShellInner>
+    </OnboardingProvider>
+  );
+}
+
+function DashboardShellInner({
+  children,
+  assistenteEntry,
+  fromDashboard,
+}: {
+  children: React.ReactNode;
+  assistenteEntry: boolean;
+  fromDashboard: boolean;
+}) {
+  const { user, profile, loading, profileLoading } = useAuth();
   const router = useRouter();
-  const pathname = usePathname(); // AG LABS
-  const { uiMode } = useUiMode(); // AG LABS
-  const t = useTranslations("DashboardShell");
+  const pathname = usePathname();
+  const { uiMode, ready } = useUiMode();
+  const onboarding = useOnboardingStatus();
 
   // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
   // always visible and this stays at `false` (ignored by the component).
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
+  const landing = resolveLanding({
+    session: loading ? "checking" : user ? "signed-in" : "signed-out",
+    ready: ready && (!profileLoading || !!profile),
+    assistenteEntry,
+    assistenteHomeRedirect: fromDashboard ? HOME_OF.assistente : null,
+    entryReady: onboarding.entryReady,
+    startWizard:
+      onboarding.pending &&
+      onboarding.progress.autoStart &&
+      !onboarding.snoozed,
+  });
+  const target = landing.kind === "replace" ? landing.href : null;
+
   useEffect(() => {
-    if (!loading && !user) {
-      router.push("/login");
-    }
-  }, [user, loading, router]);
+    if (target) router.replace(target);
+  }, [target, router]);
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) return null;
+  if (landing.kind !== "render" || !user) return <BootstrapLoading />;
 
   // AG LABS: the onboarding is full screen, without sidebar or header.
   if (pathname === ONBOARDING_PATH) {
@@ -89,14 +133,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <Suspense>
+      <Suspense fallback={<BootstrapLoading />}>
         <AssistantProvider>
-        <AssistantChatProvider>
-        <UiModeProvider>
-          <DashboardShellInner>{children}</DashboardShellInner>
-          <OnboardingGate />
-        </UiModeProvider>
-        </AssistantChatProvider>
+          <AssistantChatProvider>
+            <UiModeProvider>
+              <DashboardSetup>{children}</DashboardSetup>
+            </UiModeProvider>
+          </AssistantChatProvider>
         </AssistantProvider>
       </Suspense>
     </AuthProvider>
