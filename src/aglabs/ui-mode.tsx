@@ -7,12 +7,11 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ModeSplash } from "@/aglabs/components/mode-splash";
 import "@/aglabs/aglabs.css";
 
@@ -30,11 +29,13 @@ const isUiMode = (v: unknown): v is UiMode =>
 
 interface UiModeValue {
   uiMode: UiMode;
+  ready: boolean;
   switchUiMode: (next?: UiMode) => void;
 }
 
 const Ctx = createContext<UiModeValue>({
   uiMode: DEFAULT_UI_MODE,
+  ready: false,
   switchUiMode: () => {},
 });
 
@@ -71,21 +72,11 @@ export function UiModeProvider({ children }: { children: ReactNode }) {
   // null on the server and during hydration: no redirect until the
   // stored mode is known.
   const stored = useSyncExternalStore<UiMode | null>(subscribe, readMode, () => null);
-  const ready = stored !== null;
   const uiMode: UiMode = stored ?? DEFAULT_UI_MODE;
   const [splash, setSplash] = useState<UiMode | null>(null);
+  // The mode switch owns navigation while its splash is active.
+  const ready = stored !== null && splash === null;
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-
-  // In Assistente mode the upstream dashboard is the "Visão geral"
-  // page, reached explicitly with ?visao=geral; plain /dashboard (the
-  // upstream landing after login) goes to the Início page instead.
-  useEffect(() => {
-    if (ready && uiMode === "assistente" && pathname === "/dashboard" && !params.has("visao")) {
-      router.replace(HOME_OF.assistente);
-    }
-  }, [ready, uiMode, pathname, params, router]);
 
   const switchUiMode = useCallback(
     (next?: UiMode) => {
@@ -102,7 +93,7 @@ export function UiModeProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ uiMode, switchUiMode }}>
+    <Ctx.Provider value={{ uiMode, ready, switchUiMode }}>
       {children}
       {splash && <ModeSplash mode={splash} />}
     </Ctx.Provider>

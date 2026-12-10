@@ -7,6 +7,7 @@
 // connected on the agent page) are skipped.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HOME_OF, useUiMode } from "@/aglabs/ui-mode";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
 import { useAssistant, type OnboardingStep } from "@/aglabs/assistant/context";
 import { AssistantAvatar, type AvatarState } from "./assistant-avatar";
-import { refreshSetup, useOnboardingStatus } from "./onboarding-gate";
+import { BootstrapLoading, refreshSetup, useOnboardingStatus } from "./onboarding-gate";
 import { WhatsAppProviderPanel } from "@/components/settings/evolution/whatsapp-provider-panel";
 import { AiConnect } from "./ai-connect";
 
@@ -30,6 +31,8 @@ type Step = (typeof STEPS)[number];
 
 export function Onboarding() {
   const router = useRouter();
+  const { uiMode } = useUiMode();
+  const home = HOME_OF[uiMode];
   const { account, accountId, refreshProfile } = useAuth();
   const { profile, save } = useAssistant();
   const { loaded, pending, later, progress } = useOnboardingStatus();
@@ -39,8 +42,8 @@ export function Onboarding() {
   // Direct visits: only admins of accounts with the onboarding pending.
   // Once started it stays open, even when the last step completes the setup.
   useEffect(() => {
-    if (loaded && !pending && step === null) router.replace("/inicio");
-  }, [loaded, pending, step, router]);
+    if (loaded && !pending && step === null) router.replace(home);
+  }, [loaded, pending, step, home, router]);
   const [company, setCompany] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
   const [iaConnected, setIaConnected] = useState(false);
@@ -55,7 +58,7 @@ export function Onboarding() {
   const summaryValue = summary ?? profile.businessSummary;
   const name = profile.name;
 
-  if (step === null) return null;
+  if (step === null) return <BootstrapLoading />;
 
   const index = STEPS.indexOf(step);
   // Forward skips what is already done; back goes one step.
@@ -107,7 +110,7 @@ export function Onboarding() {
         onboardingCompletedAt: new Date().toISOString(),
         ...(profile.goals.length === 0 && { goals: ALL_GOALS }),
       });
-      router.replace("/inicio");
+      router.replace(home);
     });
 
   const next = () => {
@@ -126,7 +129,7 @@ export function Onboarding() {
 
   const skipAll = () => {
     later();
-    router.replace("/inicio");
+    router.replace(home);
   };
 
   const avatarState: AvatarState = busy ? "working" : step === "pronto" ? "done" : "idle";
