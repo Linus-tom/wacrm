@@ -1,0 +1,17 @@
+[Unit]
+Description=Tom CRM production (Docker Compose)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/tomcrm-prod
+ExecStart=/usr/bin/docker compose --env-file .env -f compose.yaml up -d --remove-orphans --wait --wait-timeout 120
+ExecStop=/usr/bin/docker compose --env-file .env -f compose.yaml stop --timeout 25
+TimeoutStartSec=150
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target
