@@ -224,8 +224,8 @@ export function GooglePanel({
         }
       }}
     >
-      <SheetTrigger render={<Button type="button" variant="outline" />}>
-        <GoogleMark /> Google Agenda
+      <SheetTrigger render={<Button type="button" variant="outline" aria-label="Google Agenda" />}>
+        <GoogleMark /> <span className="hidden sm:inline">Google Agenda</span>
         {dot && <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />}
       </SheetTrigger>
       <SheetContent

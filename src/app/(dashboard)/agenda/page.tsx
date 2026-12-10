@@ -44,6 +44,7 @@ import {
 } from '@/aglabs/agenda/policy';
 import { BookingSheet, type BookingTarget } from '@/aglabs/agenda/ui/booking-sheet';
 import { GooglePanel } from '@/aglabs/agenda/ui/google-panel';
+import { MobileDay, weekDayFor } from '@/aglabs/agenda/ui/mobile-day';
 import type { Booking, GoogleSummary } from '@/aglabs/agenda/ui/types';
 
 type Week = {
@@ -131,10 +132,11 @@ function PolicyEditor({
     >
       <SheetTrigger
         render={
-          <Button type="button" variant="outline" aria-disabled={refreshing} />
+          <Button type="button" variant="outline" aria-disabled={refreshing} aria-label="Expediente" />
         }
       >
-        <Settings2 className="size-4" /> Expediente
+        <Settings2 className="size-4" />
+        <span className="hidden sm:inline">Expediente</span>
       </SheetTrigger>
       <SheetContent
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[30rem]"
@@ -406,6 +408,7 @@ function Calendar({
   const [date, setDate] = useState('');
   const [professional, setProfessional] = useState(initialProfessional);
   const [target, setTarget] = useState<BookingTarget | null>(null);
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [version, refresh] = useState(0);
   const [result, setResult] = useState<{
     key: string;
@@ -486,18 +489,18 @@ function Calendar({
     setTarget({ mode: 'new', date: civilKey(inWeek ? today : start) });
   };
   return (
-    <div className="space-y-6" aria-labelledby="agenda-title">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div className="space-y-4 md:space-y-6" aria-labelledby="agenda-title">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 id="agenda-title" className="text-2xl font-bold text-foreground">
             Agenda
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             Agendamentos, expediente e horários ocupados.
           </p>
         </div>
         {week && start !== null && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             <GooglePanel
               key={`google/${week.selected}`}
               professionalId={week.selected}
@@ -516,7 +519,7 @@ function Calendar({
                 }}
               />
             )}
-            <Button type="button" onClick={newBooking}>
+            <Button type="button" className="hidden md:inline-flex" onClick={newBooking}>
               <Plus className="size-4" /> Novo agendamento
             </Button>
           </div>
@@ -546,7 +549,7 @@ function Calendar({
       )}
       {week && start !== null && (
         <>
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="hidden gap-3 md:flex md:flex-col lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center rounded-lg border border-border bg-card">
                 <Button
@@ -623,7 +626,40 @@ function Calendar({
               )}
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          {week.professionals.length > 1 && (
+            <Select value={week.selected} onValueChange={(v) => v && setProfessional(v as string)}>
+              <SelectTrigger aria-label="Profissional" className="w-full bg-card md:hidden">
+                <SelectValue>{selectedName}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {week.professionals.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <MobileDay
+            start={start}
+            today={week.today}
+            timeZone={week.timeZone}
+            policy={week.policy}
+            reservations={week.reservations}
+            selected={weekDayFor(start, week.today, pickedDay)}
+            onSelect={setPickedDay}
+            onWeek={(ms) => {
+              setPickedDay(ms === '' ? null : ms);
+              navigate(ms);
+            }}
+            onJump={(value) => {
+              setPickedDay(civilDate(value));
+              setDate(value);
+            }}
+            onOpen={(booking) => setTarget({ mode: 'edit', booking })}
+            onNew={(date, time) => setTarget({ mode: 'new', date, time })}
+          />
+          <div className="hidden gap-3 md:grid md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
             {days.map(({ day, shifts, bookings }, i) => {
               return (
                 <article
