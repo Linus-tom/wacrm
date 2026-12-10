@@ -22,6 +22,9 @@ const tablesWithoutDomainData = new Set([
   // AG LABS (9030): provisioning of an external attendant. It is access, not
   // customer data, so it should go with the account (ON DELETE CASCADE).
   "aglabs_attendants",
+  // AG LABS (9022): module grants are access, not customer data; each
+  // module's own tables (Agenda, Pedidos) are what the guard protects.
+  "aglabs_account_modules",
 ]);
 
 function accountScopedTables(restrictiveOnly = false): Set<string> {

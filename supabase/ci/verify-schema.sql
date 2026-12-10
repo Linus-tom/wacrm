@@ -177,6 +177,15 @@ BEGIN
     RAISE EXCEPTION 'unexpected AG LABS reporting or refresh function grants';
   END IF;
 
+  -- AG LABS: module grants are tenant-scoped and never mutable by customers.
+  IF NOT EXISTS (SELECT 1 FROM pg_class
+                 WHERE oid = to_regclass('public.aglabs_account_modules') AND relrowsecurity)
+     OR has_table_privilege('authenticated', 'public.aglabs_account_modules', 'INSERT, UPDATE, DELETE')
+     OR has_table_privilege('anon', 'public.aglabs_account_modules', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.aglabs_account_modules', 'SELECT') THEN
+    RAISE EXCEPTION 'account modules must be tenant-scoped read-only grants';
+  END IF;
+
   IF to_regprocedure('public.leave_account()') IS NULL THEN
     RAISE EXCEPTION 'public.leave_account() is missing — migration 061 did not apply';
   END IF;
