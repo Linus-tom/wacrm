@@ -769,7 +769,9 @@ export function MessageComposer({
           />
 
           {/* AG LABS: as in WhatsApp, an empty box shows the mic (record a
-              voice note) and typing turns it into Send. */}
+              voice note) and typing turns it into Send. GatedButton wraps
+              the button in a span, so the flex order goes on this div. */}
+          <div className="order-1 flex shrink-0 sm:order-3">
           {text.trim() ? (
             <GatedButton
               size="sm"
@@ -779,7 +781,7 @@ export function MessageComposer({
               onClick={handleSend}
               title={t("send")}
               aria-label={t("send")}
-              className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+              className="h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40"
             >
               <Send className="h-4 w-4" />
             </GatedButton>
@@ -792,11 +794,12 @@ export function MessageComposer({
               onClick={() => void startRecording()}
               title={t("voiceNote")}
               aria-label={t("voiceNote")}
-              className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+              className="h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40"
             >
               <Mic className="h-4 w-4" />
             </GatedButton>
           )}
+          </div>
         </div>
       )}
 
