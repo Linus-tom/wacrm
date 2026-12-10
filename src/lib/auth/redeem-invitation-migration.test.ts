@@ -19,6 +19,9 @@ const tablesWithoutDomainData = new Set([
   // aglabs_assistant is checked by redeem_invitation (9011).
   "aglabs_assistant_actions",
   "aglabs_ai_oauth_leases",
+  // AG LABS (9022): module grants are access, not customer data; each
+  // module's own tables (Agenda, Pedidos) are what the guard protects.
+  "aglabs_account_modules",
 ]);
 
 function accountScopedTables(): Set<string> {
