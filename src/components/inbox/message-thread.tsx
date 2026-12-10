@@ -63,6 +63,7 @@ import {
 } from "@/lib/whatsapp/template-message-view";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { resolveAssignmentResult } from "@/lib/inbox/assignment";
+import { fetchOlderMessagePage } from "@/lib/inbox/message-history";
 import {
   businessReactionOn,
   withBusinessReaction,
@@ -404,14 +405,12 @@ export function MessageThread({
     if (!conversationId || !oldest || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const { data, error } = await createClient()
-        .from("messages")
-        .select("*")
-        .eq("conversation_id", conversationId)
-        .lte("created_at", oldest.created_at)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(MESSAGE_PAGE_SIZE);
+      const { data, error } = await fetchOlderMessagePage(
+        createClient(),
+        conversationId,
+        oldest,
+        MESSAGE_PAGE_SIZE,
+      );
       if (error) {
         console.error("Failed to fetch older messages:", error);
         toast.error(t("loadOlderFailed"));
@@ -685,7 +684,7 @@ export function MessageThread({
           toast.error(t("sendFailed", { reason }));
           onUpdateMessage(tempId, { status: "failed" });
           // The upload never reached the recipient — GC the orphaned
-          // object rather than leaving it in the public bucket forever.
+          // object rather than leaving it in the bucket forever.
           void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
           return;
         }
