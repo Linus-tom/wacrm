@@ -19,7 +19,7 @@ interface SttConfig {
   key: string;
 }
 
-export function sttConfig(env: NodeJS.ProcessEnv = process.env): SttConfig | null {
+export function sttConfig(env: Record<string, string | undefined> = process.env): SttConfig | null {
   const url = env.AGLABS_STT_URL?.trim();
   const key = env.AGLABS_STT_KEY?.trim();
   if (!url || !key) return null;
