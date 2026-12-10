@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
 // AG LABS: mode switch + titles of our pages.
-import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
+import { ThemeMenuItem, UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { assistenteTitle } from "@/aglabs/nav";
 import { useUiMode } from "@/aglabs/ui-mode";
 import { AssistantDock } from "@/aglabs/components/assistant-dock";
@@ -88,7 +88,7 @@ export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
       <div className="flex items-center gap-1 sm:gap-2">
         <AssistantDock />
         {uiMode === "assistente" && <NotificationsBell />}
-        <ModeToggle />
+        {uiMode !== "assistente" && <ModeToggle />}
 
         <DropdownMenu>
         <DropdownMenuTrigger
@@ -146,6 +146,7 @@ export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
             <SettingsIcon className="size-4" />
             {t("menuSettings")}
           </DropdownMenuItem>
+          {uiMode === "assistente" && <ThemeMenuItem />}
           <UiModeMenuItem />
           <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem
