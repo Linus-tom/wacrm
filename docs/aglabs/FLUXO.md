@@ -50,4 +50,6 @@ git push -u origin HEAD && gh pr create --label upstream
 
 Conflitos aparecem só onde os dois lados mexeram na mesma linha. Por isso as mudanças em arquivos do upstream são mínimas e marcadas com `// AG LABS:`, fáceis de achar e reaplicar.
 
+O modo Avançado acompanha o wacrm original. Mantenha telas e componentes do Assistente em `src/aglabs`; as telas compartilhadas só recebem ganchos mínimos, identificados com `AG LABS:`, ou correções de bugs que afetam os dois modos. Proponha ao upstream as correções gerais e retire as versões duplicadas quando forem aceitas.
+
 Migrações do upstream entram normalmente; as nossas usam a faixa `9xxx_aglabs_` e nunca editam migrações existentes. Como as nossas ficam sempre depois, uma migração nova do upstream chega "antes" da última aplicada: no banco existente, aplique com `supabase db push --include-all`.
