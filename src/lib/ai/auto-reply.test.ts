@@ -453,4 +453,12 @@ describe('dispatchInboundToAiReply — managed agent', () => {
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
+
+  it('never sends a leaked error; hands off instead', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    h.generateReply.mockResolvedValue({ text: '⚠️ Error: tool call failed', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.finishAttendantHandoff).toHaveBeenCalledTimes(1)
+  })
 })
