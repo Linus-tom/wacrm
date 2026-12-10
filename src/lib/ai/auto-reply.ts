@@ -8,6 +8,7 @@ import { buildHandoffSummary } from './handoff'
 import { runAgentTools } from '@/aglabs/agent/run-tools' // AG LABS
 import { isAttendantActive, loadAttendant } from '@/aglabs/attendant/config' // AG LABS
 import { attendantSystemPrompt, finishAttendantHandoff } from '@/aglabs/attendant/turn' // AG LABS
+import { safeAttendantReply } from '@/aglabs/attendant/guard' // AG LABS
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -145,11 +146,18 @@ export async function dispatchInboundToAiReply(
           ),
         })
 
-    const { text, handoff, usage } = await generateReply({
+    const generated = await generateReply({
       config,
       systemPrompt,
       messages,
     })
+    const { handoff, usage } = generated
+    // AG LABS: a managed agent's plumbing (errors, tool calls, slash
+    // commands) never reaches the customer; the turn hands off instead.
+    const text = attendant ? (safeAttendantReply(generated.text) ?? '') : generated.text
+    if (attendant && generated.text?.trim() && !text) {
+      console.warn('[aglabs attendant] reply blocked by guard; handing off', { conversationId })
+    }
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
