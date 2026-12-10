@@ -6,6 +6,7 @@ import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { runAgentTools } from '@/aglabs/agent/run-tools' // AG LABS
+import { autoReplyAllowed } from '@/aglabs/ai/autoreply-allowlist' // AG LABS
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -64,6 +65,8 @@ export async function dispatchInboundToAiReply(
 
     const config = await loadAiConfig(db, accountId)
     if (!config || !config.autoReplyEnabled) return
+    // AG LABS: optional phone allowlist while an agent is under test.
+    if (!(await autoReplyAllowed(db, accountId, contactId))) return
 
     // Deterministic, user-configured responders win over the LLM — the
     // caller already excludes messages a Flow consumed. Message-level
