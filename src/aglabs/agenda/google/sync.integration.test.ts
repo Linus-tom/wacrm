@@ -34,7 +34,11 @@ class FakeCalendar {
       const since = opts.syncToken ? Number(opts.syncToken) : 0;
       const items = [...this.events.values()]
         .filter((e) => e.seq > since && (since > 0 || e.status !== 'cancelled'))
-        .map(({ seq: _seq, ...e }) => e);
+        .map((event) => {
+          const { seq, ...e } = event;
+          void seq;
+          return e;
+        });
       return { items, nextSyncToken: String(this.seq) };
     },
     getEvent: async (_cal, id) => this.events.get(id) ?? null,
