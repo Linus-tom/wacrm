@@ -7,8 +7,7 @@ import { answerAgendaQuestion, parseAgendaQuestion } from '@/aglabs/agenda/tom';
 
 export async function answerModuleQuestion(
   account: AccountContext,
-  text: string,
-  _focusConversationId: string | null
+  text: string
 ): Promise<string | null> {
   const agenda = parseAgendaQuestion(text);
   if (agenda) return answerAgendaQuestion(account, agenda);

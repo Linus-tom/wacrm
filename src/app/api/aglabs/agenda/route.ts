@@ -39,11 +39,6 @@ export async function GET(req: Request) {
     ) {
       return json({ error: 'Profissional ou semana inválida.' }, 400);
     }
-    if (searchParams.get('access') === '1') {
-      const { data, error } = await activeProfessionals(accountId).limit(1);
-      if (error) throw error;
-      return data.length ? json({ enabled: true }) : hidden();
-    }
     const { data, error } = await activeProfessionals(accountId).limit(101);
     if (error) throw error;
     if (data.length > 100)

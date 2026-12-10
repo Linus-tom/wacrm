@@ -183,7 +183,7 @@ export async function POST(request: Request) {
     if (!turns) return NextResponse.json({ error: 'invalid_messages' }, { status: 400 })
 
     // Modules (Agenda, Pedidos) answer their explicit questions from the CRM.
-    const moduleReply = await answerModuleQuestion(account, turns[turns.length - 1].content, parseFocus(body))
+    const moduleReply = await answerModuleQuestion(account, turns[turns.length - 1].content)
     if (moduleReply !== null)
       return NextResponse.json({ reply: moduleReply, actions: [] }, { headers: { 'Cache-Control': 'private, no-store' } })
 

@@ -46,6 +46,25 @@ export async function hasAccountModule(
   return data?.module_key === module;
 }
 
+/** Every module the caller's company may use (one query, RLS-scoped). */
+export async function grantedModules({ accountId, role, supabase }: AccountContext): Promise<AccountModule[]> {
+  if (!hasMinRole(role, 'agent')) return [];
+  const { data, error } = await supabase
+    .from('aglabs_account_modules')
+    .select('module_key')
+    .eq('account_id', accountId)
+    .abortSignal(AbortSignal.timeout(4_000));
+  if (error) {
+    console.error('[account-modules] entitlement lookup failed:', error.code);
+    return [];
+  }
+  return (data ?? [])
+    .map((row) => (row as { module_key: unknown }).module_key)
+    .filter(isAccountModule)
+    .filter(moduleSwitchedOn)
+    .sort();
+}
+
 /** Switched on and granted to the caller's company (agent and up). */
 export async function canUseModule(account: AccountContext, module: AccountModule): Promise<boolean> {
   return moduleSwitchedOn(module) && (await hasAccountModule(account, module));

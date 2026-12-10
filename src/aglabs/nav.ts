@@ -12,6 +12,7 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
+import type { AccountModule } from "./modules/account-modules";
 
 export interface AssistenteNavItem {
   href: string;
@@ -35,7 +36,25 @@ export const ASSISTENTE_NAV: AssistenteNavItem[] = [
   { href: "/broadcasts", label: "Campanhas", icon: Radio },
 ];
 
-export const AGENDA_NAV: AssistenteNavItem = { href: "/agenda", label: "Agenda", icon: CalendarDays };
+/** Menu items of the company's modules (docs/aglabs/MODULOS.md), shown
+ *  right after Conversas in both modes when the company has the module. */
+export const MODULE_NAV: Partial<Record<AccountModule, AssistenteNavItem>> = {
+  agenda: { href: "/agenda", label: "Agenda", icon: CalendarDays },
+};
+
+/** `items` with the modules' entries after Conversas, in registry order. */
+export function withModuleNav<T extends { href: string }>(
+  items: T[],
+  modules: readonly AccountModule[],
+  toItem: (item: AssistenteNavItem) => T
+): T[] {
+  const extra = (Object.keys(MODULE_NAV) as AccountModule[])
+    .filter((m) => modules.includes(m))
+    .map((m) => toItem(MODULE_NAV[m]!));
+  if (!extra.length) return items;
+  const at = items.findIndex((item) => item.href === "/inbox") + 1;
+  return [...items.slice(0, at), ...extra, ...items.slice(at)];
+}
 
 export const ASSISTENTE_BOTTOM_NAV: AssistenteNavItem[] = [
   { href: "/settings", label: "Configurações", icon: Settings },

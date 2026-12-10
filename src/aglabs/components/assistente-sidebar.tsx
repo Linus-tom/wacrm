@@ -23,13 +23,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AGENDA_NAV, ASSISTENTE_BOTTOM_NAV, ASSISTENTE_NAV, isRouteWithin, type AssistenteNavItem } from "@/aglabs/nav";
+import { ASSISTENTE_BOTTOM_NAV, ASSISTENTE_NAV, isRouteWithin, withModuleNav, type AssistenteNavItem } from "@/aglabs/nav";
 import { UiModeMenuItem } from "./ui-mode-menu-item";
 import { AgentsNav } from "./assistant-nav";
 import { RailTip } from "./rail-tip";
 import { Wordmark } from "./wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
-import { useAgendaAccess } from "@/aglabs/agenda/use-access";
+import { useAccountModules } from "@/aglabs/modules/use-modules";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
 
 const COLLAPSED_KEY = "aglabs-sidebar-collapsed";
@@ -72,7 +72,7 @@ const ITEM_RAIL = "lg:mx-auto lg:size-10 lg:justify-center lg:gap-0 lg:p-0";
 export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
-  const showAgenda = useAgendaAccess();
+  const modules = useAccountModules();
   const closeButton = useMobileSidebar(open, onClose);
   const { profile, signOut } = useAuth();
   const totalUnread = useTotalUnread();
@@ -179,7 +179,7 @@ export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; o
           </div>
 
           <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 aglabs-scroll">
-            <ul className="flex flex-col gap-1">{ASSISTENTE_NAV.map(navLink)}{showAgenda && navLink(AGENDA_NAV)}</ul>
+            <ul className="flex flex-col gap-1">{withModuleNav(ASSISTENTE_NAV, modules, (item) => item).map(navLink)}</ul>
             <ul className="mt-1 flex flex-col gap-1">{ASSISTENTE_BOTTOM_NAV.map(navLink)}</ul>
           </nav>
 

@@ -84,7 +84,7 @@ describe('Agenda authorization and persistence boundary', () => {
   });
   it('hides the Agenda from a company without the module grant', async () => {
     mocks.hasModule.mockResolvedValue(false);
-    expect((await GET(new Request(`${endpoint}?access=1`))).status).toBe(404);
+    expect((await GET(new Request(endpoint))).status).toBe(404);
     expect((await PUT(update(professional, policy))).status).toBe(404);
     expect(mocks.hasModule.mock.calls.map(([, module]) => module)).toEqual(['agenda', 'agenda']);
     expect(mocks.from).not.toHaveBeenCalled();
