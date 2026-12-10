@@ -10,7 +10,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LogOut, Package, PanelLeft, Settings, User, X } from "lucide-react";
+import { LogOut, PanelLeft, Settings, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
@@ -23,14 +23,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ASSISTENTE_BOTTOM_NAV, ASSISTENTE_NAV, isRouteWithin, type AssistenteNavItem } from "@/aglabs/nav";
+import { ASSISTENTE_BOTTOM_NAV, ASSISTENTE_NAV, isRouteWithin, withModuleNav, type AssistenteNavItem } from "@/aglabs/nav";
 import { UiModeMenuItem } from "./ui-mode-menu-item";
 import { AgentsNav } from "./assistant-nav";
 import { RailTip } from "./rail-tip";
 import { Wordmark } from "./wordmark";
 import { BRAND_NAME } from "@/aglabs/brand";
+import { useAccountModules } from "@/aglabs/modules/use-modules";
 import { useMobileSidebar } from "@/hooks/use-mobile-sidebar";
-import { ORDERS_PATH } from "@/aglabs/orders/paths";
 
 const COLLAPSED_KEY = "aglabs-sidebar-collapsed";
 const COLLAPSED_EVENT = "aglabs-sidebar-change";
@@ -69,9 +69,10 @@ export function useSidebarCollapsed(): [boolean, () => void] {
 const ITEM = "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2";
 const ITEM_RAIL = "lg:mx-auto lg:size-10 lg:justify-center lg:gap-0 lg:p-0";
 
-export function AssistenteSidebar({ open = false, onClose, showOrders = false }: { open?: boolean; onClose?: () => void; showOrders?: boolean }) {
+export function AssistenteSidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const modules = useAccountModules();
   const closeButton = useMobileSidebar(open, onClose);
   const { profile, signOut } = useAuth();
   const totalUnread = useTotalUnread();
@@ -90,7 +91,6 @@ export function AssistenteSidebar({ open = false, onClose, showOrders = false }:
         <RailTip label={item.label} enabled={collapsed}>
           <Link
             href={item.href}
-            prefetch={item.href === ORDERS_PATH ? false : undefined}
             aria-label={collapsed ? item.label : undefined}
             aria-current={pathname === item.href ? "page" : active ? "location" : undefined}
             className={cn(
@@ -179,11 +179,7 @@ export function AssistenteSidebar({ open = false, onClose, showOrders = false }:
           </div>
 
           <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 aglabs-scroll">
-            <ul className="flex flex-col gap-1">{ASSISTENTE_NAV.flatMap((item) =>
-                showOrders && item.href === "/inbox"
-                  ? [navLink(item), navLink({ href: ORDERS_PATH, label: t("orders"), icon: Package })]
-                  : [navLink(item)]
-              )}</ul>
+            <ul className="flex flex-col gap-1">{withModuleNav(ASSISTENTE_NAV, modules, (item) => item).map(navLink)}</ul>
             <ul className="mt-1 flex flex-col gap-1">{ASSISTENTE_BOTTOM_NAV.map(navLink)}</ul>
           </nav>
 

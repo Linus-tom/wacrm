@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
-import { Bell, BellRing, CheckCheck, Loader2, UserPlus } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Hand, Loader2, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { notificationText } from "@/lib/notifications/notification-text";
 const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   conversation_assigned: UserPlus,
   agent_handoff_requested: BellRing,
+  ai_handoff: Hand, // AG LABS: managed agent handed a conversation to the team
 };
 
 export default function NotificationsPage() {

@@ -19,15 +19,24 @@ const tablesWithoutDomainData = new Set([
   // aglabs_assistant is checked by redeem_invitation (9011).
   "aglabs_assistant_actions",
   "aglabs_ai_oauth_leases",
+  // AG LABS (9030): provisioning of an external attendant. It is access, not
+  // customer data, so it should go with the account (ON DELETE CASCADE).
+  "aglabs_attendants",
+  // AG LABS (9022): module grants are access, not customer data; each
+  // module's own tables (Agenda, Pedidos) are what the guard protects.
+  "aglabs_account_modules",
 ]);
 
-function accountScopedTables(): Set<string> {
+function accountScopedTables(restrictiveOnly = false): Set<string> {
   const tables = new Set<string>();
   const accountForeignKey = /\baccount_id\s+uuid\b[^,;]*references\s+(?:public\.)?accounts\s*\(\s*id\s*\)/i;
+  // An explicit RESTRICT blocks DELETE FROM accounts in the same RPC transaction.
+  const restrictDelete = /references\s+(?:public\.)?accounts\s*\(\s*id\s*\)\s+on\s+delete\s+restrict\b/i;
   const tableName = /(?:create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table)\s+(?:public\.)?(\w+)/i;
   for (const { sql } of migrations) {
     for (const statement of sql.split(";")) {
       if (!accountForeignKey.test(statement)) continue;
+      if (restrictiveOnly && !restrictDelete.test(statement)) continue;
       const match = statement.match(tableName);
       if (match) tables.add(match[1].toLowerCase());
     }
@@ -55,9 +64,10 @@ describe("redeem_invitation migration", () => {
     expect(tables).toContain("quick_replies");
   });
 
-  it("checks every account-scoped table for data before deleting the old account", () => {
+  it("guards every account-scoped table through the RPC or a restrictive FK", () => {
+    const protectedByFk = accountScopedTables(true);
     const missing = [...accountScopedTables()]
-      .filter((table) => !tablesWithoutDomainData.has(table))
+      .filter((table) => !tablesWithoutDomainData.has(table) && !protectedByFk.has(table))
       .filter((table) => !new RegExp(`from\\s+${table}\\s+where\\s+account_id\\s*=\\s*v_old_account_id`, "i").test(body));
     expect(missing).toEqual([]);
   });

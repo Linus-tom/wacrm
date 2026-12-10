@@ -2974,6 +2974,7 @@
       "embeddingsKeyError": "Embeddings key: {message}",
       "validateEmbeddingsFailed": "Could not validate the embeddings key.",
       "saveConfigFailed": "Failed to save AI configuration",
+      "configChanged": "AI configuration changed. Reload and try again.",
       "deleteConfigFailed": "Failed to delete AI configuration",
       "conversationIdRequired": "conversation_id is required",
       "storedKeyUndecryptable": "Stored API key could not be decrypted.",

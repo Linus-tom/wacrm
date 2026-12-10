@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { Bell, LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
+import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -18,10 +18,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
 // AG LABS: mode switch + titles of our pages.
-import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
+import { ThemeMenuItem, UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { assistenteTitle } from "@/aglabs/nav";
 import { useUiMode } from "@/aglabs/ui-mode";
 import { AssistantDock } from "@/aglabs/components/assistant-dock";
+import { NotificationsBell } from "@/aglabs/components/notifications-bell";
 
 const pageTitles: Record<string, string> = {
   "/dashboard": "dashboard",
@@ -53,7 +54,6 @@ import { useTranslations } from "next-intl";
 
 export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
   const t = useTranslations("Header");
-  const tSidebar = useTranslations("Sidebar");
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
@@ -87,7 +87,8 @@ export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
 
       <div className="flex items-center gap-1 sm:gap-2">
         <AssistantDock />
-        <ModeToggle />
+        {uiMode === "assistente" && <NotificationsBell />}
+        {uiMode !== "assistente" && <ModeToggle />}
 
         <DropdownMenu>
         <DropdownMenuTrigger
@@ -145,13 +146,8 @@ export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
             <SettingsIcon className="size-4" />
             {t("menuSettings")}
           </DropdownMenuItem>
+          {uiMode === "assistente" && <ThemeMenuItem />}
           <UiModeMenuItem />
-          {uiMode === "assistente" && (
-            <DropdownMenuItem render={<Link href="/notifications" />}>
-              <Bell className="size-4" />
-              {tSidebar("notifications")}
-            </DropdownMenuItem>
-          )}
           <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem
             onClick={signOut}

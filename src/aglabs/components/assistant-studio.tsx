@@ -37,9 +37,17 @@ interface StudioProps {
   defaults?: AssistantLook;
   /** Accessible name of the name field. */
   nameLabel?: string;
+  /** The name is set by AG LABS (managed agent): show it, don't edit it. */
+  nameLocked?: boolean;
 }
 
-export function AssistantStudio({ value, onChange, defaults = DEFAULT_LOOK, nameLabel = "Nome do assistente" }: StudioProps) {
+export function AssistantStudio({
+  value,
+  onChange,
+  defaults = DEFAULT_LOOK,
+  nameLabel = "Nome do assistente",
+  nameLocked = false,
+}: StudioProps) {
   const set = (patch: Partial<AssistantLook>) => onChange({ ...value, ...patch });
 
   // Every shape tile shows at once instead of one by one.
@@ -51,14 +59,18 @@ export function AssistantStudio({ value, onChange, defaults = DEFAULT_LOOK, name
     <div className="flex flex-col gap-4 text-left">
       <div className="flex items-center gap-2.5">
         <AssistantAvatar size={40} look={value} />
-        <Input
-          id="aglabs-assistant-name"
-          aria-label={nameLabel}
-          value={value.name}
-          maxLength={NAME_MAX}
-          onChange={(e) => set({ name: e.target.value })}
-          placeholder={defaults.name}
-        />
+        {nameLocked ? (
+          <p className="min-w-0 truncate text-sm font-semibold text-foreground">{value.name}</p>
+        ) : (
+          <Input
+            id="aglabs-assistant-name"
+            aria-label={nameLabel}
+            value={value.name}
+            maxLength={NAME_MAX}
+            onChange={(e) => set({ name: e.target.value })}
+            placeholder={defaults.name}
+          />
+        )}
       </div>
 
       <Section
@@ -181,13 +193,23 @@ function Tile({
 /** Studio with a draft and Salvar pinned at the foot, for the side panel
  *  and the dialog. Fills its parent: only the tiles scroll when the screen
  *  is short. */
-export function AssistantStudioPanel({ onDone, target = "assistant" }: { onDone?: () => void; target?: StudioTarget }) {
+export function AssistantStudioPanel({
+  onDone,
+  target = "assistant",
+  lockedName,
+}: {
+  onDone?: () => void;
+  target?: StudioTarget;
+  /** Managed agent: its name comes from AG LABS and is kept on save. */
+  lockedName?: string;
+}) {
   const { profile, save } = useAssistant();
   const [draft, setDraft] = useState<AssistantLook | null>(null);
   const [saving, setSaving] = useState(false);
   const agent = target === "agent";
   const defaults = agent ? DEFAULT_AGENT_LOOK : DEFAULT_LOOK;
-  const look = draft ?? (agent ? profile.agent : normalizeLook(profile));
+  const base = draft ?? (agent ? profile.agent : normalizeLook(profile));
+  const look = lockedName ? { ...base, name: lockedName } : base;
 
   const submit = async () => {
     setSaving(true);
@@ -213,6 +235,7 @@ export function AssistantStudioPanel({ onDone, target = "assistant" }: { onDone?
           onChange={setDraft}
           defaults={defaults}
           nameLabel={agent ? "Nome do agente" : "Nome do assistente"}
+          nameLocked={!!lockedName}
         />
       </div>
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">

@@ -25,6 +25,7 @@ import { answerOrderQuestion, parseOrderQuestion } from "@/aglabs/orders/tom"
 import { CRM_GUIDE } from '@/aglabs/assistant/guide'
 import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
 import { parseOperation } from '@/aglabs/assistant/operator-intent'
+import { answerModuleQuestion } from '@/aglabs/modules/tom'
 import { prepareOperation } from '@/aglabs/assistant/operator-server'
 import { normalizeLook } from '@/aglabs/assistant/look'
 import { insightTargets, insightsForPrompt, type InsightTargets } from '@/aglabs/sales/insights'
@@ -182,11 +183,10 @@ export async function POST(request: Request) {
     const turns = parseTurns(body)
     if (!turns) return NextResponse.json({ error: 'invalid_messages' }, { status: 400 })
 
-    const orderQuestion = parseOrderQuestion(turns[turns.length - 1].content)
-    if (orderQuestion) {
-      const reply = await answerOrderQuestion(account, orderQuestion, parseFocus(body))
-      return NextResponse.json({ reply, actions: [] }, { headers: { 'Cache-Control': 'private, no-store' } })
-    }
+    // Modules (Agenda, Pedidos) answer their explicit questions from the CRM.
+    const moduleReply = await answerModuleQuestion(account, turns[turns.length - 1].content, parseFocus(body))
+    if (moduleReply !== null)
+      return NextResponse.json({ reply: moduleReply, actions: [] }, { headers: { 'Cache-Control': 'private, no-store' } })
 
     const operation = parseOperation(turns[turns.length - 1].content)
     if (operation) {

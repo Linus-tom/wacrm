@@ -30,6 +30,7 @@ interface Ticket {
   d: string
   u: string
   a: string
+  c: string | null // Existing connection at the start of device sign-in.
   x: number
 }
 
@@ -50,11 +51,12 @@ function pickModel(requested: unknown, models: string[] | null): string {
 export async function GET() {
   try {
     const { supabase, accountId } = await requireRole('admin')
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('ai_configs')
       .select('provider, model, api_key')
       .eq('account_id', accountId)
       .maybeSingle()
+    if (error) throw error
     if (!data || data.provider !== 'chatgpt' || !data.api_key) {
       return NextResponse.json({ connected: false }, { headers: { 'Cache-Control': 'no-store' } })
     }
@@ -77,9 +79,12 @@ export async function POST(request: Request) {
     if (body?.action === 'start') {
       const limit = checkRateLimit(`aglabs-chatgpt-start:${userId}`, RATE_LIMITS.adminAction)
       if (!limit.success) return rateLimitResponse(limit)
+      const { data: existing, error } = await supabase
+        .from('ai_configs').select('id').eq('account_id', accountId).maybeSingle()
+      if (error) throw error
       const device = await requestDeviceCode()
       const expiresAt = Date.now() + CHATGPT_CODE_TTL_MS
-      const ticket = encrypt(JSON.stringify({ d: device.deviceAuthId, u: device.userCode, a: accountId, x: expiresAt } satisfies Ticket))
+      const ticket = encrypt(JSON.stringify({ d: device.deviceAuthId, u: device.userCode, a: accountId, c: existing?.id ?? null, x: expiresAt } satisfies Ticket))
       return NextResponse.json({
         ticket,
         userCode: device.userCode,
@@ -99,7 +104,14 @@ export async function POST(request: Request) {
       } catch {
         return NextResponse.json({ status: 'expired' })
       }
-      if (ticket.a !== accountId || !(ticket.x > Date.now())) return NextResponse.json({ status: 'expired' })
+      if (ticket?.a !== accountId || !(ticket.x > Date.now())) return NextResponse.json({ status: 'expired' })
+
+      const { data: existing, error: readError } = await supabase
+        .from('ai_configs').select('id').eq('account_id', accountId).maybeSingle()
+      if (readError) throw readError
+      // An outstanding replacement code can't restore a deleted connection
+      // (or overwrite a new one after reconnect). Older tickets expire too.
+      if (ticket.c !== (existing?.id ?? null)) return NextResponse.json({ status: 'expired' })
 
       const answer = await pollDeviceCode(ticket.d, ticket.u)
       if (answer.status !== 'complete') {
@@ -112,14 +124,17 @@ export async function POST(request: Request) {
       const model = pickModel(body.model, models)
       const apiKey = sealCredential(credential)
 
-      const { data: existing } = await supabase.from('ai_configs').select('id').eq('account_id', accountId).maybeSingle()
       if (existing) {
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from('ai_configs')
           // Reconnecting must not turn a paused service back on.
           .update({ provider: 'chatgpt', model, base_url: null, api_key: apiKey })
           .eq('account_id', accountId)
+          .eq('id', existing.id)
+          .select('id')
+          .maybeSingle()
         if (error) throw error
+        if (!updated) return NextResponse.json({ status: 'expired' })
       } else {
         // A first connection: the business description from the
         // onboarding becomes the agent's context.
@@ -140,6 +155,7 @@ export async function POST(request: Request) {
           auto_reply_enabled: false,
           auto_reply_max_per_conversation: 3,
         })
+        if (error?.code === '23505') return NextResponse.json({ status: 'expired' })
         if (error) throw error
       }
       return NextResponse.json({

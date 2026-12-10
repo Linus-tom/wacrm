@@ -9,6 +9,7 @@ function fakeDb(rows: unknown[]): SupabaseClient {
     from: () => chain,
     select: () => chain,
     eq: () => chain,
+    in: () => chain,
     order: () => chain,
     limit: () => Promise.resolve({ data: rows, error: null }),
   }
@@ -49,5 +50,20 @@ describe('buildConversationContext', () => {
       'conv-1',
     )
     expect(out).toEqual([{ role: 'user', content: 'real' }])
+  })
+
+  it('reads a transcribed voice message as the customer text', async () => {
+    const out = await buildConversationContext(
+      fakeDb([
+        { sender_type: 'customer', content_type: 'audio', content_text: null, transcript: ' quero marcar ' },
+        { sender_type: 'customer', content_type: 'audio', content_text: null, transcript: null },
+        { sender_type: 'customer', content_type: 'text', content_text: 'oi' },
+      ]),
+      'conv-1',
+    )
+    expect(out).toEqual([
+      { role: 'user', content: 'oi' },
+      { role: 'user', content: '[Áudio transcrito] quero marcar' },
+    ])
   })
 })

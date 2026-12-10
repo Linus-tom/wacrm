@@ -1,160 +1,240 @@
-"use client";
+'use client';
 
-// AG LABS: onboarding entry (#36). Admins of an account that never
-// finished it are sent from Início to /bem-vindo, never from other
-// screens or direct links, so accounts already in use keep working.
-// "Fazer depois" snoozes the redirect in this browser; Início then shows
-// a card with what is left. Steps already done elsewhere count: the
-// WhatsApp and the AI key are read from their own settings.
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/use-auth";
-import { createClient } from "@/lib/supabase/client";
-import { useAssistant, type OnboardingStep } from "@/aglabs/assistant/context";
-import { getOnboardingStatus, ONBOARDING_PATH } from "@/aglabs/ai/setup-paths";
-import { isConnected, loadAiConfigState } from "@/aglabs/agent/ai-config-client";
-import { useUiMode } from "@/aglabs/ui-mode";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'next-intl';
+import { useAuth } from '@/hooks/use-auth';
+import { createClient } from '@/lib/supabase/client';
+import { useAssistant, type OnboardingStep } from '@/aglabs/assistant/context';
+import { getOnboardingStatus } from '@/aglabs/ai/setup-paths';
+import {
+  isConnected,
+  loadAiConfigState,
+} from '@/aglabs/agent/ai-config-client';
+import { firstMissing } from '@/aglabs/agent/use-agent';
 
-export { ONBOARDING_PATH };
-const LATER_EVENT = "aglabs-onboarding-later";
-const SETUP_EVENT = "aglabs-setup-changed";
+export { ONBOARDING_PATH } from '@/aglabs/ai/setup-paths';
+
+const LATER_EVENT = 'aglabs-onboarding-later';
+const SETUP_EVENT = 'aglabs-setup-changed';
 
 function laterKey(accountId: string) {
   return `aglabs-onboarding-later:${accountId}`;
 }
 
 function subscribe(cb: () => void) {
-  window.addEventListener("storage", cb);
+  window.addEventListener('storage', cb);
   window.addEventListener(LATER_EVENT, cb);
   return () => {
-    window.removeEventListener("storage", cb);
+    window.removeEventListener('storage', cb);
     window.removeEventListener(LATER_EVENT, cb);
   };
 }
 
-// The gate and Início read the progress at the same time: one request serves both.
-let generation = 0;
-let shared: { key: string; promise: Promise<Connections> } | null = null;
-
-/** Tells every progress reader to look again (after connecting or saving a key). */
+/** Tells the shared progress reader to look again after a wizard step. */
 export function refreshSetup() {
-  generation++;
   window.dispatchEvent(new Event(SETUP_EVENT));
 }
 
-interface Connections {
-  whatsapp: boolean;
-  ia: boolean;
-}
-
-function readConnectionsShared(accountId: string): Promise<Connections> {
-  const key = `${accountId}:${generation}`;
-  if (shared?.key !== key) {
-    const promise = readConnections(accountId);
-    shared = { key, promise };
-    // Deduplicate concurrent reads, not stale settings after navigating back.
-    const release = () => { if (shared?.promise === promise) shared = null; };
-    void promise.then(release, release);
-  }
-  return shared.promise;
-}
-
-async function readConnections(accountId: string): Promise<Connections> {
-  const [wa, ai] = await Promise.all([
-    createClient().from("whatsapp_config").select("status").eq("account_id", accountId).maybeSingle(),
-    loadAiConfigState(),
-  ]);
+async function readWhatsApp(accountId: string, signal: AbortSignal) {
+  const wa = await createClient()
+    .from('whatsapp_config')
+    .select('status')
+    .eq('account_id', accountId)
+    .abortSignal(signal)
+    .maybeSingle();
   if (wa.error) throw wa.error;
-  return {
-    whatsapp: wa.data?.status === "connected",
-    ia: isConnected(ai),
+  return wa.data?.status === 'connected';
+}
+
+interface SetupRead {
+  key: string;
+  revision: number;
+  whatsapp: PromiseSettledResult<boolean | null>;
+  ai: PromiseSettledResult<Awaited<ReturnType<typeof loadAiConfigState>>>;
+}
+
+interface OnboardingStatus {
+  loaded: boolean;
+  entryReady: boolean;
+  pending: boolean;
+  snoozed: boolean;
+  later: () => void;
+  agentNeedsInstructions: boolean;
+  progress: ReturnType<typeof getOnboardingStatus> & {
+    done: Record<OnboardingStep, boolean>;
   };
 }
 
-/**
- * Which onboarding steps are done, from the settings themselves where they
- * live. `enabled` false skips reads for other screens and members.
- */
-export function useSetupProgress(enabled = true) {
-  const { accountId } = useAuth();
-  const { loaded: profileLoaded, profile } = useAssistant();
-  const [connections, setConnections] = useState<{ accountId: string; value: Connections } | null>(null);
-  const [tick, setTick] = useState(0);
+const OnboardingContext = createContext<OnboardingStatus | null>(null);
+
+/** One reader for the landing decision, Início and the wizard. Its result
+ * survives navigation between these screens, but not leaving setup routes or
+ * changing account/user. Never start onboarding based on incomplete reads. */
+export function OnboardingProvider({
+  active,
+  home,
+  children,
+}: {
+  active: boolean;
+  home: boolean;
+  children: ReactNode;
+}) {
+  const {
+    user,
+    profile: accountProfile,
+    accountId,
+    canManageMembers,
+    canEditSettings,
+    loading,
+    profileLoading,
+  } = useAuth();
+  const { loaded: assistantLoaded, profile } = useAssistant();
+  const [result, setResult] = useState<SetupRead | null>(null);
+  const [revision, setRevision] = useState(0);
+  const resolved = !loading && (!profileLoading || !!accountProfile);
+  const canStart = active && resolved && !!accountId && canManageMembers;
+  const inspectWizard =
+    canStart && assistantLoaded && profile.onboardingCompletedAt !== 'unknown';
+  // Do not fetch config twice for the home shortcuts and the setup card.
+  // A home shortcut still works if the assistant profile could not be read.
+  const inspectAi =
+    inspectWizard ||
+    (home && resolved && canEditSettings && (!canStart || assistantLoaded));
+  const key =
+    user && accountId && inspectAi
+      ? JSON.stringify([user.id, accountId, inspectWizard])
+      : null;
+  if (result && result.key !== key) setResult(null);
 
   useEffect(() => {
-    const again = () => setTick((n) => n + 1);
+    const again = () => setRevision((n) => n + 1);
     window.addEventListener(SETUP_EVENT, again);
     return () => window.removeEventListener(SETUP_EVENT, again);
   }, []);
 
   useEffect(() => {
-    if (!accountId || !enabled) return;
-    let live = true;
-    readConnectionsShared(accountId).then(
-      (value) => live && setConnections({ accountId, value }),
-      (err) => console.error("[aglabs/onboarding] progress failed", err)
-    );
-    return () => {
-      live = false;
-    };
-  }, [accountId, enabled, tick]);
+    if (!key || !accountId) return;
+    const controller = new AbortController();
+    // Skip work for a mount torn down before the effects finish (Strict Mode).
+    queueMicrotask(async () => {
+      if (controller.signal.aborted) return;
+      const [whatsapp, ai] = await Promise.allSettled([
+        inspectWizard ? readWhatsApp(accountId, controller.signal) : null,
+        loadAiConfigState(),
+      ]);
+      if (controller.signal.aborted) return;
+      for (const read of [whatsapp, ai]) {
+        if (read.status === 'rejected')
+          console.error('[aglabs/onboarding] progress failed', read.reason);
+      }
+      setResult({ key, revision, whatsapp, ai });
+    });
+    return () => controller.abort();
+  }, [key, accountId, inspectWizard, revision]);
 
-  const current = connections?.accountId === accountId ? connections.value : null;
-  const done: Record<OnboardingStep, boolean> = {
-    empresa: profile.onboardingDone.includes("empresa") || profile.businessSummary.trim() !== "",
-    whatsapp: current?.whatsapp ?? false,
-    ia: current?.ia ?? false,
-  };
-  const status = getOnboardingStatus({
-    completed: !!profile.onboardingCompletedAt,
-    companyDone: done.empresa,
-    whatsappConnected: done.whatsapp,
-    aiConnected: done.ia,
-  });
-  return { loaded: profileLoaded && current !== null, done, ...status };
-}
-
-/** Whether the onboarding is pending for this admin, and how to snooze it. */
-export function useOnboardingStatus(enabled = true) {
-  const { accountId, canManageMembers } = useAuth();
-  const { loaded: profileLoaded, profile } = useAssistant();
-  const open = enabled && profileLoaded && canManageMembers && profile.onboardingCompletedAt !== "unknown";
-  const progress = useSetupProgress(open);
+  const inMemoryLater = useRef(new Set<string>());
   const snoozed = useSyncExternalStore(
     subscribe,
     () => {
       if (!accountId) return false;
+      if (inMemoryLater.current.has(accountId)) return true;
       try {
-        return localStorage.getItem(laterKey(accountId)) === "1";
+        return localStorage.getItem(laterKey(accountId)) === '1';
       } catch {
         return false;
       }
     },
     () => false
   );
-  const pending = open && progress.loaded && progress.missing.length > 0;
   const later = useCallback(() => {
     if (!accountId) return;
     try {
-      localStorage.setItem(laterKey(accountId), "1");
+      localStorage.setItem(laterKey(accountId), '1');
     } catch {
-      // private browsing: the redirect may come back next time
+      // Without writable storage, still snooze for the current app session.
+      inMemoryLater.current.add(accountId);
     }
     window.dispatchEvent(new Event(LATER_EVENT));
   }, [accountId]);
-  return { loaded: profileLoaded && (!open || progress.loaded), pending, snoozed, later, progress };
+
+  const current = result?.key === key ? result : null;
+  const aiConfig = current?.ai.status === 'fulfilled' ? current.ai.value : null;
+  const done = {
+    empresa:
+      profile.onboardingDone.includes('empresa') ||
+      profile.businessSummary.trim() !== '',
+    whatsapp:
+      current?.whatsapp.status === 'fulfilled' &&
+      current.whatsapp.value === true,
+    ia: isConnected(aiConfig),
+  };
+  const progress = getOnboardingStatus({
+    completed: !!profile.onboardingCompletedAt,
+    companyDone: done.empresa,
+    whatsappConnected: done.whatsapp,
+    aiConnected: done.ia,
+  });
+  const loaded =
+    resolved &&
+    (!canStart ||
+      (assistantLoaded && (!inspectWizard || current?.revision === revision)));
+  const pending =
+    loaded &&
+    inspectWizard &&
+    current?.whatsapp.status === 'fulfilled' &&
+    aiConfig !== null &&
+    progress.missing.length > 0;
+
+  return (
+    <OnboardingContext.Provider
+      value={{
+        loaded,
+        // A snoozed or completed tour cannot auto-start. Let returning users
+        // open Início while the non-blocking setup card finishes reading.
+        entryReady:
+          loaded ||
+          snoozed ||
+          (assistantLoaded && !!profile.onboardingCompletedAt),
+        pending,
+        snoozed,
+        later,
+        agentNeedsInstructions:
+          aiConfig !== null && firstMissing(aiConfig) === 'comportamento',
+        progress: { ...progress, done },
+      }}
+    >
+      {children}
+    </OnboardingContext.Provider>
+  );
 }
 
-export function OnboardingGate() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { uiMode } = useUiMode();
-  const atHome = uiMode === "assistente" && pathname === "/inicio";
-  const { pending, snoozed, progress } = useOnboardingStatus(atHome);
+export function BootstrapLoading() {
+  const t = useTranslations('DashboardShell');
+  return (
+    <div
+      className='bg-background flex h-screen items-center justify-center'
+      role='status'
+    >
+      <div className='flex flex-col items-center gap-3'>
+        <div className='border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent' />
+        <p className='text-muted-foreground text-sm'>{t('loading')}</p>
+      </div>
+    </div>
+  );
+}
 
-  useEffect(() => {
-    if (atHome && pending && progress.autoStart && !snoozed) router.replace(ONBOARDING_PATH);
-  }, [pending, snoozed, atHome, progress.autoStart, router]);
-
-  return null;
+export function useOnboardingStatus() {
+  const status = useContext(OnboardingContext);
+  if (!status)
+    throw new Error('useOnboardingStatus requires OnboardingProvider');
+  return status;
 }

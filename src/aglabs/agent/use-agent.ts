@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
 import { fetchAccountMembers } from "@/lib/account/members";
-import { isConnected, loadAiConfigState, saveAiConfig, type AiConfigPatch, type AiConfigState } from "./ai-config-client";
+import { AI_DISCONNECTED_EVENT, isConnected, loadAiConfigState, saveAiConfig, type AiConfigPatch, type AiConfigState } from "./ai-config-client";
 
 export type AccountMember = Awaited<ReturnType<typeof fetchAccountMembers>>[number];
 
@@ -45,6 +45,8 @@ export function useAgent(accountId: string | null) {
   useEffect(() => {
     void reload();
     void fetchAccountMembers().then(setMembers);
+    window.addEventListener(AI_DISCONNECTED_EVENT, reload);
+    return () => window.removeEventListener(AI_DISCONNECTED_EVENT, reload);
   }, [reload]);
 
   // Message-level automations make the agent stand down (upstream rule:

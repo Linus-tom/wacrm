@@ -3,6 +3,7 @@
 // AG LABS: the account's AI setup as the browser sees it, over upstream's
 // /api/ai/config (GET never returns the key). Shared by the AI connection
 // (onboarding and the agent page) and the agent's behavior form.
+import { invalidateAiAccountStatus } from "@/lib/ai/account-status-cache";
 import type { AiProvider } from "@/lib/ai/types";
 
 export interface AiConfigState {
@@ -22,6 +23,17 @@ export interface AiConfigState {
 
 /** Fired on window after the AI is connected or its setup saved here. */
 export const AI_CONNECTED_EVENT = "aglabs-ai-connected";
+export const AI_DISCONNECTED_EVENT = "aglabs-ai-disconnected";
+
+export async function disconnectAiConfig(accountId: string): Promise<void> {
+  const res = await fetch("/api/ai/config", { method: "DELETE" });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error || "Não consegui desconectar a IA. Tente de novo.");
+  }
+  invalidateAiAccountStatus(accountId);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(AI_DISCONNECTED_EVENT));
+}
 
 export function isConnected(config: AiConfigState | null): boolean {
   return !!config?.configured && !!config.has_key && !config.key_unreadable;

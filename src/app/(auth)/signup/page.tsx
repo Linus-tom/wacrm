@@ -18,6 +18,7 @@ import {
 import { CheckCircle, UsersRound } from "lucide-react";
 // AG LABS: the brand icon instead of the generic chat glyph.
 import { BrandIcon } from "@/aglabs/components/brand-icon";
+import { GoogleSignIn } from "@/aglabs/components/google-sign-in";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login.
@@ -235,6 +236,10 @@ function SignupPageInner() {
               {loading ? t("creating") : t("submit")}
             </Button>
           </form>
+          {/* AG LABS: sign up with Google when the provider is enabled. */}
+          <GoogleSignIn
+            next={inviteToken ? `/join/${encodeURIComponent(inviteToken)}` : "/dashboard"}
+          />
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {t("haveAccount")}{" "}

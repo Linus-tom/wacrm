@@ -1,15 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { AiConfig } from './types'
+import type { StoredAiConfig } from './config'
 
 // Shared, hoisted mock state so the module mocks can close over it.
 const h = vi.hoisted(() => ({
   loadAiConfig: vi.fn(),
+  isAutoReplyConnectionCurrent: vi.fn(),
+  runAgentTools: vi.fn(),
   buildConversationContext: vi.fn(),
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  loadAttendant: vi.fn(),
+  isAttendantActive: vi.fn(),
+  attendantSystemPrompt: vi.fn(),
+  finishAttendantHandoff: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -21,7 +27,19 @@ const h = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
+vi.mock('./config', () => ({
+  loadAiConfig: h.loadAiConfig,
+  isAutoReplyConnectionCurrent: h.isAutoReplyConnectionCurrent,
+}))
+vi.mock('@/aglabs/agent/run-tools', () => ({ runAgentTools: h.runAgentTools }))
+vi.mock('@/aglabs/attendant/config', () => ({
+  loadAttendant: h.loadAttendant,
+  isAttendantActive: h.isAttendantActive,
+}))
+vi.mock('@/aglabs/attendant/turn', () => ({
+  attendantSystemPrompt: h.attendantSystemPrompt,
+  finishAttendantHandoff: h.finishAttendantHandoff,
+}))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
@@ -96,8 +114,9 @@ const ARGS = {
   inboundMessageId: 'wamid.inbound-1',
 }
 
-function aiConfig(overrides: Partial<AiConfig> = {}): AiConfig {
+function aiConfig(overrides: Partial<StoredAiConfig> = {}): StoredAiConfig {
   return {
+    id: 'cfg-1',
     provider: 'openai',
     model: 'gpt-test',
     baseUrl: null,
@@ -125,6 +144,11 @@ beforeEach(() => {
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
   h.loadAiConfig.mockResolvedValue(aiConfig())
+  h.loadAttendant.mockResolvedValue(null)
+  h.isAttendantActive.mockReset().mockResolvedValue(true)
+  h.attendantSystemPrompt.mockResolvedValue('contexto do CRM')
+  h.finishAttendantHandoff.mockResolvedValue(undefined)
+  h.isAutoReplyConnectionCurrent.mockReset().mockResolvedValue(true)
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
   h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false })
@@ -198,7 +222,39 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
   it('skips when AI is off / not configured', async () => {
     h.loadAiConfig.mockResolvedValue(null)
     await dispatchInboundToAiReply(ARGS)
+    expect(h.sendTypingIndicator).not.toHaveBeenCalled()
+    expect(h.runAgentTools).not.toHaveBeenCalled()
     expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('drops a pending turn before typing if its connection was deleted', async () => {
+    h.isAutoReplyConnectionCurrent.mockResolvedValue(false)
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.isAutoReplyConnectionCurrent).toHaveBeenCalledWith(expect.anything(), 'acct-1', 'cfg-1')
+    expect(h.sendTypingIndicator).not.toHaveBeenCalled()
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('discards a reply and skips handoff/tools if disconnected during generation', async () => {
+    h.generateReply.mockImplementationOnce(async () => {
+      h.isAutoReplyConnectionCurrent.mockResolvedValue(false)
+      return { text: '', handoff: true }
+    })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.runAgentTools).not.toHaveBeenCalled()
+    expect(h.state.updates).toEqual([])
+    expect(h.state.rpcCalls).toEqual([])
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('does not send if disconnected while claiming the slot', async () => {
+    h.isAutoReplyConnectionCurrent
+      .mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.rpcCalls).toHaveLength(1)
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 
@@ -346,5 +402,63 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+})
+
+// AG LABS: companies whose agent is managed by AG LABS (aglabs_attendants).
+describe('dispatchInboundToAiReply — managed agent', () => {
+  function attendant(overrides: Record<string, unknown> = {}) {
+    const ai = aiConfig({ provider: 'openai_compatible', baseUrl: 'https://agent.example/v1', model: 'bia' })
+    return { accountId: 'acct-1', name: 'Bia', active: true, enabled: true, paused: false, maxRepliesPerConversation: 30, handoffUserId: null, modules: ['agenda'], agendaNoticeHours: 24, agendaHorizonDays: 30, ai, ...overrides }
+  }
+
+  it('answers through the managed agent with the CRM context, not the knowledge base', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.retrieveKnowledge).not.toHaveBeenCalled()
+    const call = h.generateReply.mock.calls[0][0]
+    expect(call.config.baseUrl).toBe('https://agent.example/v1')
+    expect(call.systemPrompt).toBe('contexto do CRM')
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays silent while paused, without falling back to the native agent', async () => {
+    h.loadAttendant.mockResolvedValue(attendant({ active: false, paused: true }))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.loadAiConfig).not.toHaveBeenCalled()
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('sends the goodbye, then hands off and notifies without assigning', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    h.generateReply.mockResolvedValue({ text: 'Vou passar para a equipe.', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Vou passar para a equipe.' }))
+    expect(h.finishAttendantHandoff).toHaveBeenCalledTimes(1)
+    expect(h.state.updates.some((u) => 'assigned_agent_id' in u.payload)).toBe(false)
+  })
+
+  it('is gated by its own switch, not by the native AI connection', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    h.isAutoReplyConnectionCurrent.mockResolvedValue(false)
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.isAutoReplyConnectionCurrent).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the reply when the company pauses the agent mid-turn', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    h.isAttendantActive.mockResolvedValueOnce(true).mockResolvedValue(false)
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('never sends a leaked error; hands off instead', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    h.generateReply.mockResolvedValue({ text: '⚠️ Error: tool call failed', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.finishAttendantHandoff).toHaveBeenCalledTimes(1)
   })
 })

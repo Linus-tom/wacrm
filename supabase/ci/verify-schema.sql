@@ -177,8 +177,7 @@ BEGIN
     RAISE EXCEPTION 'unexpected AG LABS reporting or refresh function grants';
   END IF;
 
-  -- AG LABS: module grants are not mutable by customers. Handoff ingestion
-  -- is a service-only operation and retries are covered by a unique index.
+  -- AG LABS: module grants are tenant-scoped and never mutable by customers.
   IF NOT EXISTS (SELECT 1 FROM pg_class
                  WHERE oid = to_regclass('public.aglabs_account_modules') AND relrowsecurity)
      OR has_table_privilege('authenticated', 'public.aglabs_account_modules', 'INSERT, UPDATE, DELETE')
