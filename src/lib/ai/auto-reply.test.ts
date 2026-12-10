@@ -10,6 +10,9 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  loadAttendant: vi.fn(),
+  attendantSystemPrompt: vi.fn(),
+  finishAttendantHandoff: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -22,6 +25,14 @@ const h = vi.hoisted(() => ({
 }))
 
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
+vi.mock('@/aglabs/attendant/config', () => ({
+  loadAttendant: h.loadAttendant,
+  isAttendantActive: () => Promise.resolve(true),
+}))
+vi.mock('@/aglabs/attendant/turn', () => ({
+  attendantSystemPrompt: h.attendantSystemPrompt,
+  finishAttendantHandoff: h.finishAttendantHandoff,
+}))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
@@ -125,6 +136,9 @@ beforeEach(() => {
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
   h.loadAiConfig.mockResolvedValue(aiConfig())
+  h.loadAttendant.mockResolvedValue(null)
+  h.attendantSystemPrompt.mockResolvedValue('contexto do CRM')
+  h.finishAttendantHandoff.mockResolvedValue(undefined)
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
   h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false })
@@ -346,5 +360,40 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+})
+
+// AG LABS: companies whose agent is managed by AG LABS (aglabs_attendants).
+describe('dispatchInboundToAiReply — managed agent', () => {
+  function attendant(overrides: Record<string, unknown> = {}) {
+    const ai = aiConfig({ provider: 'openai_compatible', baseUrl: 'https://agent.example/v1', model: 'bia' })
+    return { accountId: 'acct-1', name: 'Bia', active: true, enabled: true, paused: false, maxRepliesPerConversation: 30, handoffUserId: null, modules: ['agenda'], agendaNoticeHours: 24, agendaHorizonDays: 30, ai, ...overrides }
+  }
+
+  it('answers through the managed agent with the CRM context, not the knowledge base', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.retrieveKnowledge).not.toHaveBeenCalled()
+    const call = h.generateReply.mock.calls[0][0]
+    expect(call.config.baseUrl).toBe('https://agent.example/v1')
+    expect(call.systemPrompt).toBe('contexto do CRM')
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays silent while paused, without falling back to the native agent', async () => {
+    h.loadAttendant.mockResolvedValue(attendant({ active: false, paused: true }))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.loadAiConfig).not.toHaveBeenCalled()
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('sends the goodbye, then hands off and notifies without assigning', async () => {
+    h.loadAttendant.mockResolvedValue(attendant())
+    h.generateReply.mockResolvedValue({ text: 'Vou passar para a equipe.', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Vou passar para a equipe.' }))
+    expect(h.finishAttendantHandoff).toHaveBeenCalledTimes(1)
+    expect(h.state.updates.some((u) => 'assigned_agent_id' in u.payload)).toBe(false)
   })
 })

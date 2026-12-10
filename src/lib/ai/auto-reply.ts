@@ -6,6 +6,8 @@ import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { runAgentTools } from '@/aglabs/agent/run-tools' // AG LABS
+import { isAttendantActive, loadAttendant } from '@/aglabs/attendant/config' // AG LABS
+import { attendantSystemPrompt, finishAttendantHandoff } from '@/aglabs/attendant/turn' // AG LABS
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -62,7 +64,11 @@ export async function dispatchInboundToAiReply(
   try {
     const db = supabaseAdmin()
 
-    const config = await loadAiConfig(db, accountId)
+    // AG LABS: a company with an agent managed by AG LABS (Bia, Jasmim…)
+    // answers only through it; ai_configs stays Tom's and the native agent's.
+    const attendant = await loadAttendant(db, accountId)
+    if (attendant && !attendant.active) return
+    const config = attendant ? attendant.ai : await loadAiConfig(db, accountId)
     if (!config || !config.autoReplyEnabled) return
 
     // Deterministic, user-configured responders win over the LLM — the
@@ -124,18 +130,20 @@ export async function dispatchInboundToAiReply(
     }
 
     // Ground the reply in the account's knowledge base (best-effort).
-    const knowledge = await retrieveKnowledge(
-      db,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
-
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    // AG LABS: a managed agent brings its own knowledge and behaviour; the
+    // CRM only adds who is talking, the time and how to reach its tools.
+    const systemPrompt = attendant
+      ? await attendantSystemPrompt(db, attendant, conversationId, contactId)
+      : buildSystemPrompt({
+          userPrompt: config.systemPrompt,
+          mode: 'auto_reply',
+          knowledge: await retrieveKnowledge(
+            db,
+            accountId,
+            config,
+            latestUserMessage(messages),
+          ),
+        })
 
     const { text, handoff, usage } = await generateReply({
       config,
@@ -158,7 +166,35 @@ export async function dispatchInboundToAiReply(
     })
 
     // AG LABS: the agent's tools (Funil, contact card), alongside the send.
-    void runAgentTools({ db, accountId, conversationId, contactId, userId: configOwnerUserId, config, messages, reply: text })
+    // With a managed agent they run on Tom's AI, never on the agent's.
+    void (async () => {
+      const toolConfig = attendant
+        ? await loadAiConfig(db, accountId).catch(() => null)
+        : config
+      if (toolConfig) {
+        await runAgentTools({ db, accountId, conversationId, contactId, userId: configOwnerUserId, config: toolConfig, messages, reply: text })
+      }
+    })().catch(() => undefined)
+
+    // AG LABS: the managed agent says goodbye before handing off.
+    if (attendant && (handoff || !text)) {
+      if (text) {
+        const { data: claimed } = await db.rpc('claim_ai_reply_slot', {
+          conversation_id: conversationId,
+          max_replies: config.autoReplyMaxPerConversation,
+        })
+        if (claimed === true && (await isAttendantActive(db, accountId))) {
+          await engineSendText({ accountId, userId: configOwnerUserId, conversationId, contactId, text, aiGenerated: true })
+        }
+      }
+      await finishAttendantHandoff(db, attendant, {
+        conversationId,
+        contactId,
+        messages,
+        replyCount: conv.ai_reply_count ?? 0,
+      })
+      return
+    }
 
     if (handoff || !text) {
       // The model can't (or shouldn't) answer — stop auto-replying on
@@ -216,6 +252,8 @@ export async function dispatchInboundToAiReply(
       return
     }
     if (claimed !== true) return
+    // AG LABS: paused (or switched off) while the agent was thinking.
+    if (attendant && !(await isAttendantActive(db, accountId))) return
 
     await engineSendText({
       accountId,

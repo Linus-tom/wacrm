@@ -1,6 +1,7 @@
 "use client";
 
-// AG LABS: the customer-service agent in Modo Assistente, a character of
+// AG LABS: the customer-service agent in Modo Assistente (or, for a company
+// with an agent managed by AG LABS, its status page — managed-agent.tsx), a character of
 // its own (name and avatar, migration 9012) next to the assistant. Until
 // it can answer (AI connected and instructions written) the page is its
 // setup, one step at a time; then it is a test chat, and the avatar opens
@@ -23,13 +24,40 @@ import { AgentSetup } from "./agent-setup";
 import { AgentSettings } from "./agent-settings";
 import { SidePanel } from "./side-panel";
 import { AgentTestChat, type TestTurn } from "./agent-test-chat";
+import { ManagedAgent } from "./managed-agent";
+import { useAttendant } from "@/aglabs/attendant/use-attendant";
 
 export function AgentPage() {
+  // AG LABS: a company whose agent is managed by AG LABS sees only its status
+  // and avatar; AI, instructions and name are set by AG LABS.
+  const { state, setPaused } = useAttendant();
+  const { accountId, accountRole } = useAuth();
+  const stats = agentStatsLine(useAgentStats(accountId));
+  if (state.status === "loading") {
+    return (
+      <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Carregando…
+      </div>
+    );
+  }
+  if (state.status === "managed") {
+    return (
+      <ManagedAgent
+        attendant={state.attendant}
+        canEdit={accountRole ? canEditSettings(accountRole) : false}
+        stats={stats}
+        onPause={setPaused}
+      />
+    );
+  }
+  return <NativeAgentPage stats={stats} />;
+}
+
+function NativeAgentPage({ stats }: { stats: string | null }) {
   const { account, accountId, accountRole } = useAuth();
   const canEdit = accountRole ? canEditSettings(accountRole) : false;
   const { profile } = useAssistant();
   const agent = useAgent(accountId);
-  const stats = agentStatsLine(useAgentStats(accountId));
   const { config, members, responders, saving, save } = agent;
   // The setup step the admin is on; null follows what is missing.
   const [chosen, setChosen] = useState<AgentStep | "done" | null>(null);
