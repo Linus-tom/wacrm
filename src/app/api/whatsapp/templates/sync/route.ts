@@ -2,13 +2,15 @@ import { NextResponse } from 'next/server'
 import {
   ForbiddenError,
   UnauthorizedError,
-  requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { metaApiBase } from '@/lib/whatsapp/meta-version'
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize'
 import type { TemplateButton, TemplateSampleValues } from '@/types'
-import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
+import {
+  loadWabaCredentials,
+  requireTemplateAdmin,
+} from '@/lib/whatsapp/template-route-helpers'
 import { getT } from '@/lib/i18n/translate'
 import { whatsappProviderOf } from '@/lib/whatsapp/evolution/provider' // AG LABS
 
@@ -27,8 +29,7 @@ const t = getT('Api')
  * they remain visible so the user can notice drift and clean up.
  */
 
-const META_API_VERSION = 'v21.0'
-const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`
+const META_API_BASE = metaApiBase()
 
 interface MetaButton {
   type: string
@@ -134,52 +135,29 @@ function extractSampleValues(
 
 export async function POST() {
   try {
-    // Syncing rewrites the account-wide template catalog, which is
-    // settings-class data: `canEditSettings` and the message_templates
-    // insert/update RLS policies (migration 017) both require 'admin'.
-    // Resolving account_id off the profile only proved membership.
-    const { supabase, accountId, userId } = await requireRole('admin')
+    // Rewrites the account's template catalog: admin-only (migration 017).
+    const auth = await requireTemplateAdmin()
+    if (!auth.ok) return auth.response
+    const { supabase, accountId, userId } = auth.ctx
 
-    const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
-    if (!limit.success) return rateLimitResponse(limit)
-
-    const { data: config, error: configError } = await supabase
+    // AG LABS: Evolution accounts have no Meta templates to sync.
+    const { data: providerConfig } = await supabase
       .from('whatsapp_config')
-      .select('*')
+      .select('phone_number_id,provider')
       .eq('account_id', accountId)
-      .single()
-
-    if (configError || !config) {
-      return NextResponse.json(
-        {
-          error:
-            t('common.whatsappNotConfiguredConnect'),
-        },
-        { status: 400 },
-      )
-    }
-
-    // AG LABS: Evolution accounts have no templates on Meta to sync.
-    if (whatsappProviderOf(config) === 'evolution') {
+      .maybeSingle()
+    if (providerConfig && whatsappProviderOf(providerConfig) === 'evolution') {
       return NextResponse.json({ success: true, total: 0, inserted: 0, updated: 0, errors: [], truncated: false })
     }
 
-    if (!config.waba_id) {
-      return NextResponse.json(
-        {
-          error:
-            t('common.wabaIdMissing'),
-        },
-        { status: 400 },
-      )
-    }
-
-    const accessToken = decrypt(config.access_token)
+    const creds = await loadWabaCredentials(supabase, accountId)
+    if (!creds.ok) return creds.response
+    const { wabaId, accessToken } = creds
 
     const metaTemplates: MetaTemplate[] = []
     let nextUrl:
       | string
-      | null = `${META_API_BASE}/${config.waba_id}/message_templates?limit=100&fields=id,name,language,status,category,components,quality_score`
+      | null = `${META_API_BASE}/${wabaId}/message_templates?limit=100&fields=id,name,language,status,category,components,quality_score`
     const PAGE_CAP = 20
     let pageCount = 0
 

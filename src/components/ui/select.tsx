@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 /**
- * AG LABS: Base UI shows the label of the chosen option in a closed
- * select only when the Root gets `items`; without it the trigger showed
- * raw values ("static", "field"). The labels are read from the
- * SelectItems written in the JSX, so every select shows its label.
+ * Base UI only shows the chosen option's label in a closed select when the
+ * Root gets `items`; without it the trigger shows the raw value ("static",
+ * "field"). Collect the labels from the SelectItems in the JSX so every
+ * select shows its label without each caller passing `items`.
  */
 function collectItems(node: React.ReactNode, out: Map<unknown, React.ReactNode>) {
   React.Children.forEach(node, (child) => {
