@@ -8,12 +8,14 @@ import {
   sendTextMessage,
   sendTypingIndicator,
 } from '../meta-api';
+import { adminMediaAccessDeps } from '@/lib/storage/media-access';
+import { mediaProxyUrl } from '@/lib/storage/media-ref';
 import { interactiveAsText } from './send';
 
 // Exercises the AG LABS guards in meta-api.ts end to end: an `evo:` phone
 // number id must reach the Evolution server, never graph.facebook.com.
 
-const EVO = { phoneNumberId: 'evo:wacrm-abc', accessToken: 'INSTANCE-KEY' };
+const EVO = { phoneNumberId: 'evo:wacrm-abc', accessToken: 'INSTANCE-KEY', accountId: '11111111-2222-4333-8444-555555555555' };
 const fetchMock = vi.fn<typeof fetch>();
 
 function lastCall() {
@@ -157,6 +159,19 @@ describe('meta-api senders on Evolution accounts', () => {
     const call = lastCall();
     expect(call.url).toContain('/message/sendMedia/');
     expect(call.body.caption).toBe('Promoção da semana');
+  });
+
+  it('signs a private chat attachment before handing it to Evolution', async () => {
+    const signed = 'https://storage.example.com/signed/attachment';
+    const signer = vi.spyOn(adminMediaAccessDeps, 'signObject').mockResolvedValue(signed);
+    try {
+      const path = `account-${EVO.accountId}/example.png`;
+      await sendMediaMessage({ ...EVO, to: '5511999990000', kind: 'image', link: mediaProxyUrl('chat-media', path) });
+      expect(signer).toHaveBeenCalledWith('chat-media', path, expect.any(Number));
+      expect(lastCall().body.media).toBe(signed);
+    } finally {
+      signer.mockRestore();
+    }
   });
 
   it('refuses a template it cannot find, before calling Evolution', async () => {
