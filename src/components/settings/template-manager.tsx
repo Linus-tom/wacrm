@@ -162,7 +162,7 @@ export function TemplateManager() {
   const [templateToDelete, setTemplateToDelete] =
     useState<MessageTemplate | null>(null);
   // Header-media upload (image #230; video/document #562). Uploads to the
-  // account-scoped chat-media bucket and stores the public URL in
+  // account-scoped chat-media bucket and stores the URL in
   // header_media_url; the submit route turns that into a Meta
   // Resumable-Upload handle.
   const [uploadingHeader, setUploadingHeader] = useState(false);
@@ -514,8 +514,8 @@ export function TemplateManager() {
     }
     setUploadingHeader(true);
     try {
-      const { publicUrl } = await uploadAccountMedia('chat-media', file);
-      setForm((f) => ({ ...f, header_media_url: publicUrl }));
+      const { mediaUrl } = await uploadAccountMedia('chat-media', file);
+      setForm((f) => ({ ...f, header_media_url: mediaUrl }));
       toast.success(t('toastUploadSuccess'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('toastUploadFailed'));
