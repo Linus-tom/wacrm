@@ -14,6 +14,7 @@ O que este fork acrescenta ao original:
 |---|---|
 | [evolution.md](./evolution.md) | Como instalar e conectar o WhatsApp por QR Code (Evolution API) |
 | [avatar.md](./avatar.md) | Avatares do Tom e do agente de atendimento, e a marca |
+| [MODULOS.md](./MODULOS.md) | Módulos por empresa (Agenda, Pedidos): como ligar, criar e implantar um cliente |
 | [ROADMAP.md](./ROADMAP.md) | Marcos, ordem de trabalho e critérios de pronto |
 | [FLUXO.md](./FLUXO.md) | Branches, PRs, issues e sincronização com o upstream |
 | [adr/](./adr/) | Decisões de arquitetura |
