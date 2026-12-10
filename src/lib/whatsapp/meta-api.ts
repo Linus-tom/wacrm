@@ -10,6 +10,7 @@
  */
 
 import { isBusinessScopedUserId } from './wa-identity'
+import { metaApiBase } from './meta-version'
 import { getT } from '@/lib/i18n/translate'
 // AG LABS: Evolution API media (see docs/aglabs/adr/0001).
 import { isEvolutionMediaId } from './evolution/webhook'
@@ -18,11 +19,12 @@ import { isEvolutionPhoneNumberId } from './evolution/provider'
 import { evolutionPhoneInfo } from './evolution/phone'
 import * as evolution from './evolution/send'
 import { evolutionSendTemplate } from './evolution/template'
+import { resolveMetaMediaLink } from '@/lib/storage/media-access'
+import { isMediaHeaderKind } from './media-header-types'
 
 const ti = getT('Validation.interactive')
 
-const META_API_VERSION = 'v21.0'
-const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`
+const META_API_BASE = metaApiBase()
 
 export interface MetaSendResult {
   messageId: string
@@ -386,6 +388,52 @@ function recipientFields(to: string): Record<string, unknown> {
     : { recipient_type: 'individual', to }
 }
 
+/** POST to `/messages`; throws `MetaApiError` on non-2xx. */
+async function postToMessagesEndpoint(
+  phoneNumberId: string,
+  accessToken: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const url = `${META_API_BASE}/${phoneNumberId}/messages`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  return response
+}
+
+interface PostMessageArgs {
+  phoneNumberId: string
+  accessToken: string
+  to: string
+  /** Meta message type; the payload is sent under the key of the same name. */
+  type: string
+  payload: unknown
+  contextMessageId?: string
+}
+
+/** Wrap `payload` in Meta's message envelope, send it, return the message id. */
+async function postMessage(args: PostMessageArgs): Promise<MetaSendResult> {
+  const { phoneNumberId, accessToken, to, type, payload, contextMessageId } = args
+  const body: Record<string, unknown> = {
+    messaging_product: 'whatsapp',
+    ...recipientFields(to),
+    type,
+    [type]: payload,
+  }
+  if (contextMessageId) body.context = { message_id: contextMessageId }
+  const response = await postToMessagesEndpoint(phoneNumberId, accessToken, body)
+  const data = await response.json()
+  return { messageId: data.messages[0].id }
+}
+
 export interface SendTextMessageArgs {
   phoneNumberId: string
   accessToken: string
@@ -405,29 +453,14 @@ export async function sendTextMessage(
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, text, contextMessageId } = args
   if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendText(args) // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const body: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    ...recipientFields(to),
+  return postMessage({
+    phoneNumberId,
+    accessToken,
+    to,
     type: 'text',
-    text: { body: text },
-  }
-  if (contextMessageId) {
-    body.context = { message_id: contextMessageId }
-  }
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
+    payload: { body: text },
+    contextMessageId,
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
-  const data = await response.json()
-  return { messageId: data.messages[0].id }
 }
 
 export type MediaKind = 'image' | 'video' | 'document' | 'audio'
@@ -436,8 +469,8 @@ export interface SendMediaMessageArgs {
   phoneNumberId: string
   accessToken: string
   to: string
+  accountId: string
   kind: MediaKind
-  /** Public URL Meta fetches at send time. */
   link: string
   /** Optional caption — Meta caps at 1024 chars. Documents + images + videos accept it; audio does NOT. */
   caption?: string
@@ -447,7 +480,7 @@ export interface SendMediaMessageArgs {
 }
 
 /**
- * Send an image, video, document, or audio (voice note) via a public URL.
+ * Send an image, video, document, or audio (voice note) via a URL.
  *
  * Used by the Flows engine's `send_media` node and the inbox composer's
  * agent-initiated media sends. Mirrors `sendTextMessage` — single fetch,
@@ -461,39 +494,26 @@ export interface SendMediaMessageArgs {
 export async function sendMediaMessage(
   args: SendMediaMessageArgs,
 ): Promise<MetaSendResult> {
-  const { phoneNumberId, accessToken, to, kind, link, caption, filename, contextMessageId } = args
+  const { phoneNumberId, accessToken, to, accountId, kind, link, caption, filename, contextMessageId } = args
   if (!link) throw new Error('sendMediaMessage requires a link.')
-  if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendMedia(args) // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
+  // AG LABS: sign private media before passing it to the Evolution server.
+  if (isEvolutionPhoneNumberId(phoneNumberId)) {
+    return evolution.evolutionSendMedia({ ...args, link: await resolveMetaMediaLink(link, accountId) })
+  }
 
-  // Audio accepts neither caption nor filename per Meta's spec — adding
-  // either yields a 400. image/video/document accept a caption; only
-  // document accepts a filename.
-  const media: Record<string, unknown> = { link }
+  // Meta 400s on audio captions/filenames; only documents take a filename.
+  const media: Record<string, unknown> = { link: await resolveMetaMediaLink(link, accountId) }
   if (caption && kind !== 'audio') media.caption = caption
   if (kind === 'document' && filename) media.filename = filename
 
-  const body: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    ...recipientFields(to),
+  return postMessage({
+    phoneNumberId,
+    accessToken,
+    to,
     type: kind,
-    [kind]: media,
-  }
-  if (contextMessageId) body.context = { message_id: contextMessageId }
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
+    payload: media,
+    contextMessageId,
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
-  const data = await response.json()
-  return { messageId: data.messages[0].id }
 }
 
 import type { MessageTemplate } from '@/types'
@@ -502,10 +522,23 @@ import {
   type SendTimeParams,
 } from './template-send-builder'
 
+async function resolveTemplateHeaderLink(
+  template: MessageTemplate,
+  messageParams: SendTimeParams | undefined,
+  accountId: string,
+): Promise<string | undefined> {
+  const link = messageParams?.headerMediaUrl ?? template.header_media_url ?? undefined
+  if (!link || messageParams?.headerMediaId || !isMediaHeaderKind(template.header_type)) {
+    return messageParams?.headerMediaUrl
+  }
+  return resolveMetaMediaLink(link, accountId)
+}
+
 export interface SendTemplateMessageArgs {
   phoneNumberId: string
   accessToken: string
   to: string
+  accountId: string
   templateName: string
   language?: string
   /**
@@ -551,6 +584,7 @@ export async function sendTemplateMessage(
     phoneNumberId,
     accessToken,
     to,
+    accountId,
     templateName,
     language = 'en_US',
     params,
@@ -558,8 +592,14 @@ export async function sendTemplateMessage(
     messageParams,
     contextMessageId,
   } = args
-  if (isEvolutionPhoneNumberId(phoneNumberId)) return evolutionSendTemplate(args) // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
+  // AG LABS: both providers use the same tenant-owned attachment resolver.
+  if (isEvolutionPhoneNumberId(phoneNumberId)) {
+    const rawLink = messageParams?.headerMediaUrl || template?.header_media_url
+    const headerMediaUrl = template && isMediaHeaderKind(template.header_type) && rawLink
+      ? await resolveMetaMediaLink(rawLink, accountId)
+      : undefined
+    return evolutionSendTemplate({ ...args, messageParams: { ...messageParams, headerMediaUrl } })
+  }
 
   const templatePayload: Record<string, unknown> = {
     name: templateName,
@@ -572,7 +612,7 @@ export async function sendTemplateMessage(
       // `messageParams.body` so the new path covers them too.
       body: messageParams?.body ?? params,
       headerText: messageParams?.headerText,
-      headerMediaUrl: messageParams?.headerMediaUrl,
+      headerMediaUrl: await resolveTemplateHeaderLink(template, messageParams, accountId),
       headerMediaId: messageParams?.headerMediaId,
       buttonParams: messageParams?.buttonParams,
     })
@@ -589,29 +629,14 @@ export async function sendTemplateMessage(
     ]
   }
 
-  const body: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    ...recipientFields(to),
+  return postMessage({
+    phoneNumberId,
+    accessToken,
+    to,
     type: 'template',
-    template: templatePayload,
-  }
-  if (contextMessageId) {
-    body.context = { message_id: contextMessageId }
-  }
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
+    payload: templatePayload,
+    contextMessageId,
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
-  const data = await response.json()
-  return { messageId: data.messages[0].id }
 }
 
 // ============================================================
@@ -853,25 +878,13 @@ export async function sendReactionMessage(
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, targetMessageId, emoji } = args
   if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendReaction(args) // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      ...recipientFields(to),
-      type: 'reaction',
-      reaction: { message_id: targetMessageId, emoji },
-    }),
+  return postMessage({
+    phoneNumberId,
+    accessToken,
+    to,
+    type: 'reaction',
+    payload: { message_id: targetMessageId, emoji },
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
-  const data = await response.json()
-  return { messageId: data.messages[0].id }
 }
 
 // ============================================================
@@ -905,23 +918,12 @@ export async function sendTypingIndicator(
 ): Promise<void> {
   const { phoneNumberId, accessToken, messageId } = args
   if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendTyping() // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      status: 'read',
-      message_id: messageId,
-      typing_indicator: { type: 'text' },
-    }),
+  await postToMessagesEndpoint(phoneNumberId, accessToken, {
+    messaging_product: 'whatsapp',
+    status: 'read',
+    message_id: messageId,
+    typing_indicator: { type: 'text' },
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
 }
 
 // ============================================================
@@ -1029,29 +1031,15 @@ export async function sendInteractiveButtons(
   if (headerText) interactive.header = { type: 'text', text: headerText }
   if (footerText) interactive.footer = { text: footerText }
 
-  const body: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    ...recipientFields(to),
-    type: 'interactive',
-    interactive,
-  }
-  if (contextMessageId) body.context = { message_id: contextMessageId }
-
   if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendInteractive({ ...args, options: buttons.map((b) => b.title) }) // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
+  return postMessage({
+    phoneNumberId,
+    accessToken,
+    to,
+    type: 'interactive',
+    payload: interactive,
+    contextMessageId,
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
-  const data = await response.json()
-  return { messageId: data.messages[0].id }
 }
 
 export interface InteractiveListRow {
@@ -1161,29 +1149,15 @@ export async function sendInteractiveList(
   if (headerText) interactive.header = { type: 'text', text: headerText }
   if (footerText) interactive.footer = { text: footerText }
 
-  const body: Record<string, unknown> = {
-    messaging_product: 'whatsapp',
-    ...recipientFields(to),
-    type: 'interactive',
-    interactive,
-  }
-  if (contextMessageId) body.context = { message_id: contextMessageId }
-
   if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendInteractive({ ...args, options: sections.flatMap((s) => s.rows.map((r) => r.title)) }) // AG LABS
-  const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
+  return postMessage({
+    phoneNumberId,
+    accessToken,
+    to,
+    type: 'interactive',
+    payload: interactive,
+    contextMessageId,
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
-  const data = await response.json()
-  return { messageId: data.messages[0].id }
 }
 
 function validateInteractiveBody(bodyText: string): void {
