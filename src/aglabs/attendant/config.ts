@@ -5,8 +5,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { AiKeyUnreadableError } from '@/lib/ai/config';
 import type { AiConfig } from '@/lib/ai/types';
+import { type AccountModule, accountModules } from '@/aglabs/modules/account-modules';
 
-export type AttendantModule = 'agenda';
+/** The agent gets the tools of the modules its company has (MODULOS.md). */
+export type AttendantModule = AccountModule;
 
 export interface Attendant {
   accountId: string;
@@ -35,7 +37,7 @@ export interface AttendantSummary {
 }
 
 const COLUMNS =
-  'account_id,name,base_url,model,api_key,enabled,paused,max_replies_per_conversation,handoff_user_id,modules,agenda_notice_hours,agenda_horizon_days';
+  'account_id,name,base_url,model,api_key,enabled,paused,max_replies_per_conversation,handoff_user_id,agenda_notice_hours,agenda_horizon_days';
 
 type Row = {
   account_id: string;
@@ -47,23 +49,19 @@ type Row = {
   paused: boolean;
   max_replies_per_conversation: number;
   handoff_user_id: string | null;
-  modules: string[] | null;
   agenda_notice_hours: number;
   agenda_horizon_days: number;
 };
-
-const knownModule = (m: string): m is AttendantModule => m === 'agenda';
 
 /** The company's managed agent, or null when it uses the native one. */
 export async function loadAttendant(
   db: SupabaseClient,
   accountId: string
 ): Promise<Attendant | null> {
-  const { data, error } = await db
-    .from('aglabs_attendants')
-    .select(COLUMNS)
-    .eq('account_id', accountId)
-    .maybeSingle();
+  const [{ data, error }, modules] = await Promise.all([
+    db.from('aglabs_attendants').select(COLUMNS).eq('account_id', accountId).maybeSingle(),
+    accountModules(db, accountId),
+  ]);
   if (error) throw error;
   if (!data) return null;
   const row = data as Row;
@@ -94,7 +92,7 @@ export async function loadAttendant(
     paused: row.paused,
     maxRepliesPerConversation: row.max_replies_per_conversation,
     handoffUserId: row.handoff_user_id,
-    modules: (row.modules ?? []).filter(knownModule),
+    modules,
     agendaNoticeHours: row.agenda_notice_hours,
     agendaHorizonDays: row.agenda_horizon_days,
     ai,
@@ -119,11 +117,10 @@ export async function loadAttendantSummary(
   db: SupabaseClient,
   accountId: string
 ): Promise<AttendantSummary | null> {
-  const { data, error } = await db
-    .from('aglabs_attendants')
-    .select('name,enabled,paused,modules')
-    .eq('account_id', accountId)
-    .maybeSingle();
+  const [{ data, error }, modules] = await Promise.all([
+    db.from('aglabs_attendants').select('name,enabled,paused').eq('account_id', accountId).maybeSingle(),
+    accountModules(db, accountId),
+  ]);
   if (error) throw error;
   if (!data) return null;
   return {
@@ -131,6 +128,6 @@ export async function loadAttendantSummary(
     name: data.name as string,
     enabled: data.enabled as boolean,
     paused: data.paused as boolean,
-    modules: ((data.modules as string[] | null) ?? []).filter(knownModule),
+    modules,
   };
 }

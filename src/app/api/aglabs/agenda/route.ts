@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server';
-import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { toErrorResponse } from '@/lib/auth/account';
+import { boundedJson, hidden, json, requireAgenda, uuid } from '@/aglabs/agenda/http';
 import { canEditSettings } from '@/lib/auth/roles';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import {
@@ -12,16 +12,6 @@ import {
   parsePolicy,
 } from '@/aglabs/agenda/policy';
 
-function json(body: object, status = 200) {
-  return NextResponse.json(body, {
-    status,
-    headers: { 'Cache-Control': 'private, no-store' },
-  });
-}
-function hidden() {
-  return json({ error: 'Agenda não habilitada.' }, 404);
-}
-const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const DEFAULT_ZONE = 'America/Sao_Paulo'; // unconfigured pilot display only; not booking policy
 
 function activeProfessionals(accountId: string) {
@@ -35,9 +25,10 @@ function activeProfessionals(accountId: string) {
 }
 
 export async function GET(req: Request) {
-  if (process.env.TOMCRM_AGENDA_ENABLED !== '1') return hidden();
   try {
-    const { accountId, role } = await requireRole('agent');
+    const ctx = await requireAgenda('agent');
+    if (!ctx) return hidden();
+    const { accountId, role } = ctx;
     const { searchParams } = new URL(req.url);
     const professional = searchParams.get('professional');
     const day = searchParams.get('week');
@@ -116,33 +107,11 @@ export async function GET(req: Request) {
   }
 }
 
-async function boundedJson(req: Request) {
-  if (!req.body) throw new Error('Missing body');
-  const reader = req.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let size = 0;
-  let raw = '';
-  try {
-    for (;;) {
-      const part = await reader.read();
-      if (part.done) break;
-      size += part.value.byteLength;
-      if (size > 8192) {
-        await reader.cancel();
-        throw new Error('Body too large');
-      }
-      raw += decoder.decode(part.value, { stream: true });
-    }
-    return JSON.parse(raw + decoder.decode()) as unknown;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 export async function PUT(req: Request) {
-  if (process.env.TOMCRM_AGENDA_ENABLED !== '1') return hidden();
   try {
-    const { accountId } = await requireRole('admin');
+    const ctx = await requireAgenda('admin');
+    if (!ctx) return hidden();
+    const { accountId } = ctx;
     const id = new URL(req.url).searchParams.get('professional');
     if (
       !id ||

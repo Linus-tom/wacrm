@@ -7,6 +7,7 @@ import { hasMinRole } from '@/lib/auth/roles';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { encrypt } from '@/lib/whatsapp/encryption';
 import { activeProfessional, agendaEnabled, hidden } from '@/aglabs/agenda/http';
+import { hasAccountModule } from '@/aglabs/modules/account-modules';
 import { calendarApi, exchangeCode } from '@/aglabs/agenda/google/api';
 import { GOOGLE_SCOPES, siteUrl } from '@/aglabs/agenda/google/config';
 import { NONCE_COOKIE, verifyState } from '@/aglabs/agenda/google/state';
@@ -39,7 +40,8 @@ export async function GET(req: Request) {
     if (
       ctx.userId !== state.userId ||
       ctx.accountId !== state.accountId ||
-      !hasMinRole(ctx.role, 'admin')
+      !hasMinRole(ctx.role, 'admin') ||
+      !(await hasAccountModule(ctx, 'agenda'))
     )
       return back(req, 'expired');
     const professional = await activeProfessional(ctx.accountId, state.professionalId);

@@ -10,11 +10,16 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   limit: vi.fn(),
   maybeSingle: vi.fn(),
+  hasModule: vi.fn(),
 }));
 vi.mock('@/lib/auth/account', () => ({
   requireRole: mocks.requireRole,
   toErrorResponse: (e: { status: number }) =>
     new Response(null, { status: e.status ?? 500 }),
+}));
+vi.mock('@/aglabs/modules/account-modules', async (original) => ({
+  ...(await original<typeof import('@/aglabs/modules/account-modules')>()),
+  hasAccountModule: mocks.hasModule,
 }));
 vi.mock('@/lib/flows/admin-client', () => ({
   supabaseAdmin: () => ({ from: mocks.from }),
@@ -59,6 +64,7 @@ describe('Agenda authorization and persistence boundary', () => {
       chain[step].mockReturnValue(chain);
     mocks.limit.mockResolvedValue({ data: [], error: null });
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.hasModule.mockResolvedValue(true);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -74,6 +80,13 @@ describe('Agenda authorization and persistence boundary', () => {
     expect((await GET(new Request(endpoint))).status).toBe(403);
     expect((await PUT(update(professional, policy))).status).toBe(403);
     expect(mocks.requireRole.mock.calls).toEqual([['agent'], ['admin']]);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it('hides the Agenda from a company without the module grant', async () => {
+    mocks.hasModule.mockResolvedValue(false);
+    expect((await GET(new Request(`${endpoint}?access=1`))).status).toBe(404);
+    expect((await PUT(update(professional, policy))).status).toBe(404);
+    expect(mocks.hasModule.mock.calls.map(([, module]) => module)).toEqual(['agenda', 'agenda']);
     expect(mocks.from).not.toHaveBeenCalled();
   });
   it('rejects malformed or oversized policy before updating', async () => {

@@ -20,6 +20,8 @@ docker exec -i -e AGENT_KEY=<chave do endpoint do agente> <app> node - \
   --modules agenda --notice-hours 24 --new-tools-key
 ```
 
+As ferramentas do agente seguem os módulos da empresa ([MODULOS.md](./MODULOS.md)); `--modules agenda` é um atalho que concede o módulo, como `modules.mjs --enable agenda`.
+
 `--new-tools-key` emite a chave das ferramentas (`TOMCRM_MCP_KEY`, escopo `aglabs:attendant`, revogando a anterior) para o `.env` do agente. `AGENT_KEY` só é necessária na primeira conexão ou para trocar a chave.
 
 No Hermes, o perfil do atendente usa o plugin `tomcrm-agenda` com `TOMCRM_MCP_URL` (`https://<crm>/api/aglabs/mcp`) e `TOMCRM_MCP_KEY`, e `platform_toolsets.api_server: [tomcrm_agenda]`.

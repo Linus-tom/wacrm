@@ -1,6 +1,9 @@
 // Shared helpers for the Agenda API routes (server only).
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { type AccountContext, requireRole } from '@/lib/auth/account';
+import type { AccountRole } from '@/lib/auth/roles';
+import { hasAccountModule, moduleSwitchedOn } from '@/aglabs/modules/account-modules';
 
 export const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
@@ -11,8 +14,20 @@ export function json(body: object, status = 200) {
   });
 }
 
+/** The server switch (TOMCRM_AGENDA_ENABLED). Routes use requireAgenda. */
 export function agendaEnabled() {
-  return process.env.TOMCRM_AGENDA_ENABLED === '1';
+  return moduleSwitchedOn('agenda');
+}
+
+/**
+ * Gate of every Agenda route with a session: switch on, caller's role and
+ * the company's grant (aglabs_account_modules). Null means "no Agenda here":
+ * answer hidden(), the same 404 a company without the module gets.
+ */
+export async function requireAgenda(min: AccountRole): Promise<AccountContext | null> {
+  if (!agendaEnabled()) return null;
+  const ctx = await requireRole(min);
+  return (await hasAccountModule(ctx, 'agenda')) ? ctx : null;
 }
 
 export function hidden() {

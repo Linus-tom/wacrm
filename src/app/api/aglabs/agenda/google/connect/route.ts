@@ -1,7 +1,7 @@
 // Start Google sign-in for one professional (admins only).
 import { NextResponse } from 'next/server';
-import { requireRole, toErrorResponse } from '@/lib/auth/account';
-import { activeProfessional, agendaEnabled, hidden, json } from '@/aglabs/agenda/http';
+import { toErrorResponse } from '@/lib/auth/account';
+import { activeProfessional, hidden, json, requireAgenda } from '@/aglabs/agenda/http';
 import { authorizationUrl } from '@/aglabs/agenda/google/api';
 import { googleConfigured } from '@/aglabs/agenda/google/config';
 import { NONCE_COOKIE, STATE_TTL_MS, newNonce, signState } from '@/aglabs/agenda/google/state';
@@ -9,9 +9,10 @@ import { NONCE_COOKIE, STATE_TTL_MS, newNonce, signState } from '@/aglabs/agenda
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  if (!agendaEnabled()) return hidden();
   try {
-    const { accountId, userId } = await requireRole('admin');
+    const ctx = await requireAgenda('admin');
+    if (!ctx) return hidden();
+    const { accountId, userId } = ctx;
     if (!googleConfigured()) return json({ error: 'Google Agenda não configurado.' }, 503);
     const professional = await activeProfessional(
       accountId,

@@ -2,14 +2,14 @@
 // written atomically in Postgres and then sent to Google when linked.
 import { randomUUID } from 'node:crypto';
 import { after } from 'next/server';
-import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { toErrorResponse } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import {
   activeProfessional,
-  agendaEnabled,
   boundedJson,
   hidden,
   json,
+  requireAgenda,
   uuid,
 } from '@/aglabs/agenda/http';
 import { runGoogleSync } from '@/aglabs/agenda/google/sync';
@@ -76,9 +76,10 @@ function sync(accountId: string, professionalId: string) {
 
 /** Contact search for the booking form (same company only). */
 export async function GET(req: Request) {
-  if (!agendaEnabled()) return hidden();
   try {
-    const { accountId } = await requireRole('agent');
+    const ctx = await requireAgenda('agent');
+    if (!ctx) return hidden();
+    const { accountId } = ctx;
     const q = (new URL(req.url).searchParams.get('contacts') ?? '').trim().slice(0, 60);
     if (q.length < 2) return json({ contacts: [] });
     const safe = q.replace(/[\\%_,().*"]/g, ' ').trim();
@@ -99,9 +100,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!agendaEnabled()) return hidden();
   try {
-    const { accountId } = await requireRole('agent');
+    const ctx = await requireAgenda('agent');
+    if (!ctx) return hidden();
+    const { accountId } = ctx;
     let input: Input;
     try {
       input = (await boundedJson(req)) as Input;
@@ -147,9 +149,10 @@ export async function POST(req: Request) {
 }
 
 async function change(req: Request, cancel: boolean) {
-  if (!agendaEnabled()) return hidden();
   try {
-    const { accountId } = await requireRole('agent');
+    const ctx = await requireAgenda('agent');
+    if (!ctx) return hidden();
+    const { accountId } = ctx;
     let input: Input;
     try {
       input = (await boundedJson(req)) as Input;

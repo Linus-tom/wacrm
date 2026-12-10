@@ -1,16 +1,16 @@
 // Google Agenda connection of one professional: status, calendar choice,
 // manual sync and disconnect. Tokens never leave the server.
 import { after } from 'next/server';
-import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { toErrorResponse } from '@/lib/auth/account';
 import { canEditSettings } from '@/lib/auth/roles';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import {
   activeProfessional,
-  agendaEnabled,
   boundedJson,
   hidden,
   json,
+  requireAgenda,
 } from '@/aglabs/agenda/http';
 import { calendarApi, revokeToken, GoogleApiError } from '@/aglabs/agenda/google/api';
 import { googleConfigured } from '@/aglabs/agenda/google/config';
@@ -64,9 +64,10 @@ async function pending(accountId: string, professionalId: string) {
 }
 
 export async function GET(req: Request) {
-  if (!agendaEnabled()) return hidden();
   try {
-    const { accountId, role } = await requireRole('agent');
+    const ctx = await requireAgenda('agent');
+    if (!ctx) return hidden();
+    const { accountId, role } = ctx;
     const url = new URL(req.url);
     const professional = await activeProfessional(accountId, url.searchParams.get('professional'));
     if (!professional) return hidden();
@@ -101,9 +102,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (!agendaEnabled()) return hidden();
   try {
-    const { accountId } = await requireRole('admin');
+    const ctx = await requireAgenda('admin');
+    if (!ctx) return hidden();
+    const { accountId } = ctx;
     let body: { action?: unknown; professional?: unknown; calendarId?: unknown };
     try {
       body = (await boundedJson(req)) as typeof body;

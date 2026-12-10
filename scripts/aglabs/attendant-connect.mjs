@@ -5,7 +5,10 @@
 // SUPABASE_SERVICE_ROLE_KEY and ENCRYPTION_KEY), for example:
 //   docker exec -i -e AGENT_KEY <app> node - < scripts/aglabs/attendant-connect.mjs \
 //     --account <uuid> --name Bia --url https://bia.example/atendimento/v1 --model atendimento \
-//     --modules agenda --notice-hours 24 [--paused] [--new-tools-key]
+//     --notice-hours 24 [--paused] [--new-tools-key]
+//
+// The agent's tools follow the company's modules (scripts/aglabs/modules.mjs,
+// docs/aglabs/MODULOS.md); --modules here is a shortcut that grants them.
 //
 // AGENT_KEY is the agent endpoint's key (stored encrypted). With
 // --new-tools-key it also issues the key the agent uses for the CRM tools
@@ -59,7 +62,6 @@ const row = {
   api_key: agentKey ? encrypt(agentKey) : current.api_key,
   enabled: true,
   paused: flag('paused'),
-  modules: (opt('modules', '') || '').split(',').map((m) => m.trim()).filter(Boolean),
   agenda_notice_hours: Number(opt('notice-hours', '0')),
   agenda_horizon_days: Number(opt('horizon-days', '30')),
   max_replies_per_conversation: Number(opt('max-replies', '30')),
@@ -70,6 +72,14 @@ await rest('aglabs_attendants?on_conflict=account_id', {
   headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
   body: JSON.stringify(row),
 });
+const modules = (opt('modules', '') || '').split(',').map((m) => m.trim()).filter(Boolean);
+for (const m of modules) if (!['agenda', 'orders'].includes(m)) throw new Error(`Módulo desconhecido: ${m}`);
+if (modules.length)
+  await rest('aglabs_account_modules?on_conflict=account_id,module_key', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify(modules.map((module_key) => ({ account_id: account, module_key }))),
+  });
 // The avatar keeps its look; its name follows the agent's.
 await rest(`aglabs_assistant?account_id=eq.${account}`, {
   method: 'PATCH',

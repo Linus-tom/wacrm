@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 import { requireApiKey } from '@/lib/auth/api-context';
 import { forbidden, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
-import { agendaEnabled, boundedJson } from '@/aglabs/agenda/http';
+import { boundedJson } from '@/aglabs/agenda/http';
 import { runGoogleSync } from '@/aglabs/agenda/google/sync';
 import { loadAttendant } from '@/aglabs/attendant/config';
 import { ToolError, book, cancel, listFreeSlots, myBookings, reschedule } from '@/aglabs/attendant/agenda-tools';
@@ -36,7 +36,8 @@ export async function POST(request: Request) {
     const db = supabaseAdmin();
     const attendant = await loadAttendant(db, key.accountId);
     if (!attendant || !attendant.enabled) throw forbidden('No AG LABS agent is enabled for this account');
-    const agenda = agendaEnabled() && attendant.modules.includes('agenda');
+    // Modules already account for the server switch (accountModules).
+    const agenda = attendant.modules.includes('agenda');
 
     let payload: unknown;
     try {
