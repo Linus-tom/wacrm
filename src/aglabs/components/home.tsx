@@ -14,8 +14,6 @@ import {
 } from 'lucide-react';
 import { useAssistant } from '@/aglabs/assistant/context';
 import { useAssistantChat } from '@/aglabs/assistant/chat';
-import { firstMissing } from '@/aglabs/agent/use-agent';
-import { loadAiConfigState } from '@/aglabs/agent/ai-config-client';
 import { TOM_IDEAS } from '@/aglabs/tom-ideas';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
@@ -124,6 +122,7 @@ export function AssistenteHome() {
         key={accountId}
         accountId={accountId}
         onboardingPending={onboarding.pending}
+        agentNeedsInstructions={onboarding.agentNeedsInstructions}
         agentName={assistant.agent.name}
         ask={ask}
       />
@@ -134,11 +133,13 @@ export function AssistenteHome() {
 function HomeActivity({
   accountId,
   onboardingPending,
+  agentNeedsInstructions,
   agentName,
   ask,
 }: {
   accountId: string | null;
   onboardingPending: boolean;
+  agentNeedsInstructions: boolean;
   agentName: string;
   ask: (prompt: string) => void;
 }) {
@@ -148,21 +149,6 @@ function HomeActivity({
     status: 'loading',
   });
   const [attempt, setAttempt] = useState(0);
-  // Atendimento with the AI connected but no instructions yet.
-  const [agentNeedsInstructions, setAgentNeedsInstructions] = useState(false);
-
-  useEffect(() => {
-    if (!accountId || !canConnect) return;
-    let current = true;
-    loadAiConfigState()
-      .then((config) => {
-        if (current) setAgentNeedsInstructions(firstMissing(config) === 'comportamento');
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [accountId, canConnect]);
 
   useEffect(() => {
     if (!accountId) return;

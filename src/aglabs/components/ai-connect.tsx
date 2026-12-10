@@ -291,21 +291,23 @@ export function AiConnect({
   if (isConnected(config) && !editing) {
     const provider = config.provider ?? "openai";
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
-        <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-500" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-foreground">
-            {PROVIDER_NAMES[provider]}
-            {chat?.email ? ` · ${chat.email}` : ""}
-          </p>
-          {provider !== "chatgpt" && <p className="text-xs text-muted-foreground">Modelo {config.model}</p>}
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <div className="flex w-full min-w-0 items-start gap-2">
+          <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-500" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium break-words text-foreground">
+              {PROVIDER_NAMES[provider]}
+            </p>
+            {chat?.email && <p className="break-all text-xs text-muted-foreground">{chat.email}</p>}
+            {provider !== "chatgpt" && <p className="text-xs text-muted-foreground">Modelo {config.model}</p>}
+          </div>
         </div>
         {provider === "chatgpt" && chat && chat.models.length > 0 && (
           <Select value={chat.model} onValueChange={(v) => v && changeModel(String(v))} disabled={saving}>
-            <SelectTrigger size="sm" className="w-44" aria-label="Modelo">
+            <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Modelo">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent side="bottom" align="start" alignItemWithTrigger={false} collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }} className="max-h-[min(16rem,var(--available-height))]">
               {(chat.models.includes(chat.model) ? chat.models : [chat.model, ...chat.models]).map((m) => (
                 <SelectItem key={m} value={m}>
                   {m}
@@ -314,15 +316,17 @@ export function AiConnect({
             </SelectContent>
           </Select>
         )}
-        <Button variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(true)}>
-          Trocar
-        </Button>
-        {disconnectControl}
-        {onDone && (
-          <Button size="sm" onClick={() => onDone(config)} disabled={saving}>
-            OK
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(true)}>
+            Trocar
           </Button>
-        )}
+          {disconnectControl}
+          {onDone && (
+            <Button size="sm" onClick={() => onDone(config)} disabled={saving}>
+              OK
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
