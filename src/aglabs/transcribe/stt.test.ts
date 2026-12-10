@@ -1,13 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isOwnStorageUrl, STT_MAX_BYTES, sttConfig, transcribeAudio, transcribeInboundAudio, voiceMessageText } from './stt';
+import { STT_MAX_BYTES, sttConfig, transcribeAudio, transcribeInboundAudio, voiceMessageText } from './stt';
 
-const SUPA = 'https://abc.supabase.co';
-const MEDIA = `${SUPA}/storage/v1/object/public/chat-media/acc/voice.ogg`;
+const ACCOUNT = '11111111-2222-4333-8444-555555555555';
+const OTHER = '99999999-8888-4777-8666-555555555555';
+const MEDIA = `/api/media/chat-media/account-${ACCOUNT}/inbound/voice.ogg`;
 
-function fakeDb() {
+function fakeDb(blob: Blob | null = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/ogg' })) {
   const updates: unknown[] = [];
+  const downloads: Array<[string, string]> = [];
   const db = {
+    storage: {
+      from: (bucket: string) => ({
+        download: async (path: string) => {
+          downloads.push([bucket, path]);
+          return blob ? { data: blob, error: null } : { data: null, error: new Error('missing') };
+        },
+      }),
+    },
     from: () => ({
       update: (row: unknown) => ({
         eq: async () => {
@@ -17,7 +27,7 @@ function fakeDb() {
       }),
     }),
   } as unknown as SupabaseClient;
-  return { db, updates };
+  return { db, updates, downloads };
 }
 
 afterEach(() => vi.unstubAllEnvs());
@@ -32,15 +42,6 @@ describe('sttConfig', () => {
     expect(sttConfig({ AGLABS_STT_URL: 'https://x/stt#fragment', AGLABS_STT_KEY: 'k' })).toBeNull();
     expect(sttConfig({ AGLABS_STT_URL: 'http://127.0.0.1:8888/stt', AGLABS_STT_KEY: 'k' })).not.toBeNull();
     expect(sttConfig({ AGLABS_STT_URL: 'https://x/stt/', AGLABS_STT_KEY: ' k ' })).toEqual({ url: 'https://x/stt', key: 'k' });
-  });
-});
-
-describe('isOwnStorageUrl', () => {
-  it('accepts only our Supabase storage', () => {
-    expect(isOwnStorageUrl(MEDIA, SUPA)).toBe(true);
-    expect(isOwnStorageUrl('https://evil.example/storage/v1/object/x', SUPA)).toBe(false);
-    expect(isOwnStorageUrl(`${SUPA}/rest/v1/messages`, SUPA)).toBe(false);
-    expect(isOwnStorageUrl('not a url', SUPA)).toBe(false);
   });
 });
 
@@ -67,56 +68,73 @@ describe('transcribeAudio', () => {
 });
 
 describe('transcribeInboundAudio', () => {
+  const ENV = () => {
+    vi.stubEnv('AGLABS_STT_URL', 'https://s/stt');
+    vi.stubEnv('AGLABS_STT_KEY', 'k');
+  };
+  const args = (over: Partial<{ accountId: string; mediaUrl: string; mediaType: string | null }> = {}) => ({
+    accountId: ACCOUNT,
+    messageRowId: 'm1',
+    mediaUrl: MEDIA,
+    mediaType: 'audio/ogg' as string | null,
+    ...over,
+  });
+
   it('does nothing without configuration', async () => {
-    const { db, updates } = fakeDb();
+    const { db, updates, downloads } = fakeDb();
     const fetchImpl = vi.fn();
-    expect(await transcribeInboundAudio(db, { messageRowId: 'm1', mediaUrl: MEDIA, mediaType: 'audio/ogg' }, fetchImpl as unknown as typeof fetch)).toBeNull();
+    expect(await transcribeInboundAudio(db, args(), fetchImpl as unknown as typeof fetch)).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
+    expect(downloads).toEqual([]);
     expect(updates).toEqual([]);
   });
 
-  it('never fetches media outside our storage', async () => {
-    vi.stubEnv('AGLABS_STT_URL', 'https://s/stt');
-    vi.stubEnv('AGLABS_STT_KEY', 'k');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', SUPA);
-    const { db } = fakeDb();
+  it('never reads media outside the company chat-media folder', async () => {
+    ENV();
+    const { db, downloads } = fakeDb();
     const fetchImpl = vi.fn();
-    expect(await transcribeInboundAudio(db, { messageRowId: 'm1', mediaUrl: 'https://evil.example/a.ogg', mediaType: null }, fetchImpl as unknown as typeof fetch)).toBeNull();
+    for (const mediaUrl of [
+      'https://evil.example/a.ogg',
+      `/api/media/chat-media/account-${OTHER}/inbound/voice.ogg`,
+      `/api/media/flow-media/account-${ACCOUNT}/voice.ogg`,
+      `/api/media/chat-media/account-${ACCOUNT}/../x.ogg`,
+    ]) {
+      expect(await transcribeInboundAudio(db, args({ mediaUrl }), fetchImpl as unknown as typeof fetch)).toBeNull();
+    }
+    expect(downloads).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('stops an oversized media stream even if it has no Content-Length', async () => {
-    vi.stubEnv('AGLABS_STT_URL', 'https://s/stt');
-    vi.stubEnv('AGLABS_STT_KEY', 'k');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', SUPA);
-    const { db, updates } = fakeDb();
-    const cancel = vi.fn();
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) { controller.enqueue(new Uint8Array(STT_MAX_BYTES + 1)); },
-      cancel,
-    });
-    const fetchImpl = vi.fn(async () => new Response(stream));
-    const text = await transcribeInboundAudio(db, { messageRowId: 'm1', mediaUrl: MEDIA, mediaType: 'audio/ogg' }, fetchImpl as unknown as typeof fetch);
-    expect(text).toBeNull();
-    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(MEDIA, expect.objectContaining({ redirect: 'error' }));
-    expect(cancel).toHaveBeenCalledOnce();
-    expect(updates).toEqual([]);
+  it('skips empty or oversized audio', async () => {
+    ENV();
+    const fetchImpl = vi.fn();
+    for (const blob of [new Blob([]), new Blob([new Uint8Array(STT_MAX_BYTES + 1)])]) {
+      const { db, updates } = fakeDb(blob);
+      expect(await transcribeInboundAudio(db, args(), fetchImpl as unknown as typeof fetch)).toBeNull();
+      expect(updates).toEqual([]);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('downloads the audio, transcribes it and saves the text', async () => {
-    vi.stubEnv('AGLABS_STT_URL', 'https://s/stt');
-    vi.stubEnv('AGLABS_STT_KEY', 'k');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', SUPA);
-    const { db, updates } = fakeDb();
-    const fetchImpl = vi.fn(async (url: string, _options: RequestInit) =>
-      url === MEDIA
-        ? new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'audio/ogg; codecs=opus' } })
-        : new Response(JSON.stringify({ text: 'quero marcar' })),
-    );
-    const text = await transcribeInboundAudio(db, { messageRowId: 'm1', mediaUrl: MEDIA, mediaType: null }, fetchImpl as unknown as typeof fetch);
+  it('reads the private object, transcribes it and saves the text', async () => {
+    ENV();
+    const { db, updates, downloads } = fakeDb(new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/ogg; codecs=opus' }));
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ text: 'quero marcar' })));
+    const text = await transcribeInboundAudio(db, args({ mediaType: null }), fetchImpl as unknown as typeof fetch);
     expect(text).toBe('quero marcar');
-    expect(fetchImpl.mock.calls[1][1].headers).toMatchObject({ 'Content-Type': 'audio/ogg' });
+    expect(downloads).toEqual([['chat-media', `account-${ACCOUNT}/inbound/voice.ogg`]]);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ 'Content-Type': 'audio/ogg' });
     expect(updates).toEqual([{ transcript: 'quero marcar' }]);
+  });
+
+  it('accepts legacy public URLs of the same company', async () => {
+    ENV();
+    const { db, downloads } = fakeDb();
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ text: 'oi' })));
+    const legacy = `https://abc.supabase.co/storage/v1/object/public/chat-media/account-${ACCOUNT}/inbound/voice.ogg`;
+    expect(await transcribeInboundAudio(db, args({ mediaUrl: legacy }), fetchImpl as unknown as typeof fetch)).toBe('oi');
+    expect(downloads).toHaveLength(1);
   });
 });
 

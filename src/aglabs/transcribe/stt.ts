@@ -2,10 +2,11 @@
 //
 // One speech-to-text service for every company: AG LABS' own Whisper on
 // VPS3 (infra in the manual), reached at AGLABS_STT_URL with the bearer key
-// AGLABS_STT_KEY. The CRM sends the audio bytes, never a URL, so the service
-// fetches nothing. Strictly best-effort: without the env vars, or when the
+// AGLABS_STT_KEY. The CRM reads the audio from its private storage and
+// sends the bytes, never a URL, so the service fetches nothing. Strictly best-effort: without the env vars, or when the
 // service fails or is slow, the audio stays available without a transcript. Server only.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { parseMediaUrl } from '@/lib/storage/media-ref';
 
 /** Same byte cap as shared-stt; duration and codecs are checked there. */
 export const STT_MAX_BYTES = 8 * 1024 * 1024;
@@ -30,52 +31,6 @@ export function sttConfig(env: Record<string, string | undefined> = process.env)
     return null;
   }
   return { url: url.replace(/\/+$/, ''), key };
-}
-
-/** Only our own storage: the mirrored copy of the customer's audio. */
-export function isOwnStorageUrl(mediaUrl: string, supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL): boolean {
-  if (!supabaseUrl) return false;
-  try {
-    const media = new URL(mediaUrl);
-    const own = new URL(supabaseUrl);
-    return media.origin === own.origin && media.pathname.startsWith('/storage/v1/object/');
-  } catch {
-    return false;
-  }
-}
-
-async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
-  const declared = Number(res.headers.get('content-length') ?? '0');
-  if (!res.body) return null;
-  if (declared > max) {
-    void res.body.cancel().catch(() => {});
-    return null;
-  }
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > max) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  if (!total) return null;
-  const audio = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    audio.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return audio;
 }
 
 /** Audio bytes → text, or null on any failure. */
@@ -111,33 +66,57 @@ export async function transcribeAudio(
 }
 
 /**
+ * Reads the mirrored audio straight from private storage with the service
+ * client. Only objects in the calling company's own chat-media folder are
+ * read (same ownership rule as /api/media); anything else returns null.
+ */
+export async function readOwnAudio(
+  db: SupabaseClient,
+  mediaUrl: string | null | undefined,
+  accountId: string,
+): Promise<{ audio: Uint8Array; mimeType: string | null } | null> {
+  const ref = parseMediaUrl(mediaUrl);
+  if (!ref || ref.bucket !== 'chat-media' || ref.owner.kind !== 'account') return null;
+  if (ref.owner.id !== accountId.toLowerCase()) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), MEDIA_TIMEOUT_MS);
+    });
+    const result = await Promise.race([db.storage.from(ref.bucket).download(ref.path), timeout]);
+    if (!result || result.error || !result.data) return null;
+    const blob = result.data;
+    if (blob.size === 0 || blob.size > STT_MAX_BYTES) return null;
+    return { audio: new Uint8Array(await blob.arrayBuffer()), mimeType: blob.type || null };
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
  * Transcribes an inbound audio message and saves the text on its row.
  * Returns the transcript, or null when there is none (not configured,
- * media not in our storage, or the service failed).
+ * media not in the company's own storage, or the service failed).
  */
 export async function transcribeInboundAudio(
   db: SupabaseClient,
-  args: { messageRowId: string; mediaUrl: string | null | undefined; mediaType: string | null | undefined },
+  args: {
+    accountId: string;
+    messageRowId: string;
+    mediaUrl: string | null | undefined;
+    mediaType: string | null | undefined;
+  },
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
   const config = sttConfig();
-  if (!config || !args.mediaUrl || !isOwnStorageUrl(args.mediaUrl)) return null;
-  let audio: Uint8Array | null = null;
-  let mimeType = args.mediaType;
-  try {
-    const res = await fetchImpl(args.mediaUrl, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(MEDIA_TIMEOUT_MS),
-    });
-    if (res.ok) {
-      audio = await readCapped(res, STT_MAX_BYTES);
-      if (!mimeType || mimeType === 'application/octet-stream') mimeType = res.headers.get('content-type') ?? mimeType;
-    }
-  } catch {
-    audio = null;
-  }
-  if (!audio) return null;
-  const text = await transcribeAudio(audio, mimeType ?? null, config, fetchImpl);
+  if (!config) return null;
+  const media = await readOwnAudio(db, args.mediaUrl, args.accountId);
+  if (!media) return null;
+  const mimeType =
+    args.mediaType && args.mediaType !== 'application/octet-stream' ? args.mediaType : media.mimeType;
+  const text = await transcribeAudio(media.audio, mimeType ?? null, config, fetchImpl);
   if (!text) return null;
   const { error } = await db.from('messages').update({ transcript: text }).eq('id', args.messageRowId);
   if (error) console.warn('[aglabs stt] could not save the transcript:', error.message);
