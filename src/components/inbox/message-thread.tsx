@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useShowOrders } from "@/aglabs/orders/context"; // AG LABS
+import { useAccountModules } from "@/aglabs/modules/use-modules"; // AG LABS
 import { ORDERS_PATH } from "@/aglabs/orders/paths"; // AG LABS
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -198,7 +198,7 @@ export function MessageThread({
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
   const tSidebar = useTranslations("Sidebar");
-  const showOrders = useShowOrders();
+  const showOrders = useAccountModules().includes("orders");
 
   const { user } = useAuth();
   const { getPresence, getRow, now } = usePresence();

@@ -6,7 +6,9 @@ import { hasAccountModule } from "@/aglabs/modules/account-modules";
 vi.mock("@/lib/auth/account", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/auth/account")>(), getCurrentAccount: vi.fn(),
 }));
-vi.mock("@/aglabs/modules/account-modules", () => ({ hasAccountModule: vi.fn() }));
+vi.mock("@/aglabs/modules/account-modules", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/aglabs/modules/account-modules")>(), hasAccountModule: vi.fn(),
+}));
 const account = { accountId: "test-account", role: "agent" } as AccountContext;
 
 beforeEach(() => {

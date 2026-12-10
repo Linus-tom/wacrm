@@ -21,7 +21,6 @@ import { AiError, type AiConfig, type ProviderResult } from '@/lib/ai/types'
 import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
-import { answerOrderQuestion, parseOrderQuestion } from "@/aglabs/orders/tom"
 import { CRM_GUIDE } from '@/aglabs/assistant/guide'
 import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
 import { parseOperation } from '@/aglabs/assistant/operator-intent'

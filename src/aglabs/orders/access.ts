@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { hasAccountModule } from "@/aglabs/modules/account-modules";
+import { hasAccountModule, moduleSwitchedOn } from "@/aglabs/modules/account-modules";
 import {
   type AccountContext,
   ForbiddenError,
@@ -7,8 +7,9 @@ import {
   UnauthorizedError,
 } from "@/lib/auth/account";
 
+/** The server switch (TOMCRM_ORDERS_ENABLED), from the module registry. */
 export function ordersEnabled(): boolean {
-  return process.env.TOMCRM_ORDERS_ENABLED === "1";
+  return moduleSwitchedOn("orders");
 }
 
 export async function canReadOrders(account: AccountContext): Promise<boolean> {

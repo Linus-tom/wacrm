@@ -25,6 +25,6 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   // Keep this layout free of request data: dashboard pages stay prerendered.
-  // Module visibility is resolved per session in OrdersVisibilityProvider.
+  // Module visibility is resolved per session (useAccountModules).
   return <DashboardShell>{children}</DashboardShell>;
 }

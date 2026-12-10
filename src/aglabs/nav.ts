@@ -5,6 +5,7 @@ import { ORDERS_PATH } from "./orders/paths";
 import {
   Home,
   CalendarDays,
+  Package,
   MessageSquare,
   Users,
   GitBranch,
@@ -40,6 +41,7 @@ export const ASSISTENTE_NAV: AssistenteNavItem[] = [
 /** Menu items of the company's modules (docs/aglabs/MODULOS.md), shown
  *  right after Conversas in both modes when the company has the module. */
 export const MODULE_NAV: Partial<Record<AccountModule, AssistenteNavItem>> = {
+  orders: { href: ORDERS_PATH, label: "Pedidos", icon: Package },
   agenda: { href: "/agenda", label: "Agenda", icon: CalendarDays },
 };
 

@@ -234,7 +234,7 @@ export default function NotificationsPage() {
           {notifications.map((n) => {
             const Icon = TYPE_ICON[n.type] ?? Bell;
             const isUnread = !n.read_at;
-            const isNewHandoff = isUnread && n.type === "agent_handoff_requested";
+            const isNewHandoff = isUnread && (n.type === "agent_handoff_requested" || n.type === "ai_handoff");
             const copy = notificationText(n, {
               actor: n.actor_user_id ? actorNames[n.actor_user_id] : undefined,
               contact: n.contact_id ? contactNames[n.contact_id] : undefined,
