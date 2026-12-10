@@ -24,7 +24,7 @@ import type { Booking } from '@/aglabs/agenda/ui/types';
 // Phone layout of the Agenda: week strip, one day as a time grid and a
 // floating button to book. The desktop week board stays as it is.
 
-const HOUR = 64; // px per hour
+const HOUR = 96; // px per hour: a 30 min booking shows name and time
 const shortDays = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
 const longDays = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
@@ -174,7 +174,7 @@ export function MobileDay({
       <div className="flex items-center justify-between gap-2">
         <label className="relative inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground">
           <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-          <span className="capitalize">{month}</span> {civilKey(selected).slice(0, 4)}
+          <span className="first-letter:uppercase">{`${month} ${civilKey(selected).slice(0, 4)}`}</span>
           <input
             type="date"
             aria-label="Ir para a data"
