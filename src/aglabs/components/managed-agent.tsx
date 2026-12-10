@@ -10,7 +10,6 @@ import { Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { AttendantSummary } from "@/aglabs/attendant/config";
-import { AGENT_STATS_DAYS } from "@/aglabs/agent/agent-stats";
 import { AgentAvatar } from "./assistant-avatar";
 import { AssistantStudioPanel } from "./assistant-studio";
 import { SidePanel } from "./side-panel";
@@ -20,12 +19,10 @@ import { AgentTestChat, type TestTurn } from "./agent-test-chat";
 export function ManagedAgent({
   attendant,
   canEdit,
-  stats,
   onPause,
 }: {
   attendant: AttendantSummary;
   canEdit: boolean;
-  stats: string | null;
   onPause: (paused: boolean) => Promise<string | null>;
 }) {
   const [panel, setPanel] = useState(false);
@@ -63,8 +60,8 @@ export function ManagedAgent({
             <span className="truncate text-sm font-semibold text-foreground">{name}</span>
             {canEdit && <Pencil className="size-3 shrink-0 text-muted-foreground/70" aria-hidden="true" />}
           </button>
-          <p className="min-w-0 truncate text-xs text-muted-foreground" title={stats ? `${AGENT_STATS_DAYS} dias: ${stats}` : about}>
-            {stats ? `${AGENT_STATS_DAYS} dias: ${stats}` : about}
+          <p className="min-w-0 truncate text-xs text-muted-foreground" title={about}>
+            {about}
           </p>
           <label
             className={cn(

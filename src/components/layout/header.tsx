@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { Bell, LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
+import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -22,6 +22,7 @@ import { UiModeMenuItem } from "@/aglabs/components/ui-mode-menu-item";
 import { assistenteTitle } from "@/aglabs/nav";
 import { useUiMode } from "@/aglabs/ui-mode";
 import { AssistantDock } from "@/aglabs/components/assistant-dock";
+import { NotificationsBell } from "@/aglabs/components/notifications-bell";
 
 const pageTitles: Record<string, string> = {
   "/dashboard": "dashboard",
@@ -53,7 +54,6 @@ import { useTranslations } from "next-intl";
 
 export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
   const t = useTranslations("Header");
-  const tSidebar = useTranslations("Sidebar");
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
@@ -87,6 +87,7 @@ export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
 
       <div className="flex items-center gap-1 sm:gap-2">
         <AssistantDock />
+        {uiMode === "assistente" && <NotificationsBell />}
         <ModeToggle />
 
         <DropdownMenu>
@@ -146,12 +147,6 @@ export function Header({ onOpenSidebar, sidebarOpen = false }: HeaderProps) {
             {t("menuSettings")}
           </DropdownMenuItem>
           <UiModeMenuItem />
-          {uiMode === "assistente" && (
-            <DropdownMenuItem render={<Link href="/notifications" />}>
-              <Bell className="size-4" />
-              {tSidebar("notifications")}
-            </DropdownMenuItem>
-          )}
           <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem
             onClick={signOut}
