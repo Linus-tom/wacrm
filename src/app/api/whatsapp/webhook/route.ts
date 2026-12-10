@@ -1090,6 +1090,7 @@ async function processMessage(
   if (contentType === 'audio' && insertedRows[0]?.id) {
     const transcript = await transcribeInboundAudio(supabaseAdmin(), {
       accountId,
+      conversationId: conversation.id,
       messageRowId: insertedRows[0].id,
       mediaUrl,
       mediaType,

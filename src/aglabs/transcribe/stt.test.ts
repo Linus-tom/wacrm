@@ -20,10 +20,12 @@ function fakeDb(blob: Blob | null = new Blob([new Uint8Array([1, 2, 3])], { type
     },
     from: () => ({
       update: (row: unknown) => ({
-        eq: async () => {
-          updates.push(row);
-          return { error: null };
-        },
+        eq: () => ({
+          eq: async () => {
+            updates.push(row);
+            return { error: null };
+          },
+        }),
       }),
     }),
   } as unknown as SupabaseClient;
@@ -74,6 +76,7 @@ describe('transcribeInboundAudio', () => {
   };
   const args = (over: Partial<{ accountId: string; mediaUrl: string; mediaType: string | null }> = {}) => ({
     accountId: ACCOUNT,
+    conversationId: 'c1',
     messageRowId: 'm1',
     mediaUrl: MEDIA,
     mediaType: 'audio/ogg' as string | null,

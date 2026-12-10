@@ -104,6 +104,7 @@ export async function transcribeInboundAudio(
   db: SupabaseClient,
   args: {
     accountId: string;
+    conversationId: string;
     messageRowId: string;
     mediaUrl: string | null | undefined;
     mediaType: string | null | undefined;
@@ -118,8 +119,12 @@ export async function transcribeInboundAudio(
     args.mediaType && args.mediaType !== 'application/octet-stream' ? args.mediaType : media.mimeType;
   const text = await transcribeAudio(media.audio, mimeType ?? null, config, fetchImpl);
   if (!text) return null;
-  const { error } = await db.from('messages').update({ transcript: text }).eq('id', args.messageRowId);
-  if (error) console.warn('[aglabs stt] could not save the transcript:', error.message);
+  const { error } = await db
+    .from('messages')
+    .update({ transcript: text })
+    .eq('id', args.messageRowId)
+    .eq('conversation_id', args.conversationId);
+  if (error) console.warn('[aglabs stt] could not save the transcript:', error.code);
   return text;
 }
 
