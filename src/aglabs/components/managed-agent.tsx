@@ -14,6 +14,7 @@ import { AGENT_STATS_DAYS } from "@/aglabs/agent/agent-stats";
 import { AgentAvatar } from "./assistant-avatar";
 import { AssistantStudioPanel } from "./assistant-studio";
 import { SidePanel } from "./side-panel";
+import { PanelHeader } from "./settings-rows";
 
 export function ManagedAgent({
   attendant,
@@ -110,7 +111,10 @@ export function ManagedAgent({
       </div>
 
       <SidePanel open={panel} onClose={() => setPanel(false)} title={`Avatar de ${name}`}>
-        <AssistantStudioPanel target="agent" lockedName={name} onDone={() => setPanel(false)} />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PanelHeader title="Avatar" onClose={() => setPanel(false)} />
+          <AssistantStudioPanel target="agent" lockedName={name} onDone={() => setPanel(false)} />
+        </div>
       </SidePanel>
     </div>
   );
