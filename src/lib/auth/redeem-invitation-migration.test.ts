@@ -19,6 +19,9 @@ const tablesWithoutDomainData = new Set([
   // aglabs_assistant is checked by redeem_invitation (9011).
   "aglabs_assistant_actions",
   "aglabs_ai_oauth_leases",
+  // AG LABS (9030): provisioning of an external attendant. It is access, not
+  // customer data, so it should go with the account (ON DELETE CASCADE).
+  "aglabs_attendants",
 ]);
 
 function accountScopedTables(restrictiveOnly = false): Set<string> {
