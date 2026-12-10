@@ -2,7 +2,7 @@
 // /api/aglabs/mcp). Each call is bound to one conversation through its
 // signed reference, so the agent acts only for the customer it is talking
 // to, and only inside the professional's working hours.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { availableSlots, type Interval } from '@/aglabs/agenda/availability';
 import { addDays, civilDate, civilKey, dateInZone, isoDay, parsePolicy, type SchedulingPolicy } from '@/aglabs/agenda/policy';
@@ -200,23 +200,47 @@ export async function book(ctx: Ctx, args: Record<string, unknown>) {
   const conv = await conversation(ctx, args.conversa);
   const prof = await professional(ctx, args.profissional);
   const { start, day } = parseStart(prof, args.data, args.hora);
+  // A repeated call for a booking that already went through answers the same.
+  const { data: already, error: alreadyError } = await ctx.db
+    .from('aglabs_agenda_reservations')
+    .select('id')
+    .eq('account_id', ctx.attendant.accountId)
+    .eq('professional_id', prof.id)
+    .eq('contact_id', conv.contactId)
+    .eq('starts_at', new Date(start).toISOString())
+    .is('cancelled_at', null)
+    .limit(1)
+    .maybeSingle();
+  if (alreadyError) throw alreadyError;
+  if (already)
+    return {
+      professionalId: prof.id,
+      text: `Já está agendado: ${describe(start, prof.policy.timeZone)} com ${prof.name}. Código do agendamento: ${already.id}`,
+    };
   const free = await freeSlots(ctx, prof, day, 1);
   if (!free.some((s) => s.start === start))
     throw new ToolError(`Esse horário não está livre.${noticeText(ctx)} Consulte os horários livres e ofereça outro.`);
   const note = str(args.observacao, 500);
   const end = start + prof.policy.durationMinutes * MINUTE;
-  const { data, error } = await ctx.db.rpc('aglabs_agenda_book_internal', {
-    p_account_id: ctx.attendant.accountId,
-    p_professional_id: prof.id,
-    p_request_id: requestId(conv.id, start),
-    p_starts_at: new Date(start).toISOString(),
-    p_ends_at: new Date(end).toISOString(),
-    p_contact_id: conv.contactId,
-    p_title: conv.label.slice(0, 200),
-    p_note: [note, `Marcado por ${ctx.attendant.name} pelo WhatsApp.`].filter(Boolean).join('\n'),
-  });
-  if (error) throw error;
-  const result = data as { status: string; id?: string };
+  const reserve = async (id: string) => {
+    const { data, error } = await ctx.db.rpc('aglabs_agenda_book_internal', {
+      p_account_id: ctx.attendant.accountId,
+      p_professional_id: prof.id,
+      p_request_id: id,
+      p_starts_at: new Date(start).toISOString(),
+      p_ends_at: new Date(end).toISOString(),
+      p_contact_id: conv.contactId,
+      p_title: (str(args.nome, 120) ?? conv.label).slice(0, 200),
+      p_note: [note, `Marcado por ${ctx.attendant.name} pelo WhatsApp.`].filter(Boolean).join('\n'),
+    });
+    if (error) throw error;
+    return data as { status: string; id?: string };
+  };
+  // Same conversation + time = the same request, so a retried call never
+  // books twice. If that earlier booking was later cancelled or moved, the
+  // slot was just checked free: book it as a new request.
+  let result = await reserve(requestId(conv.id, start));
+  if (result.status === 'cancelled' || result.status === 'request_mismatch') result = await reserve(randomUUID());
   if (result.status === 'slot_unavailable')
     throw new ToolError('Esse horário acabou de ser ocupado. Consulte os horários livres de novo.');
   if (result.status !== 'reserved' || !result.id) throw new ToolError('Não consegui marcar. Passe para a equipe.');

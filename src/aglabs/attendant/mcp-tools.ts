@@ -42,6 +42,11 @@ export const AGENDA_TOOLS = [
         conversa,
         data,
         hora,
+        nome: {
+          type: 'string',
+          maxLength: 120,
+          description: 'Nome completo do cliente, como ele informou na conversa.',
+        },
         observacao: {
           type: 'string',
           maxLength: 500,
