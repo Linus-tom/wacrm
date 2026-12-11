@@ -35,6 +35,25 @@ export function hidden() {
 }
 
 /** The professional must be active in the caller's company. */
+/**
+ * The first active professional in the Agenda's own order (name, then id):
+ * the one the Agenda opens with. For reads that only need "the"
+ * professional, like the Google Agenda tip on Início.
+ */
+export async function firstActiveProfessional(accountId: string) {
+  const { data, error } = await supabaseAdmin()
+    .from('aglabs_agenda_professionals')
+    .select('id,display_name,scheduling_policy')
+    .eq('account_id', accountId)
+    .eq('active', true)
+    .order('display_name')
+    .order('id')
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function activeProfessional(accountId: string, id: string | null) {
   if (!id || !uuid.test(id)) return null;
   const { data, error } = await supabaseAdmin()
