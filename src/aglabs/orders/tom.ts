@@ -66,6 +66,11 @@ function money(cents: number, currency: string) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(cents / 100);
 }
 
+/** "2026-12-14" → "14/12" (a calendar day, no time zone). */
+function isoDayMonth(day: string) {
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+}
+
 function dayMonth(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { timeZone: ORDER_TZ, day: "2-digit", month: "2-digit" });
 }
@@ -125,7 +130,13 @@ export async function answerOrderQuestion(account: AccountContext, question: Ord
     const result = await findOrder(account, "reference", question.reference);
     if (!result.ok) return "Não consegui consultar os pedidos agora. Tente novamente.";
     if (!result.row) return `Não encontrei o pedido ${question.reference} nesta empresa.`;
-    return `Pedido ${result.row.reference}: ${ORDER_STATUSES[result.row.status]}.`;
+    const row = result.row;
+    const extra = [
+      row.fulfillment ? MODE_LABEL[row.fulfillment] : null,
+      row.scheduled_date ? `para ${isoDayMonth(row.scheduled_date)}${row.scheduled_slot ? ` ${row.scheduled_slot}` : ""}` : null,
+    ].filter(Boolean).join(" · ");
+    // Stage and logistics only: item details stay in the panel (see parseOrderQuestion).
+    return `Pedido ${row.reference}: ${ORDER_STATUSES[row.status]}${extra ? ` · ${extra}` : ""}.`;
   }
   if (question.kind === "conversation" && (!focus || !ORDER_UUID.test(focus))) {
     return "Abra a conversa no CRM para consultar os pedidos vinculados a ela.";
@@ -136,6 +147,8 @@ export async function answerOrderQuestion(account: AccountContext, question: Ord
   const result = await listOrders(account, selection, undefined, 10);
   if (!result.ok) return "Não consegui consultar os pedidos agora. Tente novamente.";
   if (result.rows.length === 0) return "Não encontrei pedidos para essa consulta nesta empresa.";
-  const rows = result.rows.map((row) => `- ${row.reference}: ${ORDER_STATUSES[row.status]}`).join("\n");
+  const rows = result.rows.map((row) => `- ${row.reference}: ${ORDER_STATUSES[row.status]}${
+    row.scheduled_date ? ` · para ${isoDayMonth(row.scheduled_date)}` : ""}${
+    row.pending_change ? " · alteração para conferir" : ""}`).join("\n");
   return `Pedidos encontrados:\n${rows}${result.next ? "\nHá mais resultados na aba Pedidos." : ""}`;
 }

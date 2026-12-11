@@ -13,7 +13,7 @@ import { runGoogleSync } from '@/aglabs/agenda/google/sync';
 import { loadAttendant } from '@/aglabs/attendant/config';
 import { ToolError, book, cancel, listFreeSlots, myBookings, reschedule } from '@/aglabs/attendant/agenda-tools';
 import { ATTENDANT_SCOPE, MODULE_TOOLS } from '@/aglabs/attendant/mcp-tools';
-import { customerOrders, registerOrder } from '@/aglabs/attendant/orders-tools';
+import { customerOrders, registerOrder, requestChange } from '@/aglabs/attendant/orders-tools';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,6 +83,7 @@ export async function POST(request: Request) {
             let changed: string | null = null;
             if (name === 'pedidos_registrar') text = await registerOrder(ctx, args);
             else if (name === 'pedidos_do_cliente') text = await customerOrders(ctx, args);
+            else if (name === 'pedidos_solicitar_alteracao') text = await requestChange(ctx, args);
             else if (name === 'agenda_horarios_livres') text = await listFreeSlots(ctx, args);
             else if (name === 'agenda_meus_agendamentos') text = await myBookings(ctx, args);
             else {

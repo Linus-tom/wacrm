@@ -90,3 +90,38 @@ export function nextOrderStatus(status: OrderStatus, fulfillment: "delivery" | "
       return null;
   }
 }
+
+/** Message keys (Orders.*) of each stage's name. */
+export const STATUS_LABEL_KEY = {
+  recebido: "received", pagamento_pendente: "pending", confirmado: "accepted", em_producao: "production",
+  pronto: "ready", saiu_para_entrega: "inDelivery", concluido: "completed", cancelado: "cancelled",
+} as const satisfies Record<OrderStatus, string>;
+
+/** Message key (Orders.*) of the button that moves an order to its next stage. */
+export function nextActionKey(status: OrderStatus, fulfillment: "delivery" | "pickup" | null) {
+  switch (status) {
+    case "recebido":
+    case "pagamento_pendente":
+      return "actionAccept";
+    case "confirmado":
+      return "actionStart";
+    case "em_producao":
+      return "actionReady";
+    case "pronto":
+      return fulfillment === "delivery" ? "actionOut" : fulfillment === "pickup" ? "actionPickedUp" : "actionComplete";
+    case "saiu_para_entrega":
+      return "actionDelivered";
+    default:
+      return null;
+  }
+}
+
+/** "Hoje", "Amanhã" or "14/12", for the day an order is due (São Paulo). */
+export function dueDayLabel(isoDay: string, now = new Date()): "today" | "tomorrow" | string {
+  const today = now.toLocaleDateString("sv-SE", { timeZone: ORDER_TZ });
+  const next = new Date(`${today}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  if (isoDay === today) return "today";
+  if (isoDay === next.toISOString().slice(0, 10)) return "tomorrow";
+  return `${isoDay.slice(8, 10)}/${isoDay.slice(5, 7)}`;
+}

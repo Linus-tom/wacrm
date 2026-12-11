@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountContext } from "@/lib/auth/account";
 import { canReadOrders } from "./access";
 import { answerOrderQuestion, parseOrderQuestion, periodRange } from "./tom";
-import { findOrder, listOrders, ordersOfCustomer, ordersPlacedBetween, type OrderSnapshot } from "./store";
+import { findOrder, listOrders, ordersOfCustomer, ordersPlacedBetween, type OrderCardRow } from "./store";
 
 vi.mock("./access", () => ({ canReadOrders: vi.fn() }));
 vi.mock("./store", () => ({ findOrder: vi.fn(), listOrders: vi.fn(), ordersOfCustomer: vi.fn(), ordersPlacedBetween: vi.fn() }));
 const ctx = { accountId: "company-a", role: "agent" } as AccountContext;
-const order = { reference: "SYN-123", status: "em_producao", customer_name: "not needed", summary: "not needed either" } as OrderSnapshot;
+const order = { reference: "SYN-123", status: "em_producao", customer_name: "not needed", summary: "not needed either", pending_change: false } as OrderCardRow;
 const conv = "01000000-0000-4000-8000-000000000001";
 beforeEach(() => {
   vi.resetAllMocks();

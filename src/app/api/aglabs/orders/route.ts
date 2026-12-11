@@ -1,4 +1,4 @@
-// AG LABS: create a native order from the Pedidos panel (migration 9038).
+// AG LABS: create a native order from the Pedidos panel (migrações 9038/9040).
 // Agent role and up, only with the module on and granted to the company.
 import { toErrorResponse } from "@/lib/auth/account";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     if (!account) return json({ error: "Pedidos não habilitado." }, 404);
     let input: Record<string, unknown>;
     try {
-      input = (await boundedJson(req, 8192)) as Record<string, unknown>;
+      input = (await boundedJson(req, 32_768)) as Record<string, unknown>;
     } catch {
       return json({ error: "Dados inválidos." }, 400);
     }
@@ -48,6 +48,7 @@ export async function POST(req: Request) {
       fields,
       status,
       byAgent: false,
+      actorUserId: account.userId,
     });
     return json(order, 201);
   } catch (err) {

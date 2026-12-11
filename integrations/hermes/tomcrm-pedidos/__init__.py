@@ -60,7 +60,7 @@ def _post(url, key, body):
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + key,
         # Cloudflare (production CRM) blocks the default Python-urllib agent.
-        "User-Agent": "tomcrm-pedidos/1.0 (AG LABS Hermes plugin)"})
+        "User-Agent": "tomcrm-pedidos/1.1 (AG LABS Hermes plugin)"})
     try:
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
             return json.loads(resp.read().decode())
