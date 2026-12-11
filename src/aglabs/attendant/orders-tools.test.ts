@@ -45,7 +45,7 @@ describe('pedidos_registrar', () => {
     expect(text).toContain('P-0007');
     const rpc = calls.find((c) => c.path.includes('aglabs_order_create'))!.body as Record<string, unknown>;
     expect(rpc).toMatchObject({
-      p_account_id: account, p_status: 'recebido', p_agent_closed: true, p_fulfillment: 'delivery',
+      p_account_id: account, p_contact_id: contact, p_conversation_id: null, p_status: 'recebido', p_agent_closed: true, p_fulfillment: 'delivery',
       p_amount_cents: 4590, p_customer_name: 'Aline Fictícia', p_summary: '2 buquês',
     });
     const notice = calls.find((c) => c.path.startsWith('/rest/v1/notifications'))!.body as Record<string, unknown>[];

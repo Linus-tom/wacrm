@@ -11,7 +11,13 @@
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE public.aglabs_order_snapshots
-  ADD COLUMN origin text NOT NULL DEFAULT 'external' CHECK (origin IN ('external', 'crm'));
+  ADD COLUMN origin text NOT NULL DEFAULT 'external' CHECK (origin IN ('external', 'crm')),
+  -- Cliente do pedido nativo (da conversa ou do chat de teste do atendente):
+  -- o atendente consulta "os pedidos deste cliente" mesmo sem conversa.
+  ADD COLUMN contact_id uuid REFERENCES public.contacts(id) ON DELETE SET NULL;
+CREATE INDEX aglabs_orders_contact_idx
+  ON public.aglabs_order_snapshots (account_id, contact_id, placed_at DESC)
+  WHERE contact_id IS NOT NULL;
 
 CREATE TABLE public.aglabs_order_counters (
   account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
@@ -33,24 +39,32 @@ ALTER TABLE public.notifications
   );
 
 CREATE FUNCTION public.aglabs_order_create(
-  p_account_id uuid, p_conversation_id uuid, p_customer_name text, p_summary text,
+  p_account_id uuid, p_conversation_id uuid, p_contact_id uuid, p_customer_name text, p_summary text,
   p_fulfillment text, p_amount_cents integer, p_status text, p_agent_closed boolean
 ) RETURNS TABLE (id uuid, reference text)
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = ''
 AS $$
 DECLARE
   v_number integer;
+  v_contact uuid := p_contact_id;
   v_now timestamptz := statement_timestamp();
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.aglabs_account_modules
     WHERE account_id = p_account_id AND module_key = 'orders') THEN
     RAISE EXCEPTION 'Orders module unavailable' USING ERRCODE = '42501';
   END IF;
-  IF p_conversation_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM public.conversations c
+  IF p_conversation_id IS NOT NULL THEN
+    -- The conversation names the customer; a different contact is refused.
+    SELECT c.contact_id INTO v_contact FROM public.conversations c
     WHERE c.account_id = p_account_id AND c.id = p_conversation_id
+      AND (p_contact_id IS NULL OR c.contact_id = p_contact_id);
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Conversation unavailable for this account' USING ERRCODE = '23503';
+    END IF;
+  ELSIF v_contact IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.contacts ct WHERE ct.account_id = p_account_id AND ct.id = v_contact
   ) THEN
-    RAISE EXCEPTION 'Conversation unavailable for this account' USING ERRCODE = '23503';
+    RAISE EXCEPTION 'Contact unavailable for this account' USING ERRCODE = '23503';
   END IF;
   IF p_status IN ('concluido', 'cancelado') THEN
     RAISE EXCEPTION 'A new order starts in an open stage' USING ERRCODE = '22023';
@@ -63,10 +77,10 @@ BEGIN
 
   RETURN QUERY
   INSERT INTO public.aglabs_order_snapshots AS o (
-    account_id, reference, source_revision, conversation_id, status, customer_name, summary,
+    account_id, reference, source_revision, conversation_id, contact_id, status, customer_name, summary,
     fulfillment, amount_cents, currency, agent_closed, placed_at, source_updated_at, origin
   ) VALUES (
-    p_account_id, 'P-' || lpad(v_number::text, 4, '0'), 1, p_conversation_id, p_status,
+    p_account_id, 'P-' || lpad(v_number::text, 4, '0'), 1, p_conversation_id, v_contact, p_status,
     p_customer_name, p_summary, p_fulfillment, p_amount_cents,
     CASE WHEN p_amount_cents IS NULL THEN NULL ELSE 'BRL' END,
     p_agent_closed, v_now, v_now, 'crm'
@@ -165,10 +179,10 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION
-  public.aglabs_order_create(uuid,uuid,text,text,text,integer,text,boolean),
+  public.aglabs_order_create(uuid,uuid,uuid,text,text,text,integer,text,boolean),
   public.aglabs_order_update(uuid,uuid,bigint,text,text,text,text,integer)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION
-  public.aglabs_order_create(uuid,uuid,text,text,text,integer,text,boolean),
+  public.aglabs_order_create(uuid,uuid,uuid,text,text,text,integer,text,boolean),
   public.aglabs_order_update(uuid,uuid,bigint,text,text,text,text,integer)
   TO service_role;

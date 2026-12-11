@@ -25,6 +25,7 @@ export async function registerOrder(ctx: Ctx, args: Record<string, unknown>): Pr
   const order = await createOrder(ctx.db, {
     accountId: ctx.attendant.accountId,
     conversationId: isConversation ? conv.id : null,
+    contactId: conv.contactId,
     fields,
     byAgent: true,
   });
@@ -54,13 +55,14 @@ export async function customerOrders(ctx: Ctx, args: Record<string, unknown>): P
     .eq('contact_id', conv.contactId)
     .limit(20);
   if (convError) throw convError;
+  // Native orders carry the contact; imported ones only the conversation.
   const ids = (convs ?? []).map((c) => c.id as string);
-  if (!ids.length) return 'Este cliente ainda não tem pedidos.';
+  const match = [`contact_id.eq.${conv.contactId}`, ...(ids.length ? [`conversation_id.in.(${ids.join(',')})`] : [])];
   const { data, error } = await ctx.db
     .from('aglabs_order_snapshots')
     .select('reference,status,summary,fulfillment,amount_cents,currency,placed_at')
     .eq('account_id', ctx.attendant.accountId)
-    .in('conversation_id', ids)
+    .or(match.join(','))
     .order('placed_at', { ascending: false })
     .limit(5);
   if (error) throw error;

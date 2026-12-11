@@ -81,6 +81,8 @@ export async function createOrder(
   args: {
     accountId: string;
     conversationId: string | null;
+    /** The customer, when known without a conversation (the agent's test chat). */
+    contactId?: string | null;
     fields: OrderFields;
     status?: OrderStatus;
     /** Registered by the AG LABS agent (shown as such on the card). */
@@ -92,6 +94,7 @@ export async function createOrder(
   const { data, error } = await db.rpc("aglabs_order_create", {
     p_account_id: args.accountId,
     p_conversation_id: args.conversationId,
+    p_contact_id: args.contactId ?? null,
     p_customer_name: args.fields.customerName,
     p_summary: args.fields.summary,
     p_fulfillment: args.fields.fulfillment,
