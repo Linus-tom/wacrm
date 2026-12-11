@@ -6,11 +6,10 @@ import {
   sendReactionMessage,
   sendTemplateMessage,
   sendTextMessage,
-  sendTypingIndicator,
 } from '../meta-api';
 import { adminMediaAccessDeps } from '@/lib/storage/media-access';
 import { mediaProxyUrl } from '@/lib/storage/media-ref';
-import { interactiveAsText } from './send';
+import { evolutionSendTyping, interactiveAsText } from './send';
 
 // Exercises the AG LABS guards in meta-api.ts end to end: an `evo:` phone
 // number id must reach the Evolution server, never graph.facebook.com.
@@ -115,8 +114,25 @@ describe('meta-api senders on Evolution accounts', () => {
     });
   });
 
-  it('skips the typing indicator without calling out', async () => {
-    await sendTypingIndicator({ ...EVO, messageId: 'IN1' });
+  it('marks the message read and shows "digitando…" in the customer chat', async () => {
+    await evolutionSendTyping({ ...EVO, messageId: 'IN1' }, undefined, async () => '+55 11 99999-0000');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const calls = fetchMock.mock.calls.map(([u, init]) => ({
+      url: String(u),
+      body: JSON.parse(String((init as RequestInit).body)),
+    }));
+    expect(calls[0]).toEqual({
+      url: 'https://evo.example.com/chat/markMessageAsRead/wacrm-abc',
+      body: { readMessages: [{ remoteJid: '5511999990000@s.whatsapp.net', fromMe: false, id: 'IN1' }] },
+    });
+    expect(calls[1]).toEqual({
+      url: 'https://evo.example.com/chat/sendPresence/wacrm-abc',
+      body: { number: '5511999990000', presence: 'composing', delay: 20000 },
+    });
+  });
+
+  it('skips the typing indicator when the message has no known chat', async () => {
+    await evolutionSendTyping({ ...EVO, messageId: 'IN1' }, undefined, async () => null);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

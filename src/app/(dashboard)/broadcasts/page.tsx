@@ -189,7 +189,8 @@ export default function BroadcastsPage() {
             {t('subtitle')}
           </p>
         </div>
-        <GatedButton
+        {/* AG LABS: the empty state already has this action. */}
+        {broadcasts.length > 0 && <GatedButton
           canAct={canCreate}
           gateReason={tGate('reasons.createBroadcasts')}
           onClick={() => router.push('/broadcasts/new')}
@@ -197,7 +198,7 @@ export default function BroadcastsPage() {
         >
           <Plus className="h-4 w-4" />
           {t('newBroadcast')}
-        </GatedButton>
+        </GatedButton>}
       </div>
 
       {broadcasts.length === 0 ? (

@@ -42,6 +42,10 @@ function rpcErrorToResponse(err: PostgrestError): NextResponse {
   if (err.code === "23505") {
     return NextResponse.json({ error: err.message }, { status: 409 });
   }
+  // AG LABS: Agenda uses a restrictive FK as a final guard against data loss.
+  if (err.code === "23503" && err.message.includes('"aglabs_agenda_professional_account_fk"')) {
+    return NextResponse.json({ error: getT("JoinPage")("conflictDefault") }, { status: 409 });
+  }
   console.error("[redeem] unexpected RPC error:", err);
   return NextResponse.json(
     { error: t('invitations.redeemFailed') },

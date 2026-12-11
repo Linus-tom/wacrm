@@ -7,6 +7,12 @@ export function notificationText(
   names: { actor?: string | null; contact?: string | null },
   t: Translate
 ): { title: string; body: string | undefined } {
+  if (notification.type === 'agent_handoff_requested') {
+    return {
+      title: t('handoffTitle'),
+      body: t('handoffBody', { contact: names.contact || t('unknownContact') }),
+    };
+  }
   if (notification.type !== 'conversation_assigned') {
     return { title: notification.title, body: notification.body };
   }

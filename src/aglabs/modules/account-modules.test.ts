@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccountContext } from '@/lib/auth/account';
-import { accountModules, canUseModule, hasAccountModule } from './account-modules';
+import { accountModules, canUseModule, grantedModules, hasAccountModule } from './account-modules';
 
 function makeContext(role: AccountContext['role'], data: unknown, error: unknown = null) {
   const maybeSingle = vi.fn().mockResolvedValue({ data, error });
@@ -83,5 +83,30 @@ describe('canUseModule', () => {
     expect(from).not.toHaveBeenCalled();
     vi.stubEnv('TOMCRM_AGENDA_ENABLED', '1');
     expect(await canUseModule(ctx, 'agenda')).toBe(true);
+  });
+});
+
+describe('grantedModules', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  function ctxWith(role: AccountContext['role'], data: unknown, error: unknown = null) {
+    const abortSignal = vi.fn().mockResolvedValue({ data, error });
+    const eq = vi.fn(() => ({ abortSignal }));
+    const from = vi.fn(() => ({ select: () => ({ eq }) }));
+    return { ctx: { accountId: 'acc', role, supabase: { from } } as unknown as AccountContext, from, eq };
+  }
+
+  it('lê as concessões da empresa da sessão, filtrando pelo interruptor', async () => {
+    vi.stubEnv('TOMCRM_AGENDA_ENABLED', '1');
+    vi.stubEnv('TOMCRM_ORDERS_ENABLED', '0');
+    const { ctx, eq } = ctxWith('agent', [{ module_key: 'orders' }, { module_key: 'agenda' }]);
+    expect(await grantedModules(ctx)).toEqual(['agenda']);
+    expect(eq).toHaveBeenCalledWith('account_id', 'acc');
+  });
+
+  it('não consulta para visualizador', async () => {
+    const { ctx, from } = ctxWith('viewer', [{ module_key: 'agenda' }]);
+    expect(await grantedModules(ctx)).toEqual([]);
+    expect(from).not.toHaveBeenCalled();
   });
 });

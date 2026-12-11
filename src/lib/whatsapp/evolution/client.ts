@@ -114,6 +114,8 @@ interface RequestArgs {
   path: string;
   auth: Auth;
   body?: unknown;
+  /** Overrides the client timeout (sendPresence holds the request open). */
+  timeoutMs?: number;
 }
 
 /** Digits of a phone number, or a full JID passed through unchanged. */
@@ -493,12 +495,17 @@ export class EvolutionClient {
     );
   }
 
-  /** Shows "typing…" / "recording…" to the contact for `delayMs`. */
+  /**
+   * Shows "typing…" / "recording…" to the contact for `delayMs`. Evolution
+   * answers only after the delay (then sends "paused"), so callers that must
+   * not wait fire it without awaiting.
+   */
   async sendPresence(
     instance: string,
     token: string,
     args: { to: string; presence: EvolutionPresence; delayMs: number }
   ): Promise<void> {
+    const delay = Math.min(25_000, Math.max(0, Math.round(args.delayMs)));
     await this.request({
       method: 'POST',
       path: `/chat/sendPresence/${this.name(instance)}`,
@@ -506,8 +513,23 @@ export class EvolutionClient {
       body: {
         number: evolutionRecipient(args.to),
         presence: args.presence,
-        delay: Math.max(0, Math.round(args.delayMs)),
+        delay,
       },
+      timeoutMs: delay + 10_000,
+    });
+  }
+
+  /** Blue ticks on a customer's message. */
+  async markRead(
+    instance: string,
+    token: string,
+    args: { remoteJid: string; messageId: string }
+  ): Promise<void> {
+    await this.request({
+      method: 'POST',
+      path: `/chat/markMessageAsRead/${this.name(instance)}`,
+      auth: { kind: 'instance', token },
+      body: { readMessages: [{ remoteJid: args.remoteJid, fromMe: false, id: args.messageId }] },
     });
   }
 
@@ -576,7 +598,7 @@ export class EvolutionClient {
         method: args.method,
         headers,
         body: args.body === undefined ? undefined : JSON.stringify(args.body),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(args.timeoutMs ?? this.timeoutMs),
         cache: 'no-store',
       });
     } catch (err) {
@@ -585,7 +607,7 @@ export class EvolutionClient {
         (err.name === 'TimeoutError' || err.name === 'AbortError');
       throw new EvolutionApiError({
         message: timedOut
-          ? `Evolution API timed out after ${this.timeoutMs} ms`
+          ? `Evolution API timed out after ${args.timeoutMs ?? this.timeoutMs} ms`
           : 'Could not reach the Evolution API',
         status: 0,
         endpoint,

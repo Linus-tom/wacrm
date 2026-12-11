@@ -4,7 +4,7 @@
 // style: one centered column, nothing sent on WhatsApp. Same path as the
 // live auto-reply (upstream /api/ai/playground: knowledge base, prompt and
 // provider); the transcript lives only in this screen.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUp, Loader2, Plus, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,9 @@ export function AgentTestChat({
   handoffLabel,
   onTeach,
   autoReply,
+  suggestions = SUGGESTIONS,
+  pausedHint = " Quando gostar das respostas, ligue a chave no topo.",
+  actionHint,
 }: {
   turns: TestTurn[];
   setTurns: (turns: TestTurn[]) => void;
@@ -35,7 +38,14 @@ export function AgentTestChat({
   /** Opens the instructions, so a handoff that should not happen gets taught. */
   onTeach?: () => void;
   autoReply: boolean;
+  /** Quick first messages (the managed agent brings its own). */
+  suggestions?: string[];
+  /** Hint shown while the agent is not answering on WhatsApp. */
+  pausedHint?: string;
+  /** Real effects of the test tools, kept visible after the first turn. */
+  actionHint?: string;
 }) {
+  const hintId = useId();
   const [text, setText] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
 
@@ -84,12 +94,12 @@ export function AgentTestChat({
             <div className="space-y-0.5">
               <p className="text-lg font-semibold text-foreground">Oi! Me teste como se fosse um cliente.</p>
               <p className="max-w-md text-sm text-muted-foreground">
-                Respondo como no WhatsApp, mas nada daqui é enviado.
-                {!autoReply && " Quando gostar das respostas, ligue Responder sozinho."}
+                Respondo como no WhatsApp, sem enviar mensagens para clientes.
+                {!autoReply && pausedHint}
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
+              {suggestions.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -163,6 +173,7 @@ export function AgentTestChat({
           }}
           placeholder="Escreva como um cliente…"
           aria-label="Mensagem de teste"
+          aria-describedby={actionHint ? hintId : undefined}
           className="w-full resize-none bg-transparent px-2 py-1 text-sm outline-none placeholder:text-muted-foreground"
         />
         <div className="flex items-center justify-between">
@@ -179,6 +190,7 @@ export function AgentTestChat({
           </Button>
         </div>
       </div>
+      {actionHint && <p id={hintId} className="px-2 pt-2 text-xs text-muted-foreground">{actionHint}</p>}
     </div>
   );
 }

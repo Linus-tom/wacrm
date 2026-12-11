@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
-import { Bell, CheckCheck, Loader2, UserPlus } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Hand, Loader2, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,10 +15,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { notificationText } from "@/lib/notifications/notification-text";
 
-// Icon per notification type. Only one type exists today
-// (conversation_assigned) but this keeps future types a one-line add.
 const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   conversation_assigned: UserPlus,
+  agent_handoff_requested: BellRing,
+  ai_handoff: Hand, // AG LABS: managed agent handed a conversation to the team
 };
 
 export default function NotificationsPage() {
@@ -234,6 +234,7 @@ export default function NotificationsPage() {
           {notifications.map((n) => {
             const Icon = TYPE_ICON[n.type] ?? Bell;
             const isUnread = !n.read_at;
+            const isNewHandoff = isUnread && (n.type === "agent_handoff_requested" || n.type === "ai_handoff");
             const copy = notificationText(n, {
               actor: n.actor_user_id ? actorNames[n.actor_user_id] : undefined,
               contact: n.contact_id ? contactNames[n.contact_id] : undefined,
@@ -253,14 +254,14 @@ export default function NotificationsPage() {
                   <div
                     className={cn(
                       "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg",
-                      isUnread ? "bg-primary/15" : "bg-muted",
+                      isNewHandoff ? "bg-amber-500/15" : isUnread ? "bg-primary/15" : "bg-muted",
                     )}
                     aria-hidden
                   >
                     <Icon
                       className={cn(
                         "h-5 w-5",
-                        isUnread ? "text-primary" : "text-muted-foreground",
+                        isNewHandoff ? "text-amber-800 dark:text-amber-300" : isUnread ? "text-primary" : "text-muted-foreground",
                       )}
                     />
                   </div>

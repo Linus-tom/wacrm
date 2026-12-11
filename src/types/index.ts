@@ -204,7 +204,7 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType = 'conversation_assigned' | 'ai_handoff' | 'agent_handoff_requested';
 
 export interface Notification {
   id: string;
@@ -275,6 +275,8 @@ export interface Message {
    * badge in the inbox. Migration 033.
    */
   ai_generated?: boolean;
+  /** AG LABS: speech-to-text of an inbound voice message (migration 9031). */
+  transcript?: string | null;
   /**
    * Meta's reason for a failed send, from the `failed` status webhook's
    * `errors[0]` (code / title / error_data.details). Only set when

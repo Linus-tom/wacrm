@@ -11,6 +11,7 @@ import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { AiError } from '@/lib/ai/types'
 import { getT } from '@/lib/i18n/translate'
+import { withCompanyName } from '@/aglabs/ai/company' // AG LABS
 
 const t = getT('Api')
 
@@ -102,7 +103,7 @@ export async function POST(request: Request) {
     )
 
     const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
+      userPrompt: await withCompanyName(supabase, accountId, config.systemPrompt), // AG LABS
       mode: 'draft',
       knowledge,
     })

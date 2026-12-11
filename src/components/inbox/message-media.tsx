@@ -234,14 +234,22 @@ export function MediaAudioBubble({
   const { downloading, download } = useMediaDownload(message, t);
 
   return (
-    <div className="flex items-center gap-2">
-      <audio src={message.media_url} controls className="max-w-60" />
-      <MediaActionButton
-        icon={Download}
-        label={t("download")}
-        onClick={download}
-        busy={downloading}
-      />
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <audio src={message.media_url} controls className="max-w-60" />
+        <MediaActionButton
+          icon={Download}
+          label={t("download")}
+          onClick={download}
+          busy={downloading}
+        />
+      </div>
+      {/* AG LABS: transcript of a customer's voice message (issue #106). */}
+      {message.transcript && (
+        <p className="max-w-72 whitespace-pre-wrap break-words text-xs italic leading-snug opacity-80">
+          {message.transcript}
+        </p>
+      )}
     </div>
   );
 }

@@ -185,6 +185,21 @@ BEGIN
      OR NOT has_table_privilege('authenticated', 'public.aglabs_account_modules', 'SELECT') THEN
     RAISE EXCEPTION 'account modules must be tenant-scoped read-only grants';
   END IF;
+  IF to_regclass('public.notifications_handoff_event_idx') IS NULL
+     OR has_function_privilege('anon', 'public.aglabs_apply_order_handoff(uuid,uuid,uuid,bigint,text,timestamptz,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.aglabs_apply_order_handoff(uuid,uuid,uuid,bigint,text,timestamptz,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.aglabs_apply_order_handoff(uuid,uuid,uuid,bigint,text,timestamptz,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'handoff ingestion must be deduplicated and service-only';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_class
+                 WHERE oid = to_regclass('public.aglabs_order_snapshots') AND relrowsecurity)
+     OR NOT EXISTS (SELECT 1 FROM pg_class
+                 WHERE oid = to_regclass('public.aglabs_order_handoffs') AND relrowsecurity)
+     OR has_table_privilege('authenticated', 'public.aglabs_order_snapshots', 'INSERT, UPDATE, DELETE')
+     OR has_table_privilege('anon', 'public.aglabs_order_snapshots', 'SELECT') THEN
+    RAISE EXCEPTION 'orders must be RLS protected and read-only to the app';
+  END IF;
 
   IF to_regprocedure('public.leave_account()') IS NULL THEN
     RAISE EXCEPTION 'public.leave_account() is missing — migration 061 did not apply';

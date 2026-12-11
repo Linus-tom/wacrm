@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useAccountModules } from "@/aglabs/modules/use-modules"; // AG LABS
+import { ORDERS_PATH } from "@/aglabs/orders/paths"; // AG LABS
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -20,6 +23,7 @@ import type {
 } from "@/types";
 import {
   MessageSquare,
+  Package,
   ChevronDown,
   UserPlus,
   Check,
@@ -51,7 +55,8 @@ import {
 } from "./message-composer";
 import { deleteAccountMedia } from "@/lib/storage/upload-media";
 import { TemplatePicker } from "./template-picker";
-import { AiThreadBanner } from "./ai-thread-banner";
+// AG LABS: the AI control lives in the header (src/aglabs/attendant/ai-reply-toggle.tsx).
+import { AiReplyToggle } from "@/aglabs/attendant/ai-reply-toggle";
 import { buildReplyPreview } from "./reply-quote";
 import {
   renderTemplateBody,
@@ -193,6 +198,8 @@ export function MessageThread({
   const locale = useLocale();
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
+  const tSidebar = useTranslations("Sidebar");
+  const showOrders = useAccountModules().includes("orders");
 
   const { user } = useAuth();
   const { getPresence, getRow, now } = usePresence();
@@ -1057,6 +1064,13 @@ export function MessageThread({
         </div>
 
         <div className="flex items-center gap-2">
+          {showOrders && conversation && (
+            <Link href={`${ORDERS_PATH}?conversa=${encodeURIComponent(conversation.id)}`} prefetch={false}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-ring"
+              aria-label={tSidebar("orders")} title={tSidebar("orders")}>
+              <Package className="size-4" aria-hidden />
+            </Link>
+          )}
           {/* Contact-panel toggle — desktop only. The contact sidebar
               eats a chunk of horizontal width that crowds the thread on
               smaller laptops; this lets agents reclaim it when they just
@@ -1105,6 +1119,20 @@ export function MessageThread({
               />
             </button>
           )}
+
+          {/* AG LABS: take over / resume the AI here (was a strip above the composer). */}
+          <AiReplyToggle
+            conversationId={conversation.id}
+            disabled={conversation.ai_autoreply_disabled ?? false}
+            handoffSummary={conversation.ai_handoff_summary}
+            assignedAgentId={assignedAgentId}
+            currentUserId={user?.id}
+            onChange={(patch) => {
+              if ("assigned_agent_id" in patch) {
+                onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
+              }
+            }}
+          />
 
           {/* Status dropdown */}
           <DropdownMenu>
@@ -1285,22 +1313,6 @@ export function MessageThread({
           </div>
         )}
       </div>
-
-      {/* AI auto-reply banner — take over an active bot, or resume it
-          after a handoff. Renders nothing unless the account has
-          auto-reply configured. */}
-      <AiThreadBanner
-        conversationId={conversation.id}
-        disabled={conversation.ai_autoreply_disabled ?? false}
-        handoffSummary={conversation.ai_handoff_summary}
-        assignedAgentId={assignedAgentId}
-        currentUserId={user?.id}
-        onChange={(patch) => {
-          if ("assigned_agent_id" in patch) {
-            onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
-          }
-        }}
-      />
 
       {/* Composer */}
       <MessageComposer

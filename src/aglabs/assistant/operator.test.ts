@@ -61,6 +61,20 @@ describe('Tom operator', () => {
     expect('operator' in manual && manual.operator?.auto).toBe(false);
   });
 
+  it('asks for confirmation when the contact is inferred from earlier turns', async () => {
+    const a = actor({ auto_send: true });
+    const explicit = await prepareOperation(a, { kind: 'send', who: 'Ana Souza', text: 'Pronto' }, []);
+    expect('operator' in explicit && explicit.operator?.auto).toBe(true);
+    const turns = [
+      { role: 'user' as const, content: 'Envie para Ana Souza: “Oi”' },
+      { role: 'assistant' as const, content: 'Vou enviar a mensagem abaixo.' },
+      { role: 'user' as const, content: 'manda pra ele: “Pronto”' },
+    ];
+    const inferred = await prepareOperation(a, { kind: 'send', who: 'ele', text: 'Pronto' }, turns);
+    expect(inferred.actions[0]).toMatchObject({ kind: 'send', contactId: contact.id });
+    expect('operator' in inferred && inferred.operator?.auto).toBe(false);
+  });
+
   it('blocks a stale automatic permission and never re-sends a claimed card after an uncertain result', async () => {
     const a = actor({ auto_send: true });
     const r = await prepareOperation(a, { kind: 'send', who: 'Ana', text: 'Pronto' }, []);

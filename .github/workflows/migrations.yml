@@ -70,6 +70,9 @@ jobs:
       - name: Verify the resulting schema
         run: supabase db query --local --file supabase/ci/verify-schema.sql
 
+      - name: Test database behavior and tenant isolation
+        run: supabase test db --local supabase/tests
+
       - name: Check grants on a project without default privileges
         run: |
           db=$(docker ps --filter name=supabase_db_ --format '{{.Names}}' | head -n 1)

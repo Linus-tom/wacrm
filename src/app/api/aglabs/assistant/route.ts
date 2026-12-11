@@ -24,6 +24,7 @@ import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit
 import { CRM_GUIDE } from '@/aglabs/assistant/guide'
 import { PROTOCOL_PROMPT, parseAnswer, type ChatTurn } from '@/aglabs/assistant/protocol'
 import { parseOperation } from '@/aglabs/assistant/operator-intent'
+import { answerModuleQuestion } from '@/aglabs/modules/tom'
 import { prepareOperation } from '@/aglabs/assistant/operator-server'
 import { normalizeLook } from '@/aglabs/assistant/look'
 import { insightTargets, insightsForPrompt, type InsightTargets } from '@/aglabs/sales/insights'
@@ -169,7 +170,8 @@ async function callModel(
 
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId, role } = await requireRole('viewer')
+    const account = await requireRole('viewer')
+    const { supabase, accountId, userId, role } = account
 
     const userLimit = checkRateLimit(`aglabs-assistant:${userId}`, RATE_LIMITS.aiDraft)
     if (!userLimit.success) return rateLimitResponse(userLimit)
@@ -179,6 +181,11 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null)
     const turns = parseTurns(body)
     if (!turns) return NextResponse.json({ error: 'invalid_messages' }, { status: 400 })
+
+    // Modules (Agenda, Pedidos) answer their explicit questions from the CRM.
+    const moduleReply = await answerModuleQuestion(account, turns[turns.length - 1].content, parseFocus(body))
+    if (moduleReply !== null)
+      return NextResponse.json(moduleReply, { headers: { 'Cache-Control': 'private, no-store' } })
 
     const operation = parseOperation(turns[turns.length - 1].content)
     if (operation) {

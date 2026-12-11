@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/use-auth";
-import { fetchAiAccountStatus } from "@/lib/ai/account-status-cache";
+// AG LABS: also counts the managed agent (src/aglabs/attendant/reply-status.ts).
+import { fetchAutoReplyStatus as fetchAiAccountStatus } from "@/aglabs/attendant/reply-status";
 
 interface AiThreadBannerProps {
   conversationId: string;
