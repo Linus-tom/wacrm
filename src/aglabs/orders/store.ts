@@ -92,3 +92,33 @@ export async function listOrderHandoffs(account: AccountContext) {
   }
   return { ok: true as const, rows: (data ?? []).slice(0, HANDOFF_LIMIT), more: (data?.length ?? 0) > HANDOFF_LIMIT };
 }
+
+/** Orders placed in [start, end) for Tom's counts: status, mode and amount only. */
+export async function ordersPlacedBetween(account: AccountContext, start: string, end: string, limit = 1000) {
+  const { data, error } = await account.supabase.from("aglabs_order_snapshots")
+    .select("status,fulfillment,amount_cents,currency")
+    .eq("account_id", account.accountId).gte("placed_at", start).lt("placed_at", end)
+    .limit(limit + 1).abortSignal(AbortSignal.timeout(4_000))
+    .overrideTypes<Pick<OrderSnapshot, "status" | "fulfillment" | "amount_cents" | "currency">[], { merge: false }>();
+  if (error) {
+    console.error("[orders] count read failed:", error.code);
+    return { ok: false as const };
+  }
+  return { ok: true as const, rows: (data ?? []).slice(0, limit), more: (data?.length ?? 0) > limit };
+}
+
+/** Latest orders whose customer name contains `name` (the person typed it). */
+export async function ordersOfCustomer(account: AccountContext, name: string, limit = 3) {
+  const pattern = `%${name.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const { data, error } = await account.supabase.from("aglabs_order_snapshots")
+    .select("reference,status,customer_name,fulfillment,placed_at")
+    .eq("account_id", account.accountId).ilike("customer_name", pattern)
+    .order("placed_at", { ascending: false }).limit(limit + 1).abortSignal(AbortSignal.timeout(4_000))
+    .overrideTypes<Pick<OrderSnapshot, "reference" | "status" | "customer_name" | "fulfillment" | "placed_at">[], { merge: false }>();
+  if (error) {
+    console.error("[orders] customer read failed:", error.code);
+    return { ok: false as const };
+  }
+  return { ok: true as const, rows: (data ?? []).slice(0, limit), more: (data?.length ?? 0) > limit };
+}
+
