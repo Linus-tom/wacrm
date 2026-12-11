@@ -6,11 +6,13 @@
 // The ideas follow the company: with a managed agent (Bia, Jasmim…) the
 // welcome menu is left out, because a flow that answers messages makes any
 // AI stand down (auto-reply.ts), and a company with the Agenda gets its day
-// first, answered by the CRM itself (agenda/tom.ts).
+// first and one with Pedidos its orders, both answered by the CRM itself
+// (agenda/tom.ts, orders/tom.ts).
 import {
   BarChart3,
   CalendarDays,
   MessageSquareReply,
+  ShoppingBag,
   Users,
   Workflow,
   type LucideIcon,
@@ -31,6 +33,13 @@ const AGENDA_TODAY: TomIdea = {
   detail: "Quem está marcado e em que horário",
   prompt: "Agenda de hoje",
   icon: CalendarDays,
+};
+
+const ORDERS_TODAY: TomIdea = {
+  title: "Pedidos de hoje",
+  detail: "Quantos entraram, entregas e retiradas",
+  prompt: "Quantos pedidos tivemos hoje?",
+  icon: ShoppingBag,
 };
 
 const WELCOME_MENU: TomIdea = {
@@ -74,6 +83,7 @@ export function tomIdeasFor({
 }): TomIdea[] {
   return [
     modules.includes("agenda") && AGENDA_TODAY,
+    modules.includes("orders") && ORDERS_TODAY,
     !managedAgent && WELCOME_MENU,
     FOLLOW_UPS,
     QUICK_REPLIES,

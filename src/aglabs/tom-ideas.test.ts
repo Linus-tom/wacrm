@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAgendaQuestion } from "@/aglabs/agenda/tom";
+import { parseOrderQuestion } from "@/aglabs/orders/tom";
 import { TOM_IDEAS, tomIdeasFor } from "./tom-ideas";
 
 const titles = (ideas: { title: string }[]) => ideas.map((i) => i.title);
@@ -23,5 +24,11 @@ describe("tomIdeasFor", () => {
   it("asks the Agenda in words the CRM answers by itself", () => {
     const agenda = tomIdeasFor({ managedAgent: false, modules: ["agenda"] })[0];
     expect(parseAgendaQuestion(agenda.prompt, "2026-12-11")).not.toBeNull();
+  });
+
+  it("asks about orders in words the CRM answers by itself", () => {
+    const ideas = tomIdeasFor({ managedAgent: true, modules: ["orders"] });
+    expect(ideas[0].title).toBe("Pedidos de hoje");
+    expect(parseOrderQuestion(ideas[0].prompt)).not.toBeNull();
   });
 });
