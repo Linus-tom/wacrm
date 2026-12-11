@@ -95,16 +95,19 @@ export async function listOrderHandoffs(account: AccountContext) {
 
 /** Orders placed in [start, end) for Tom's counts: status, mode and amount only. */
 export async function ordersPlacedBetween(account: AccountContext, start: string, end: string, limit = 1000) {
-  const { data, error } = await account.supabase.from("aglabs_order_snapshots")
-    .select("status,fulfillment,amount_cents,currency")
+  const { data, error, count } = await account.supabase.from("aglabs_order_snapshots")
+    .select("status,fulfillment,amount_cents,currency", { count: "exact" })
     .eq("account_id", account.accountId).gte("placed_at", start).lt("placed_at", end)
     .limit(limit + 1).abortSignal(AbortSignal.timeout(4_000))
     .overrideTypes<Pick<OrderSnapshot, "status" | "fulfillment" | "amount_cents" | "currency">[], { merge: false }>();
-  if (error) {
-    console.error("[orders] count read failed:", error.code);
+  if (error || count === null) {
+    console.error("[orders] count read failed:", error?.code ?? "missing_count");
     return { ok: false as const };
   }
-  return { ok: true as const, rows: (data ?? []).slice(0, limit), more: (data?.length ?? 0) > limit };
+  const rows = (data ?? []).slice(0, limit);
+  // PostgREST may cap responses below limit + 1 (often at 1,000 rows).
+  // Use the database count, otherwise a capped sample looks complete.
+  return { ok: true as const, rows, more: count > rows.length };
 }
 
 /** Latest orders whose customer name contains `name` (the person typed it). */

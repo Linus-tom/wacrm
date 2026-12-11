@@ -114,6 +114,13 @@ fictícios e o teste desfaz a transação no final.
   `GET /api/aglabs/agenda/google/cron` com `x-cron-secret` a cada minuto.
   Enquanto o app OAuth estiver em modo Teste no Google, só contas cadastradas como
   testadoras conectam e o acesso expira a cada 7 dias (o painel pede reconexão).
+- **Revogação e reconexão:** a sincronização também exige a concessão de Agenda
+  da empresa. Uma renovação atrasada não pode substituir nem desconectar uma
+  conta Google conectada depois; falha ao guardar o acesso interrompe aquele
+  ciclo. A antecedência filtra a grade original do expediente, sem deslocá-la.
+  A migração `9037` confere a conexão e a concessão na mesma transação de cada
+  gravação da sincronização. Respostas da agenda substituída não importam eventos,
+  confirmam envios nem limpam o espelho da conexão nova. A RPC é só do servidor.
 
 ### Teste de integração da sincronização
 

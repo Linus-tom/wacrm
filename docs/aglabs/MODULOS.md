@@ -1,13 +1,19 @@
 # Módulos por empresa
 
 Agenda, Pedidos e os próximos módulos seguem um único padrão. Um módulo
-**ligado** numa empresa aparece em três lugares, sem configuração extra:
+**ligado** numa empresa aparece no menu e nas consultas do Tom. As ferramentas
+do atendente são expostas conforme a integração de cada módulo:
 
 | Onde | O que o módulo entrega |
 |---|---|
 | **Menu do CRM** (modo Assistente) | A aba do módulo (Agenda, Pedidos), a partir do papel **Agente**. |
-| **Atendente da AG LABS** (Bia, Jasmim…) | As ferramentas do módulo no servidor MCP do CRM (`/api/aglabs/mcp`). |
+| **Atendente da AG LABS** (Bia, Jasmim…) | As ferramentas já implementadas do módulo no servidor MCP do CRM (`/api/aglabs/mcp`). |
 | **Tom** | Consultas diretas sobre o módulo ("agenda de hoje", "pedidos em produção"), respondidas pelo CRM, sem enviar os dados ao provedor de IA. |
+
+Hoje o MCP oferece as ferramentas da Agenda. Pedidos entrega o painel e as
+consultas do Tom; seu conector e as ferramentas do atendente ainda não fazem
+parte desta versão. No painel do atendente, **Módulos da empresa** abre as
+telas contratadas, sem afirmar que o agente já opera todas elas.
 
 ## O que liga um módulo
 

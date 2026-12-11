@@ -85,6 +85,9 @@ export function ManagedAgent({
               setBusy={setBusy}
               handoffLabel="a equipe"
               autoReply={answering}
+              actionHint={attendant.modules.includes("agenda")
+                ? "Os agendamentos feitos neste teste são salvos na Agenda."
+                : undefined}
               suggestions={
                 attendant.modules.includes("agenda")
                   ? ["Quero marcar uma consulta", "Quanto custa?", "Quero falar com uma pessoa"]
@@ -135,7 +138,7 @@ function ManagedAgentSettings({ attendant, onClose }: { attendant: AttendantSumm
           </div>
 
           {modules.length > 0 && (
-            <Group title="Faz">
+            <Group title="Módulos da empresa">
               {modules.map((m) => {
                 const item = MODULE_NAV[m]!;
                 return <Row key={m} icon={item.icon} label={item.label} onClick={() => router.push(item.href)} />;

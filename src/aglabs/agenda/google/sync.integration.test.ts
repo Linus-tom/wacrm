@@ -4,10 +4,11 @@
 // all migrations applied and one active professional without bookings.
 import { randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { decrypt, encrypt } from '@/lib/whatsapp/encryption';
 import { GoogleApiError, type CalendarApi, type GoogleEvent } from './api';
 import { CRM_PROPERTY, eventIdFor } from './mapping';
-import { pullChanges, pushPending, type Connection } from './sync';
+import { accessToken, pullChanges, pushPending, type Connection } from './sync';
 
 const url = process.env.AGENDA_IT_SUPABASE_URL;
 const key = process.env.AGENDA_IT_SERVICE_KEY;
@@ -238,5 +239,60 @@ describe.skipIf(!url || !key || !process.env.AGENDA_IT_PROFESSIONAL_ID)('Agenda 
       conflict: true,
       cancelled_at: null,
     });
+  });
+
+  it('discards events from a calendar replaced while its response was pending', async () => {
+    let release!: (page: { items: GoogleEvent[]; nextSyncToken: string }) => void;
+    let started!: () => void;
+    const called = new Promise<void>((resolve) => { started = resolve; });
+    const response = new Promise<{ items: GoogleEvent[]; nextSyncToken: string }>((resolve) => { release = resolve; });
+    const pending = pullChanges(db, { ...conn }, { ...google.api, listEvents: async () => { started(); return response; } });
+    await called;
+    try {
+      const changed = await db.from('aglabs_agenda_google_connections')
+        .update({ calendar_id: 'replacement', refresh_token: 'replacement-refresh', sync_token: null })
+        .eq('account_id', accountId).eq('professional_id', professionalId);
+      if (changed.error) throw changed.error;
+      release({ items: [{ id: 'stale-old-calendar-event', summary: 'Must not import',
+        start: { dateTime: '2026-12-15T13:00:00Z' }, end: { dateTime: '2026-12-15T14:00:00Z' } }],
+        nextSyncToken: 'old-calendar-token' });
+      const outcome = await Promise.allSettled([pending]);
+      expect((await rows()).filter((r) => r.google_event_id === 'stale-old-calendar-event')).toHaveLength(0);
+      expect(outcome[0].status).toBe('rejected');
+    } finally {
+      await db.from('aglabs_agenda_google_connections').update({
+        calendar_id: conn.calendar_id, refresh_token: conn.refresh_token, sync_token: conn.sync_token,
+      }).eq('account_id', accountId).eq('professional_id', professionalId);
+    }
+  });
+
+  it('does not replace a new connection with a late token refresh (real database)', async () => {
+    vi.stubEnv('GOOGLE_CALENDAR_CLIENT_ID', 'fixture-client');
+    vi.stubEnv('GOOGLE_CALENDAR_CLIENT_SECRET', 'fixture-client-secret');
+    const old = { ...conn, refresh_token: encrypt('old-refresh'), access_token: null, access_token_expires_at: null };
+    const initial = await db.from('aglabs_agenda_google_connections').update(old)
+      .eq('account_id', accountId).eq('professional_id', professionalId);
+    if (initial.error) throw initial.error;
+    let release!: (response: Response) => void;
+    let started!: () => void;
+    const called = new Promise<void>((resolve) => { started = resolve; });
+    const response = new Promise<Response>((resolve) => { release = resolve; });
+    const pending = accessToken(db, old, async () => { started(); return response; });
+    try {
+      await called;
+      const replacement = await db.from('aglabs_agenda_google_connections')
+        .update({ refresh_token: encrypt('new-refresh'), access_token: encrypt('new-access') })
+        .eq('account_id', accountId).eq('professional_id', professionalId);
+      if (replacement.error) throw replacement.error;
+      release(Response.json({ access_token: 'late-access', refresh_token: 'late-refresh', expires_in: 3600 }));
+      await expect(pending).rejects.toThrow('connection changed');
+      const current = await db.from('aglabs_agenda_google_connections').select('refresh_token,access_token')
+        .eq('account_id', accountId).eq('professional_id', professionalId).single();
+      if (current.error) throw current.error;
+      expect(decrypt(current.data.refresh_token)).toBe('new-refresh');
+      expect(decrypt(current.data.access_token)).toBe('new-access');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

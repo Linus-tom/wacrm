@@ -137,9 +137,10 @@ async function freeSlots(ctx: Ctx, prof: Professional, firstDay: number, days: n
     start: localInstant(civilKey(firstDay), '00:00', tz),
     end: localInstant(civilKey(addDays(firstDay, span)), '00:00', tz),
   };
-  const opening = openingWindows(prof.policy, firstDay, span)
-    .map((w) => ({ start: Math.max(w.start, earliest), end: w.end }))
-    .filter((w) => w.start < w.end);
+  // Keep the original window as the grid anchor. Trimming its start to the
+  // notice deadline would offer e.g. 09:37:42 rather than the 10:00 slot,
+  // which cannot be booked back through the minute-precision tool.
+  const opening = openingWindows(prof.policy, firstDay, span);
   if (!opening.length) return [];
   return availableSlots({
     horizon,

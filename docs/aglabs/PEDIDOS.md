@@ -6,6 +6,10 @@ Fila de pedidos, filtro por etapa, histórico de hoje, detalhe e navegação ped
 
 O módulo não edita a fonte de pedidos, não assume nem retoma a IA, não envia mensagens e não cadastra números de WhatsApp. O Tom consulta a mesma projeção, sem enviar pedidos ao provedor de IA e sem criar ações. Exemplos: `/pedidos`, `Quais pedidos estão em produção?`, `/pedido ABC-123`, `Histórico de pedidos de hoje` e `Pedidos desta conversa`. Esta última exige uma conversa aberta no CRM.
 
+As consultas de contagem do Tom verificam o total de registros no banco. Se a
+resposta estiver limitada, o Tom informa que a consulta está incompleta e não
+apresenta a soma da amostra como total do período.
+
 ## Habilitar e desabilitar
 
 - `TOMCRM_ORDERS_ENABLED=1` é um interruptor de servidor, lido no runtime, desligado por padrão. Não é `NEXT_PUBLIC_` e não provisiona ninguém. Propague à configuração do processo web e reinicie o processo ao mudar a variável.

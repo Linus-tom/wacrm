@@ -90,6 +90,7 @@ async function tokenRequest(body: Record<string, string>, f: Fetch): Promise<Tok
       ...body,
     }),
     cache: 'no-store',
+    signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) throw await failure(response);
   const data = (await response.json()) as {
@@ -127,6 +128,7 @@ export async function revokeToken(token: string, f: Fetch = fetch) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
     // Ignore: revocation can also be done from the Google account page.

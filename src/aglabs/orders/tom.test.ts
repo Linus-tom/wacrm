@@ -58,6 +58,19 @@ describe("Tom reads Pedidos", () => {
 });
 
 describe("Tom counts and finds Pedidos", () => {
+  it("não apresenta o subtotal de uma consulta limitada como total do período", async () => {
+    vi.mocked(ordersPlacedBetween).mockResolvedValue({
+      ok: true, more: true,
+      rows: Array.from({ length: 1000 }, () => ({
+        status: "cancelado", fulfillment: "delivery", amount_cents: 9900, currency: "BRL",
+      })),
+    } as Awaited<ReturnType<typeof ordersPlacedBetween>>);
+    const text = await answerOrderQuestion(ctx, { kind: "count", period: "today" }, null);
+    expect(text).toContain("mais de 1.000 pedidos hoje, incluindo cancelados");
+    expect(text).toContain("Não consegui calcular o total completo");
+    expect(text).not.toContain("Mais de 0");
+    expect(text).not.toContain("Total:");
+  });
   it.each([
     ["Quantos pedidos tivemos hoje?", { kind: "count", period: "today" }],
     ["quantos pedidos", { kind: "count", period: "today" }],

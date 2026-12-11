@@ -74,6 +74,11 @@ async function answerCount(account: AccountContext, period: CountPeriod) {
   const range = periodRange(period);
   const result = await ordersPlacedBetween(account, range.start, range.end);
   if (!result.ok) return "Não consegui consultar os pedidos agora. Tente novamente.";
+  if (result.more) {
+    // The bounded sample includes cancelled orders. Neither its subtotal nor
+    // its count of valid orders is a total (not even a strict lower bound).
+    return `Há mais de ${result.rows.length.toLocaleString("pt-BR")} pedidos ${range.label}, incluindo cancelados. Não consegui calcular o total completo. Consulte a lista em Pedidos.`;
+  }
   const valid = result.rows.filter((r) => r.status !== "cancelado");
   const cancelled = result.rows.length - valid.length;
   if (!result.rows.length) return `Nenhum pedido ${range.label}.`;
@@ -85,7 +90,7 @@ async function answerCount(account: AccountContext, period: CountPeriod) {
     ? money(valid.reduce((sum, r) => sum + (r.amount_cents ?? 0), 0), [...currencies][0])
     : null;
   const parts = [
-    `${result.more ? "Mais de " : ""}${valid.length} ${valid.length === 1 ? "pedido" : "pedidos"} ${range.label}${modes.length ? ` (${modes.join(", ")})` : ""}.`,
+    `${valid.length} ${valid.length === 1 ? "pedido" : "pedidos"} ${range.label}${modes.length ? ` (${modes.join(", ")})` : ""}.`,
     total ? `Total: ${total}.` : "",
     cancelled ? `${cancelled} ${cancelled === 1 ? "cancelado" : "cancelados"} fora da conta.` : "",
   ];

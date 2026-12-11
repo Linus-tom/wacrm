@@ -60,6 +60,8 @@ async function pending(accountId: string, professionalId: string) {
       .eq('professional_id', professionalId)
       .eq('sync_state', state);
   const [p, e] = await Promise.all([count('pending'), count('error')]);
+  if (p.error) throw p.error;
+  if (e.error) throw e.error;
   return { pending: p.count ?? 0, failed: e.count ?? 0 };
 }
 
