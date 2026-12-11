@@ -3,11 +3,17 @@
 import { NextResponse } from 'next/server'
 import { ForbiddenError, UnauthorizedError, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { loadInsights } from '@/aglabs/sales/load'
+import { agendaLeftToday } from '@/aglabs/agenda/tom'
 
 export async function GET() {
   try {
-    const { supabase, accountId } = await requireRole('viewer')
-    const insights = await loadInsights(supabase, accountId)
+    const account = await requireRole('viewer')
+    const [insights, agendaToday] = await Promise.all([
+      loadInsights(account.supabase, account.accountId),
+      // AG LABS: with the Agenda, Tom's line also says what is left today.
+      agendaLeftToday(account).catch(() => null),
+    ])
+    if (agendaToday !== null) insights.agendaToday = agendaToday
     return NextResponse.json(insights, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (err) {
     if (err instanceof UnauthorizedError || err instanceof ForbiddenError) return toErrorResponse(err)

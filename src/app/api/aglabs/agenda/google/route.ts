@@ -7,6 +7,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import {
   activeProfessional,
+  firstActiveProfessional,
   boundedJson,
   hidden,
   json,
@@ -71,7 +72,10 @@ export async function GET(req: Request) {
     if (!ctx) return hidden();
     const { accountId, role } = ctx;
     const url = new URL(req.url);
-    const professional = await activeProfessional(accountId, url.searchParams.get('professional'));
+    const asked = url.searchParams.get('professional');
+    // Without ?professional=, the one the Agenda opens with (Início's tip).
+    const professional =
+      asked === null ? await firstActiveProfessional(accountId) : await activeProfessional(accountId, asked);
     if (!professional) return hidden();
     const c = await load(accountId, professional.id);
     const body: Record<string, unknown> = {

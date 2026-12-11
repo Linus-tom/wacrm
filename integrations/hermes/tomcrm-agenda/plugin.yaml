@@ -1,7 +1,7 @@
 name: tomcrm-agenda
 label: Tom CRM — Agenda
 kind: standalone
-version: 1.0.0
+version: 1.1.0
 manifest_version: 2
 requires_hermes: ">=0.23.6"
 description: Agenda do Tom CRM para o atendente (horários livres, marcar, remarcar, desmarcar). AG LABS.

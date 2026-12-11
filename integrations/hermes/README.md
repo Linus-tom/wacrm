@@ -13,6 +13,14 @@ ficam no CRM; o agente nunca recebe chave do Google nem acesso ao banco.
   serve; o teste `src/aglabs/attendant/hermes-plugin.test.ts` falha quando
   divergem.
 
+- Falhas de rede não viram "Agenda indisponível" de primeira: a chamada é
+  repetida até 3 vezes quando o pedido nem saiu da máquina (DNS, conexão
+  recusada) e, nas ferramentas só de leitura, também em timeout e erro 5xx.
+  Marcar, remarcar e desmarcar não repetem depois que o pedido pode ter chegado
+  ao CRM, para não duplicar. Cada falha fica no log do perfil
+  (`tomcrm_agenda ... attempt n/3 failed`).
+- Testes do plugin: `python3 -m unittest discover -s integrations/hermes/tomcrm-agenda`.
+
 Instalação: copiar a pasta para `profiles/<perfil>/plugins/` e reiniciar o
 gateway do perfil. Um módulo novo (ex.: Pedidos) entra aqui com as
 ferramentas dele e o mesmo processo (docs/aglabs/MODULOS.md).
