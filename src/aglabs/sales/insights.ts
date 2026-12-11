@@ -121,6 +121,8 @@ export interface Insights {
   /** Filled by loadInsights: the most recently touched open deals and the pipelines' stages. */
   openDeals?: OpenDeal[];
   pipelines?: PipelineStages[];
+  /** With the Agenda: appointments left today (the sales route fills it). */
+  agendaToday?: number;
 }
 
 /** Open deals listed to Tom for stage moves. */

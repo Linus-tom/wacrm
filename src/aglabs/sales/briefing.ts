@@ -56,6 +56,7 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 
 /** Where each part of the line on Início leads: the screen that acts on it. */
 export const SPEECH_HREF = {
+  agenda: "/agenda",
   waiting: "/inbox?filter=waiting",
   stalled: "/pipelines",
   briefing: "/assistente?hoje=1",
@@ -70,6 +71,10 @@ export interface SpeechPart {
 export function speechParts(i: Insights): SpeechPart[] {
   const hot = i.leads.filter((l) => l.heat === "quente").length;
   const parts: (SpeechPart | false)[] = [
+    (i.agendaToday ?? 0) > 0 && {
+      text: plural(i.agendaToday!, "atendimento na agenda", "atendimentos na agenda"),
+      href: SPEECH_HREF.agenda,
+    },
     i.awaitingReply > 0 && {
       text: plural(i.awaitingReply, "conversa esperando resposta", "conversas esperando resposta"),
       href: SPEECH_HREF.waiting,

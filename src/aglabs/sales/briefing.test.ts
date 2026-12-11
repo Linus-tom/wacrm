@@ -70,6 +70,16 @@ describe("speechParts", () => {
     ]);
     expect(SPEECH_HREF.waiting).toBe("/inbox?filter=waiting");
   });
+
+  it("starts with what is left on the Agenda today", () => {
+    expect(speechText({ ...empty, agendaToday: 3, awaitingReply: 1 })).toBe(
+      "Hoje tem 3 atendimentos na agenda e 1 conversa esperando resposta."
+    );
+    expect(speechParts({ ...empty, agendaToday: 1 })).toEqual([
+      { text: "1 atendimento na agenda", href: SPEECH_HREF.agenda },
+    ]);
+    expect(speechParts({ ...empty, agendaToday: 0 })).toEqual([]);
+  });
 });
 
 describe("briefingItems", () => {

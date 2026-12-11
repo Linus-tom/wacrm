@@ -10,6 +10,10 @@ const routes = [
   '/api/automations/cron',
   '/api/flows/cron',
   '/api/aglabs/broadcast-queue',
+  // AG LABS: handoff reminders and auto-resume (Transferências).
+  '/api/aglabs/attendant/cron',
+  // AG LABS: Google Agenda sync (each route returns early when off).
+  '/api/aglabs/agenda/google/cron',
 ];
 
 // One loop; no concurrent calls to the same route from this worker.

@@ -219,6 +219,27 @@ async function reservations(ctx: AgendaContext, account: AccountContext, from: n
   return result.error ? null : (result.data as unknown as Row[]);
 }
 
+/**
+ * How many appointments are left today (from now to midnight, in the
+ * Agenda's time zone), for Tom's line on Início. Null when the company has
+ * no Agenda or it cannot be read: the line then just leaves it out.
+ */
+export async function agendaLeftToday(account: AccountContext, now = Date.now()): Promise<number | null> {
+  const ctx = await agendaContext(account);
+  if (typeof ctx === 'string') return null;
+  const today = dateInZone(now, ctx.zone);
+  const { count, error } = await ctx.db
+    .from('aglabs_agenda_reservations')
+    .select('id', { count: 'exact', head: true })
+    .eq('account_id', account.accountId)
+    .in('professional_id', ctx.pros.map((p) => p.id))
+    .eq('kind', 'booking')
+    .is('cancelled_at', null)
+    .gt('starts_at', new Date(now).toISOString())
+    .lt('starts_at', new Date(dayBoundary(addDays(civilDate(today)!, 1), ctx.zone)).toISOString());
+  return error ? null : count ?? 0;
+}
+
 /** Text answer for Tom. Agent role and the module grant are required. */
 export async function answerAgendaQuestion(
   account: AccountContext,
