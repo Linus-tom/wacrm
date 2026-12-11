@@ -55,6 +55,7 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { notifyTyping } from "@/aglabs/inbox/typing"; // AG LABS
 import { AssistantComposerAction } from "@/aglabs/components/assistant-composer-action"; // AG LABS
 import { useUiMode } from "@/aglabs/ui-mode"; // AG LABS
 
@@ -272,8 +273,9 @@ export function MessageComposer({
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       setText(e.target.value);
       adjustHeight();
+      notifyTyping(conversationId, e.target.value); // AG LABS: "digitando…" for the customer
     },
-    [adjustHeight]
+    [adjustHeight, conversationId]
   );
 
   // Ask the AI assistant for a suggested reply and drop it into the

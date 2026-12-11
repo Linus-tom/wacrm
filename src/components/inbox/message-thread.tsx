@@ -55,7 +55,8 @@ import {
 } from "./message-composer";
 import { deleteAccountMedia } from "@/lib/storage/upload-media";
 import { TemplatePicker } from "./template-picker";
-import { AiThreadBanner } from "./ai-thread-banner";
+// AG LABS: the AI control lives in the header (src/aglabs/attendant/ai-reply-toggle.tsx).
+import { AiReplyToggle } from "@/aglabs/attendant/ai-reply-toggle";
 import { buildReplyPreview } from "./reply-quote";
 import {
   renderTemplateBody,
@@ -1119,6 +1120,20 @@ export function MessageThread({
             </button>
           )}
 
+          {/* AG LABS: take over / resume the AI here (was a strip above the composer). */}
+          <AiReplyToggle
+            conversationId={conversation.id}
+            disabled={conversation.ai_autoreply_disabled ?? false}
+            handoffSummary={conversation.ai_handoff_summary}
+            assignedAgentId={assignedAgentId}
+            currentUserId={user?.id}
+            onChange={(patch) => {
+              if ("assigned_agent_id" in patch) {
+                onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
+              }
+            }}
+          />
+
           {/* Status dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger className={cn(
@@ -1298,22 +1313,6 @@ export function MessageThread({
           </div>
         )}
       </div>
-
-      {/* AI auto-reply banner — take over an active bot, or resume it
-          after a handoff. Renders nothing unless the account has
-          auto-reply configured. */}
-      <AiThreadBanner
-        conversationId={conversation.id}
-        disabled={conversation.ai_autoreply_disabled ?? false}
-        handoffSummary={conversation.ai_handoff_summary}
-        assignedAgentId={assignedAgentId}
-        currentUserId={user?.id}
-        onChange={(patch) => {
-          if ("assigned_agent_id" in patch) {
-            onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
-          }
-        }}
-      />
 
       {/* Composer */}
       <MessageComposer

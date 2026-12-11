@@ -18,7 +18,7 @@ vi.mock('@/lib/flows/admin-client', () => ({
   }),
 }));
 
-import { answerAgendaQuestion, parseAgendaQuestion } from './tom';
+import { answerAgendaQuestion, parseAgendaQuestion, parseRescheduleRequest } from './tom';
 
 const account = { accountId: 'acc-1', role: 'agent' } as AccountContext;
 const policy = { timeZone: 'America/Sao_Paulo', durationMinutes: 50, stepMinutes: 10, shifts: [] };
@@ -90,4 +90,39 @@ describe('answerAgendaQuestion', () => {
       'Próximos agendamentos:\nsex, 11/12:\n- 09:00–09:50 A\nseg, 14/12:\n- 09:00–09:50 B'
     );
   });
+});
+
+describe('parseAgendaQuestion (perguntas abertas)', () => {
+  it.each([
+    ['quantos atendimentos tenho amanhã?', { kind: 'day', offset: 1, count: true }],
+    ['Quantos clientes temos amanhã à tarde?', { kind: 'day', offset: 1, period: 'tarde', count: true }],
+    ['quem tenho sexta?', { kind: 'weekday', weekday: 5 }],
+    ['tenho algum atendimento hoje de manhã?', { kind: 'day', offset: 0, period: 'manha' }],
+    ['agenda da semana', { kind: 'week', offset: 0 }],
+    ['agenda da semana que vem', { kind: 'week', offset: 1 }],
+    ['quantas consultas tenho na quinta-feira', { kind: 'weekday', weekday: 4, count: true }],
+    ['qual o próximo atendimento?', { kind: 'next' }],
+  ])('%s', (text, expected) => {
+    expect(parseAgendaQuestion(text, '2026-12-10')).toEqual(expected);
+  });
+
+  it.each(['quantos pedidos tivemos hoje', 'tenho que ligar amanhã', 'quem é a Aline?'])('ignora %s', (text) =>
+    expect(parseAgendaQuestion(text, '2026-12-10')).toBeNull()
+  );
+});
+
+describe('parseRescheduleRequest', () => {
+  it.each([
+    ['amanhã à tarde não vou poder, vamos tentar remarcar com os clientes', { when: { kind: 'day', offset: 1 }, period: 'tarde' }],
+    ['Tive um imprevisto hoje', { when: { kind: 'day', offset: 0 } }],
+    ['preciso remarcar os atendimentos de sexta de manhã', { when: { kind: 'weekday', weekday: 5 }, period: 'manha' }],
+    ['a tarde de amanhã não vou conseguir atender', { when: { kind: 'day', offset: 1 }, period: 'tarde' }],
+    ['remarque os clientes do dia 15/12', { when: { kind: 'date', day: '2026-12-15' } }],
+  ])('%s', (text, expected) => {
+    expect(parseRescheduleRequest(text, '2026-12-10')).toEqual(expected);
+  });
+
+  it.each(['agenda de amanhã', 'remarque', 'não vou poder ir à reunião'])('ignora %s', (text) =>
+    expect(parseRescheduleRequest(text, '2026-12-10')).toBeNull()
+  );
 });

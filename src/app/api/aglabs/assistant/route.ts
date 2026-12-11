@@ -185,7 +185,7 @@ export async function POST(request: Request) {
     // Modules (Agenda, Pedidos) answer their explicit questions from the CRM.
     const moduleReply = await answerModuleQuestion(account, turns[turns.length - 1].content, parseFocus(body))
     if (moduleReply !== null)
-      return NextResponse.json({ reply: moduleReply, actions: [] }, { headers: { 'Cache-Control': 'private, no-store' } })
+      return NextResponse.json(moduleReply, { headers: { 'Cache-Control': 'private, no-store' } })
 
     const operation = parseOperation(turns[turns.length - 1].content)
     if (operation) {

@@ -9,6 +9,8 @@ import { runAgentTools } from '@/aglabs/agent/run-tools' // AG LABS
 import { isAttendantActive, loadAttendant } from '@/aglabs/attendant/config' // AG LABS
 import { attendantSystemPrompt, finishAttendantHandoff } from '@/aglabs/attendant/turn' // AG LABS
 import { safeAttendantReply } from '@/aglabs/attendant/guard' // AG LABS
+import { autoResumeIfIdle } from '@/aglabs/attendant/auto-resume' // AG LABS
+import { withCompanyName } from '@/aglabs/ai/company' // AG LABS
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -95,6 +97,16 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
+    // AG LABS: a handoff the team left idle comes back to the managed agent.
+    if (
+      attendant &&
+      conv.ai_autoreply_disabled &&
+      (await autoResumeIfIdle(db, { accountId, conversationId, autoResumeMinutes: attendant.autoResumeMinutes }))
+    ) {
+      conv.assigned_agent_id = null
+      conv.ai_autoreply_disabled = false
+      conv.ai_reply_count = 0
+    }
     if (conv.assigned_agent_id) return // a human owns this thread
     if (conv.ai_autoreply_disabled) return // handed off / turned off here
     // Cheap early-out; the authoritative cap check is the atomic claim
@@ -143,7 +155,7 @@ export async function dispatchInboundToAiReply(
     const systemPrompt = attendant
       ? await attendantSystemPrompt(db, attendant, conversationId, contactId)
       : buildSystemPrompt({
-          userPrompt: config.systemPrompt,
+          userPrompt: await withCompanyName(db, accountId, config.systemPrompt), // AG LABS
           mode: 'auto_reply',
           knowledge: await retrieveKnowledge(
             db,

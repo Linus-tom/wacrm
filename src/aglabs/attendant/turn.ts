@@ -32,10 +32,66 @@ async function contactOf(db: SupabaseClient, accountId: string, contactId: strin
   return { name: (data?.name as string | null) ?? null, phone: (data?.phone as string | null) ?? null };
 }
 
-async function promptFor(db: SupabaseClient, attendant: Attendant, contactId: string, ref: string, now: Date) {
-  const [timeZone, contact] = await Promise.all([
+async function companyName(db: SupabaseClient, accountId: string) {
+  const { data } = await db.from('accounts').select('name').eq('id', accountId).maybeSingle();
+  return (data?.name as string | null) ?? null;
+}
+
+const TEAM_MESSAGES_MAX = 6;
+
+/** Text a person from the team sent (caption for media, rendered text otherwise). */
+function teamText(m: { content_type: string | null; content_text: string | null; media_caption?: string | null }) {
+  const text = (m.content_text ?? '').trim();
+  if (m.content_type === 'text' || m.content_type === 'template' || m.content_type === 'interactive') return text;
+  const kind: Record<string, string> = { image: 'imagem', video: 'vídeo', document: 'documento', audio: 'áudio' };
+  const label = kind[m.content_type ?? ''];
+  if (!label) return text;
+  return text ? `[${label}] ${text}` : `[${label} enviado]`;
+}
+
+/**
+ * Messages people from the team (not the agent, not automations) sent since
+ * the agent last spoke: after a handoff the agent comes back knowing what was
+ * already said or agreed (Antonio: Jasmim asked everything again).
+ */
+export async function teamMessagesSinceAgent(db: SupabaseClient, conversationId: string): Promise<string[]> {
+  const { data: lastBot } = await db
+    .from('messages')
+    .select('created_at')
+    .eq('conversation_id', conversationId)
+    .eq('sender_type', 'bot')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  let q = db
+    .from('messages')
+    .select('content_type,content_text,created_at')
+    .eq('conversation_id', conversationId)
+    .eq('sender_type', 'agent')
+    .order('created_at', { ascending: false })
+    .limit(TEAM_MESSAGES_MAX);
+  if (lastBot?.created_at) q = q.gt('created_at', lastBot.created_at as string);
+  const { data, error } = await q;
+  if (error) return [];
+  return ((data ?? []) as { content_type: string | null; content_text: string | null }[])
+    .reverse()
+    .map(teamText)
+    .filter(Boolean);
+}
+
+async function promptFor(
+  db: SupabaseClient,
+  attendant: Attendant,
+  contactId: string,
+  ref: string,
+  now: Date,
+  conversationId: string | null
+) {
+  const [timeZone, contact, company, teamMessages] = await Promise.all([
     companyTimeZone(db, attendant.accountId),
     contactOf(db, attendant.accountId, contactId),
+    companyName(db, attendant.accountId),
+    conversationId ? teamMessagesSinceAgent(db, conversationId) : Promise.resolve([]),
   ]);
   return buildAttendantContext({
     now,
@@ -44,6 +100,8 @@ async function promptFor(db: SupabaseClient, attendant: Attendant, contactId: st
     contactPhone: contact.phone,
     ref,
     modules: attendant.modules,
+    companyName: company,
+    teamMessages,
   });
 }
 
@@ -54,7 +112,7 @@ export function attendantSystemPrompt(
   contactId: string,
   now = new Date()
 ) {
-  return promptFor(db, attendant, contactId, conversationRef(attendant.accountId, conversationId), now);
+  return promptFor(db, attendant, contactId, conversationRef(attendant.accountId, conversationId), now, conversationId);
 }
 
 /** Placeholder phone of the dashboard's test customer: never a real WhatsApp number. */
@@ -87,7 +145,7 @@ export async function attendantTestPrompt(
     if (created.error) throw created.error;
     contactId = created.data.id as string;
   }
-  return promptFor(db, attendant, contactId, contactRef(attendant.accountId, contactId), now);
+  return promptFor(db, attendant, contactId, contactRef(attendant.accountId, contactId), now, null);
 }
 
 /** Stop the agent on this conversation and tell the team. Never throws. */
