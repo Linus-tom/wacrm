@@ -1,12 +1,11 @@
 // AG LABS: the company's managed agent as the dashboard sees it. Members
 // read a summary (no endpoint, no key); owners and admins pause or resume
-// it and choose when it takes a forgotten handoff back and when the team is
-// reminded. Everything else is configured by AG LABS.
+// it. Transferências are the company's (aglabs_assistant, 9036); everything
+// else is configured by AG LABS.
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { boundedJson, json } from '@/aglabs/agenda/http';
 import { loadAttendantSummary } from '@/aglabs/attendant/config';
-import { isAutoResumeChoice, isReminderChoice } from '@/aglabs/attendant/labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,26 +21,14 @@ export async function GET() {
 export async function PATCH(req: Request) {
   try {
     const { accountId } = await requireRole('admin');
-    let body: { paused?: unknown; autoResumeMinutes?: unknown; handoffReminderMinutes?: unknown };
+    let body: { paused?: unknown };
     try {
       body = (await boundedJson(req, 1024)) as typeof body;
     } catch {
       return json({ error: 'Pedido inválido.' }, 400);
     }
-    const update: Record<string, unknown> = {};
-    if (body?.paused !== undefined) {
-      if (typeof body.paused !== 'boolean') return json({ error: 'Pedido inválido.' }, 400);
-      update.paused = body.paused;
-    }
-    if (body?.autoResumeMinutes !== undefined) {
-      if (!isAutoResumeChoice(body.autoResumeMinutes)) return json({ error: 'Tempo inválido.' }, 400);
-      update.auto_resume_minutes = body.autoResumeMinutes;
-    }
-    if (body?.handoffReminderMinutes !== undefined) {
-      if (!isReminderChoice(body.handoffReminderMinutes)) return json({ error: 'Tempo inválido.' }, 400);
-      update.handoff_reminder_minutes = body.handoffReminderMinutes;
-    }
-    if (Object.keys(update).length === 0) return json({ error: 'Pedido inválido.' }, 400);
+    if (typeof body?.paused !== 'boolean') return json({ error: 'Pedido inválido.' }, 400);
+    const update = { paused: body.paused };
     const { data, error } = await supabaseAdmin()
       .from('aglabs_attendants')
       .update({ ...update, updated_at: new Date().toISOString() })

@@ -20,10 +20,10 @@ import { isConnected, type AgentState } from "@/aglabs/agent/use-agent";
 import { AgentAvatar } from "./assistant-avatar";
 import { AssistantStudioPanel } from "./assistant-studio";
 import { AiConnect } from "./ai-connect";
-import { HandoffSelect, ReplyLimitSelect } from "./agent-controls";
+import { HandoffSelect, HandoffTimingGroup, ReplyLimitSelect } from "./agent-controls";
 import { BlanksHint, KNOWLEDGE_LEAN } from "./agent-setup";
 import { templateBlanks } from "@/aglabs/agent/prompt-templates";
-import { Group, PanelHeader, Row } from "./settings-rows";
+import { COMPACT_TEXTAREA, Group, PanelHeader, Row } from "./settings-rows";
 
 type View = "main" | "look" | "ia" | "instrucoes" | "conhecimento";
 
@@ -166,6 +166,7 @@ export function AgentSettings({
               />
             </Row>
           </Group>
+          <HandoffTimingGroup agentName={profile.agent.name} />
         </div>
       )}
 
@@ -187,7 +188,7 @@ export function AgentSettings({
               value={promptValue}
               maxLength={8000}
               onChange={(e) => setPrompt(e.target.value)}
-              className="min-h-24 shrink-0 resize-none"
+              className={COMPACT_TEXTAREA}
             />
             {blanks.length > 0 ? (
               <BlanksHint blanks={blanks} />

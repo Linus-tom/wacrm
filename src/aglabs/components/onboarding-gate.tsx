@@ -97,7 +97,7 @@ export function OnboardingProvider({
     loading,
     profileLoading,
   } = useAuth();
-  const { loaded: assistantLoaded, profile } = useAssistant();
+  const { loaded: assistantLoaded, profile, attendant } = useAssistant();
   const [result, setResult] = useState<SetupRead | null>(null);
   const [revision, setRevision] = useState(0);
   const resolved = !loading && (!profileLoading || !!accountProfile);
@@ -207,8 +207,11 @@ export function OnboardingProvider({
         pending,
         snoozed,
         later,
+        // A managed agent (AG LABS) answers instead: nothing to finish.
         agentNeedsInstructions:
-          aiConfig !== null && firstMissing(aiConfig) === 'comportamento',
+          attendant.status === 'none' &&
+          aiConfig !== null &&
+          firstMissing(aiConfig) === 'comportamento',
         progress: { ...progress, done },
       }}
     >

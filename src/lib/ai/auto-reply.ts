@@ -10,6 +10,7 @@ import { isAttendantActive, loadAttendant } from '@/aglabs/attendant/config' // 
 import { attendantSystemPrompt, finishAttendantHandoff } from '@/aglabs/attendant/turn' // AG LABS
 import { safeAttendantReply } from '@/aglabs/attendant/guard' // AG LABS
 import { autoResumeIfIdle } from '@/aglabs/attendant/auto-resume' // AG LABS
+import { loadHandoffSettings } from '@/aglabs/attendant/handoff-settings' // AG LABS
 import { withCompanyName } from '@/aglabs/ai/company' // AG LABS
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -97,11 +98,15 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
-    // AG LABS: a handoff the team left idle comes back to the managed agent.
+    // AG LABS: a handoff the team left idle comes back to the AI (native or
+    // managed), after the company's Transferências time (9036).
     if (
-      attendant &&
       conv.ai_autoreply_disabled &&
-      (await autoResumeIfIdle(db, { accountId, conversationId, autoResumeMinutes: attendant.autoResumeMinutes }))
+      (await autoResumeIfIdle(db, {
+        accountId,
+        conversationId,
+        autoResumeMinutes: (await loadHandoffSettings(db, accountId)).autoResumeMinutes,
+      }))
     ) {
       conv.assigned_agent_id = null
       conv.ai_autoreply_disabled = false

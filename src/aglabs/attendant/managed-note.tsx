@@ -4,34 +4,23 @@
 // service is a managed agent (Bia, Jasmim…). The native "Responder
 // automaticamente" does not apply then (auto-reply.ts answers only through
 // the managed agent), so the switch is shown off and locked with this note.
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useAssistant } from "@/aglabs/assistant/context";
 
 /** Managed agent's name, or null when the company uses the native agent. */
 export function useManagedAgentName(): string | null {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/aglabs/attendant", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ attendant?: { name?: string } | null }>) : null))
-      .then((d) => live && setName(d?.attendant?.name ?? null))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-  return name;
+  const { attendant } = useAssistant();
+  return attendant.status === "managed" ? attendant.attendant.name : null;
 }
 
 export function ManagedAgentNote({ name }: { name: string }) {
   return (
     <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-      O atendimento automático desta empresa é feito por {name}, agente da AG LABS. Pause ou retome {name} em{" "}
+      Quem responde os clientes é {name}. Pause ou retome em{" "}
       <Link href="/agente" className="underline underline-offset-2">
         Atendimento
       </Link>
-      . A conexão de IA, as instruções e a base de conhecimento daqui continuam valendo para o Tom e para as sugestões de
-      resposta.
+      . A IA, as instruções e a base daqui seguem valendo para o Tom e as sugestões de resposta.
     </p>
   );
 }

@@ -22,10 +22,6 @@ export interface Attendant {
   modules: AttendantModule[];
   agendaNoticeHours: number;
   agendaHorizonDays: number;
-  /** Takes a handed-off conversation back after this long without the team (0 = never). */
-  autoResumeMinutes: number;
-  /** Reminds the team of an unanswered handoff after this long (0 = never). */
-  handoffReminderMinutes: number;
   /** Provider settings for generateReply (external agent, no BYO prompt).
    *  `id` names the managed agent, never an ai_configs row. */
   ai: AiConfig & { id: string };
@@ -38,15 +34,13 @@ export interface AttendantSummary {
   enabled: boolean;
   paused: boolean;
   modules: AttendantModule[];
-  autoResumeMinutes: number;
-  handoffReminderMinutes: number;
   /** Active message-level automations: while any exists the agent stands
    *  down (upstream rule against double replies), so the dashboard warns. */
   blockingAutomations: string[];
 }
 
 const COLUMNS =
-  'account_id,name,base_url,model,api_key,enabled,paused,max_replies_per_conversation,handoff_user_id,agenda_notice_hours,agenda_horizon_days,auto_resume_minutes,handoff_reminder_minutes';
+  'account_id,name,base_url,model,api_key,enabled,paused,max_replies_per_conversation,handoff_user_id,agenda_notice_hours,agenda_horizon_days';
 
 type Row = {
   account_id: string;
@@ -60,8 +54,6 @@ type Row = {
   handoff_user_id: string | null;
   agenda_notice_hours: number;
   agenda_horizon_days: number;
-  auto_resume_minutes: number;
-  handoff_reminder_minutes: number;
 };
 
 /** The company's managed agent, or null when it uses the native one. */
@@ -106,8 +98,6 @@ export async function loadAttendant(
     modules,
     agendaNoticeHours: row.agenda_notice_hours,
     agendaHorizonDays: row.agenda_horizon_days,
-    autoResumeMinutes: row.auto_resume_minutes,
-    handoffReminderMinutes: row.handoff_reminder_minutes,
     ai,
   };
 }
@@ -147,7 +137,7 @@ export async function loadAttendantSummary(
   const [{ data, error }, modules, blocking] = await Promise.all([
     db
       .from('aglabs_attendants')
-      .select('name,enabled,paused,auto_resume_minutes,handoff_reminder_minutes')
+      .select('name,enabled,paused')
       .eq('account_id', accountId)
       .maybeSingle(),
     accountModules(db, accountId),
@@ -161,8 +151,6 @@ export async function loadAttendantSummary(
     enabled: data.enabled as boolean,
     paused: data.paused as boolean,
     modules,
-    autoResumeMinutes: data.auto_resume_minutes as number,
-    handoffReminderMinutes: data.handoff_reminder_minutes as number,
     blockingAutomations: blocking,
   };
 }

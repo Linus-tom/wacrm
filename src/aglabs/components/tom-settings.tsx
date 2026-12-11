@@ -18,7 +18,15 @@ import { isConnected, loadAiConfigState, PROVIDER_NAMES, type AiConfigState } fr
 import { AssistantAvatar } from "./assistant-avatar";
 import { AssistantStudioPanel } from "./assistant-studio";
 import { AiConnect } from "./ai-connect";
-import { Group, PanelHeader, Row } from "./settings-rows";
+import { COMPACT_TEXTAREA, Group, PanelHeader, Row } from "./settings-rows";
+import {
+  ABOUT_LABEL,
+  ABOUT_MAX,
+  ABOUT_PLACEHOLDER,
+  COMPANY_NAME_LABEL,
+  COMPANY_NAME_MAX,
+  COMPANY_NAME_PLACEHOLDER,
+} from "@/aglabs/company-copy";
 
 type View = "main" | "look" | "ia" | "empresa";
 
@@ -29,7 +37,7 @@ const TITLES: Record<Exclude<View, "main">, string> = {
 };
 
 export function TomSettings({ onClose }: { onClose: () => void }) {
-  const { profile, save } = useAssistant();
+  const { profile, save, attendant, agentName } = useAssistant();
   const [view, setView] = useState<View>("main");
   const [config, setConfig] = useState<AiConfigState | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
@@ -160,7 +168,11 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
 
       {view === "ia" && (
         <div className="aglabs-scroll min-h-0 flex-1 overflow-y-auto p-4">
-          <p className="mb-3 text-xs text-muted-foreground">A mesma IA atende {profile.agent.name} e {profile.name}.</p>
+          <p className="mb-3 text-xs text-muted-foreground">
+            {attendant.status === "managed"
+              ? `${profile.name} usa esta IA. ${agentName} tem a própria, configurada pela AG LABS.`
+              : `A mesma IA atende ${agentName} e ${profile.name}.`}
+          </p>
           <AiConnect compact onConnected={() => void loadAiConfigState().then(setConfig).catch(() => undefined)} onDone={back} />
         </div>
       )}
@@ -168,28 +180,28 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
       {view === "empresa" && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="aglabs-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-            <Label htmlFor="aglabs-company-name">Nome da empresa</Label>
+            <Label htmlFor="aglabs-company-name">{COMPANY_NAME_LABEL}</Label>
             <Input
               id="aglabs-company-name"
               value={nameValue}
-              maxLength={100}
+              maxLength={COMPANY_NAME_MAX}
               disabled={!canRename}
               onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="Ex.: Barbearia do João"
+              placeholder={COMPANY_NAME_PLACEHOLDER}
               className="shrink-0"
             />
             <p className="mb-2 text-xs text-muted-foreground">
-              É o nome que a IA usa ao se apresentar para os clientes{canRename ? "" : " (só administradores mudam)"}.
+              O nome que os clientes conhecem{canRename ? "" : " (só administradores mudam)"}.
             </p>
-            <Label htmlFor="aglabs-tom-about">O que a empresa faz</Label>
+            <Label htmlFor="aglabs-tom-about">{ABOUT_LABEL}</Label>
             <Textarea
               id="aglabs-tom-about"
               rows={3}
               value={summaryValue}
-              maxLength={1000}
+              maxLength={ABOUT_MAX}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="Ex.: barbearia em Goiânia, cortes e barba, atendimento com hora marcada."
-              className="min-h-24 shrink-0 resize-none"
+              placeholder={ABOUT_PLACEHOLDER}
+              className={COMPACT_TEXTAREA}
             />
             <p className="text-xs text-muted-foreground">
               {profile.name} usa isso para sugerir respostas, menus e mensagens no tom do seu negócio.
