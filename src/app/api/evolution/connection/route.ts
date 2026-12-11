@@ -5,7 +5,13 @@
 //   PATCH  unlink the current session and pair again
 //   DELETE unlink the phone and remove the instance
 // Owner and admin only, like the Meta connection.
+//
+// whatsapp_config is written only by the service role (upstream migration
+// 067: identity columns are server-only), so after requireRole('admin') has
+// resolved the caller's account, every read and write here goes through the
+// service-role client, always scoped by that accountId.
 import { NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/ai/admin-client';
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -52,9 +58,9 @@ function failure(err: unknown) {
 
 export async function GET() {
   try {
-    const { supabase, accountId } = await requireRole('admin');
+    const { accountId } = await requireRole('admin');
     const view = await getEvolutionConnection({
-      db: supabase,
+      db: supabaseAdmin(),
       client: evolutionClientFromEnv(),
       accountId,
     });
@@ -66,10 +72,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin');
+    const { accountId, userId } = await requireRole('admin');
     const base = webhookBase(request);
     const view = await startEvolutionConnection({
-      db: supabase,
+      db: supabaseAdmin(),
       client: evolutionClientFromEnv(),
       accountId,
       userId,
@@ -83,9 +89,9 @@ export async function POST(request: Request) {
 
 export async function PUT() {
   try {
-    const { supabase, accountId } = await requireRole('admin');
+    const { accountId } = await requireRole('admin');
     const view = await restartEvolution({
-      db: supabase,
+      db: supabaseAdmin(),
       client: evolutionClientFromEnv(),
       accountId,
     });
@@ -97,9 +103,9 @@ export async function PUT() {
 
 export async function PATCH() {
   try {
-    const { supabase, accountId } = await requireRole('admin');
+    const { accountId } = await requireRole('admin');
     const view = await reconnectEvolution({
-      db: supabase,
+      db: supabaseAdmin(),
       client: evolutionClientFromEnv(),
       accountId,
     });
@@ -111,9 +117,9 @@ export async function PATCH() {
 
 export async function DELETE() {
   try {
-    const { supabase, accountId } = await requireRole('admin');
+    const { accountId } = await requireRole('admin');
     await disconnectEvolution({
-      db: supabase,
+      db: supabaseAdmin(),
       client: evolutionClientFromEnv(),
       accountId,
     });

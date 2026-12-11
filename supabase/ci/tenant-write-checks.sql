@@ -84,6 +84,13 @@ BEGIN
     RAISE EXCEPTION 'an admin could not change the media retention setting';
   END IF;
 
+  -- AG LABS (9039): the Evolution broadcast pacing is an admin setting too.
+  UPDATE whatsapp_config SET aglabs_broadcast_daily_limit = 150 WHERE account_id = current_setting('ci.account_a')::uuid;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'an admin could not change the broadcast pacing';
+  END IF;
+
   BEGIN
     UPDATE whatsapp_config SET phone_number_id = '100000000000002' WHERE account_id = current_setting('ci.account_a')::uuid;
     RAISE EXCEPTION 'an admin changed phone_number_id without Meta verification';
