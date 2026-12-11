@@ -32,6 +32,7 @@ import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
+import { ManagedAgentNote, useManagedAgentName } from '@/aglabs/attendant/managed-note'; // AG LABS
 
 const MASKED_KEY = '••••••••••••••••';
 
@@ -76,6 +77,7 @@ export function AiConfig() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
+  const managedAgent = useManagedAgentName(); // AG LABS: Bia/Jasmim answer instead
   const [maxPerConversation, setMaxPerConversation] = useState(3);
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
@@ -465,11 +467,12 @@ export function AiConfig() {
                 <p className="text-xs text-muted-foreground">
                   {t('autoReplyDesc')}
                 </p>
+                {managedAgent && <ManagedAgentNote name={managedAgent} />}
               </div>
               <Switch
-                checked={autoReplyEnabled}
+                checked={autoReplyEnabled && !managedAgent}
                 onCheckedChange={setAutoReplyEnabled}
-                disabled={disabled || !isActive}
+                disabled={disabled || !isActive || !!managedAgent}
               />
             </div>
 

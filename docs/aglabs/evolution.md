@@ -45,13 +45,15 @@ Nada dentro do container é agendado. A cada minuto, chame com o header `x-cron-
 | `GET /api/automations/cron` | Esperas e passos atrasados das automações |
 | `GET /api/flows/cron` | Prazos dos fluxos ("se não responder em X minutos") |
 | `GET /api/aglabs/broadcast-queue` | Fila dos disparos pela Evolution |
+| `GET /api/aglabs/agenda/google/cron` | Sincronização com o Google Agenda (módulo Agenda) |
+| `GET /api/aglabs/attendant/cron` | Lembrete de transferência sem resposta (agente gerenciado) |
 
 Qualquer agendador serve (n8n, cron do sistema, um container `curl` em loop). Exemplo mínimo:
 
 ```sh
 #!/bin/sh
 while true; do
-  for p in /api/automations/cron /api/flows/cron /api/aglabs/broadcast-queue; do
+  for p in /api/automations/cron /api/flows/cron /api/aglabs/broadcast-queue /api/aglabs/agenda/google/cron /api/aglabs/attendant/cron; do
     curl -s -o /dev/null -m 55 -H "x-cron-secret: $AUTOMATION_CRON_SECRET" "http://wacrm:3000$p"
   done
   sleep 60

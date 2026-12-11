@@ -29,7 +29,7 @@ import { useAttendant } from "@/aglabs/attendant/use-attendant";
 export function AgentPage() {
   // AG LABS: a company whose agent is managed by AG LABS sees only its status
   // and avatar; AI, instructions and name are set by AG LABS.
-  const { state, setPaused } = useAttendant();
+  const { state, setPaused, update } = useAttendant();
   const { accountRole } = useAuth();
   if (state.status === "loading") {
     return (
@@ -44,6 +44,7 @@ export function AgentPage() {
         attendant={state.attendant}
         canEdit={accountRole ? canEditSettings(accountRole) : false}
         onPause={setPaused}
+        onUpdate={update}
       />
     );
   }

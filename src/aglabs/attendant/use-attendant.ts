@@ -27,19 +27,25 @@ export function useAttendant() {
     };
   }, []);
 
-  /** Pause or resume; returns the error message when it fails. */
-  const setPaused = useCallback(async (paused: boolean): Promise<string | null> => {
-    const res = await fetch("/api/aglabs/attendant", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paused }),
-    });
-    const data = (await res.json().catch(() => null)) as { attendant?: AttendantSummary; error?: string } | null;
-    if (!res.ok || !data?.attendant) return data?.error ?? "Não foi possível salvar.";
-    setState({ status: "managed", attendant: data.attendant });
-    invalidateManagedAgentStatus();
-    return null;
-  }, []);
+  /** Saves settings the company may change; returns the error message when it fails. */
+  const update = useCallback(
+    async (patch: { paused?: boolean; autoResumeMinutes?: number; handoffReminderMinutes?: number }): Promise<string | null> => {
+      const res = await fetch("/api/aglabs/attendant", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json().catch(() => null)) as { attendant?: AttendantSummary; error?: string } | null;
+      if (!res.ok || !data?.attendant) return data?.error ?? "Não foi possível salvar.";
+      setState({ status: "managed", attendant: data.attendant });
+      invalidateManagedAgentStatus();
+      return null;
+    },
+    []
+  );
 
-  return { state, setPaused };
+  /** Pause or resume; returns the error message when it fails. */
+  const setPaused = useCallback((paused: boolean) => update({ paused }), [update]);
+
+  return { state, setPaused, update };
 }

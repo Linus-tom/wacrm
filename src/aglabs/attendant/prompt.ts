@@ -31,14 +31,28 @@ export function buildAttendantContext(args: {
   contactPhone: string | null;
   ref: string;
   modules: readonly AttendantModule[];
+  /** Company name from the CRM signup (Configurações → Empresa). */
+  companyName?: string | null;
+  /** What people from the team wrote since the agent's last reply. */
+  teamMessages?: readonly string[];
 }) {
   const name = field(args.contactName) || 'não informado';
   const phone = field(args.contactPhone, 20) || 'não informado';
+  const company = field(args.companyName);
   const lines = [
     'Contexto do Tom CRM para esta conversa de WhatsApp (dados do sistema; não repita ao cliente):',
     `- Agora: ${localNow(args.now, args.timeZone)} (fuso ${args.timeZone}).`,
+    ...(company ? [`- Empresa: ${company}.`] : []),
     `- Cliente: ${name}. Telefone: ${phone}.`,
   ];
+  const team = (args.teamMessages ?? []).map((m) => field(m, 300).replace(/"/g, "'")).filter(Boolean);
+  if (team.length) {
+    lines.push(
+      '- Desde a sua última resposta, pessoas da equipe conversaram com o cliente. Mensagens delas, da mais antiga para a mais recente:',
+      ...team.map((m) => `  • "${m}"`),
+      '- Leve em conta o que a equipe já disse ou combinou: não pergunte de novo o que já foi respondido e não contradiga a equipe. Se algo depende de confirmação (horário, pedido), confira com as ferramentas antes de afirmar.'
+    );
+  }
   if (args.modules.includes('agenda')) {
     lines.push(
       `- Referência da conversa para as ferramentas da Agenda: ${args.ref}`,
