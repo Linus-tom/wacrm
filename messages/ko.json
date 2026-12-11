@@ -2556,7 +2556,9 @@
     "receiptDate": "날짜",
     "receiptTime": "시간",
     "receiptName": "수령인",
-    "receiptSignature": "서명"
+    "receiptSignature": "서명",
+    "dueToday": "오늘",
+    "dueTomorrow": "내일"
   },
   "Notifications": {
     "handoffTitle": "상담 에이전트가 팀을 호출했습니다",

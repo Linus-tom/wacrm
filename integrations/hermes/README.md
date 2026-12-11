@@ -6,7 +6,7 @@ Jasmim…) instala para chamar as ferramentas daquele módulo:
 | Plugin | Módulo | Toolset | Ferramentas |
 |---|---|---|---|
 | `tomcrm-agenda/` | Agenda | `tomcrm_agenda` | horários livres, marcar, remarcar, desmarcar, agendamentos do cliente |
-| `tomcrm-pedidos/` | Pedidos | `tomcrm_pedidos` | registrar o pedido confirmado, pedidos do cliente |
+| `tomcrm-pedidos/` | Pedidos | `tomcrm_pedidos` | registrar o pedido confirmado (itens, entrega, data, pagamento), pedidos do cliente, pedir alteração para a equipe conferir |
 
 São clientes finos do servidor MCP do CRM (`/api/aglabs/mcp`): regras,
 expediente, o cliente da conversa e o aviso à equipe ficam no CRM; o agente

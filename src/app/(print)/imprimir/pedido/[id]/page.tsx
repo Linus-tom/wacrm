@@ -80,13 +80,14 @@ export default async function OrderPrintPage({ params, searchParams }: {
       <section className={cn("border-t border-neutral-300", receipt ? "pt-2" : "pt-3")}>
         <p className={label}>{t("items")}</p>
         {items.length ? <table className="mt-1 w-full table-fixed border-collapse">
+          <colgroup><col className={receipt ? "w-8" : "w-14"} /><col /><col className={receipt ? "w-16" : "w-28"} /></colgroup>
           <thead className="sr-only"><tr><th>{t("quantity")}</th><th>{t("item")}</th><th>{t("total")}</th></tr></thead>
           <tbody>
             {items.map((item, i) => <tr key={i} className="border-b border-neutral-200 align-top [break-inside:avoid]">
-              <td className={cn("py-1.5 font-bold tabular-nums", receipt ? "w-8" : "w-14")}>{item.quantity}×</td>
+              <td className="py-1.5 font-bold tabular-nums">{item.quantity}×</td>
               <td className="py-1.5 [overflow-wrap:anywhere]">{item.name}
                 {item.note && <span className="block text-[0.9em] text-neutral-600">{item.note}</span>}</td>
-              <td className={cn("py-1.5 text-right tabular-nums", receipt ? "w-16" : "w-28")}>{item.unit_cents !== null ? money(item.quantity * item.unit_cents) : ""}</td>
+              <td className="py-1.5 text-right tabular-nums">{item.unit_cents !== null ? money(item.quantity * item.unit_cents) : ""}</td>
             </tr>)}
           </tbody>
         </table> : <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{order.summary}</p>}

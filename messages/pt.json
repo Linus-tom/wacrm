@@ -2556,7 +2556,9 @@
     "receiptDate": "Data",
     "receiptTime": "Hora",
     "receiptName": "Recebido por",
-    "receiptSignature": "Assinatura"
+    "receiptSignature": "Assinatura",
+    "dueToday": "hoje",
+    "dueTomorrow": "amanhã"
   },
   "Notifications": {
     "handoffTitle": "O agente chamou a equipe",

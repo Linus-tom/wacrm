@@ -2556,7 +2556,9 @@
     "receiptDate": "Date",
     "receiptTime": "Time",
     "receiptName": "Received by",
-    "receiptSignature": "Signature"
+    "receiptSignature": "Signature",
+    "dueToday": "today",
+    "dueTomorrow": "tomorrow"
   },
   "Notifications": {
     "handoffTitle": "The service agent called the team",

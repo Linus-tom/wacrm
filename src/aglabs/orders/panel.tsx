@@ -49,12 +49,19 @@ function StageBadge({ order, t }: { order: OrderSnapshot; t: T }) {
   </span>;
 }
 
-/** "Hoje · 14:00", "Amanhã", "14/12 · manhã" for the day agreed with the customer. */
+/** "hoje · 14:00", "amanhã", "14/12 · manhã": the day agreed with the customer. */
 function dueText(order: OrderSnapshot, t: T) {
   if (!order.scheduled_date) return null;
   const day = dueDayLabel(order.scheduled_date);
-  const dayText = day === "today" ? t("today") : day === "tomorrow" ? t("tomorrow") : day;
+  const dayText = day === "today" ? t("dueToday") : day === "tomorrow" ? t("dueTomorrow") : day;
   return order.scheduled_slot ? `${dayText} · ${order.scheduled_slot}` : dayText;
+}
+
+/** "Entrega hoje · 14:00", "Retirada 14/12 · manhã", "Para amanhã". */
+function dueLine(order: OrderSnapshot, t: T) {
+  const due = dueText(order, t);
+  if (!due) return null;
+  return order.fulfillment ? `${t(order.fulfillment)} ${due}` : t("dueFor", { when: due });
 }
 
 function paymentText(order: OrderSnapshot, t: T) {
@@ -66,13 +73,10 @@ function paymentText(order: OrderSnapshot, t: T) {
 
 function OrderCard({ order, t, locale }: { order: OrderCardRow } & Text) {
   const tone = orderTone(order.status, order.pending_change);
-  const due = dueText(order, t);
+  const due = dueLine(order, t);
   const detail = `${ORDERS_PATH}/${order.id}`;
   const name = order.customer_name || t("orderHeading", { reference: order.reference });
-  const when = [
-    due ? t("dueFor", { when: due }) : orderDate(order.placed_at, locale),
-    order.fulfillment ? t(order.fulfillment) : null,
-  ].filter(Boolean).join(" · ");
+  const when = due ?? [orderDate(order.placed_at, locale), order.fulfillment ? t(order.fulfillment) : null].filter(Boolean).join(" · ");
   return <article data-order={order.reference} className={cn(
     "group/card relative flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card text-card-foreground transition-shadow",
     "hover:shadow-md has-[a[data-open]:focus-visible]:ring-3 has-[a[data-open]:focus-visible]:ring-ring/50",
@@ -316,7 +320,7 @@ export async function OrderDetail({ order, extras }: {
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">{t("placedAt")}</dt><dd>{orderDate(order.placed_at, locale)}</dd></div>
           {(order.fulfillment || due) && <div><dt className="text-muted-foreground">{order.fulfillment ? t(order.fulfillment) : t("scheduledDate")}</dt>
-            <dd className={cn(due && "font-medium")}>{due ?? t("noDate")}</dd></div>}
+            <dd className={cn(due && "font-medium first-letter:uppercase")}>{due ?? t("noDate")}</dd></div>}
           {order.delivery_address && <div className="sm:col-span-2"><dt className="text-muted-foreground">{t("address")}</dt>
             <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{order.delivery_address}</dd></div>}
           {payment && <div><dt className="text-muted-foreground">{t("payment")}</dt><dd>{payment}</dd></div>}
