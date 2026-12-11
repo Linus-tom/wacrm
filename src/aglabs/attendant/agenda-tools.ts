@@ -19,7 +19,7 @@ const weekdays = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', '
 
 export class ToolError extends Error {}
 
-type Ctx = { db: SupabaseClient; attendant: Attendant; now: number };
+export type Ctx = { db: SupabaseClient; attendant: Attendant; now: number };
 type Professional = { id: string; name: string; policy: SchedulingPolicy };
 type Booking = { id: string; starts_at: string; ends_at: string; title: string | null; note: string | null };
 
@@ -29,7 +29,7 @@ function str(value: unknown, max: number): string | null {
   return v && v.length <= max ? v : null;
 }
 
-async function conversation(ctx: Ctx, ref: unknown) {
+export async function conversation(ctx: Ctx, ref: unknown) {
   const found = verifyRef(ctx.attendant.accountId, ref);
   if (!found) throw new ToolError('Referência da conversa inválida. Use a referência enviada no contexto desta conversa.');
   let contactId: string;
