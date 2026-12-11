@@ -38,10 +38,10 @@ import { useAssistantChat, useAssistantDraft, type ChatAction, type ChatMessage 
 import { AUTONOMOUS_KINDS, type AssistantAction, type AutomationStep, type AutomationTrigger } from "@/aglabs/assistant/protocol";
 import { AssistantAvatar, AVATAR_HERO_SIZE } from "./assistant-avatar";
 import { SalesBriefing } from "./sales-briefing";
-import { TOM_IDEAS } from "@/aglabs/tom-ideas";
+import { useTomIdeas } from "./use-tom-ideas";
 
-// The first three of Tom's ideas, as chips.
-const SUGGESTIONS = TOM_IDEAS.slice(0, 3);
+/** How many of Tom's ideas show as chips. */
+const SUGGESTION_COUNT = 3;
 /** Within this distance of the bottom the list follows new messages. */
 const STICK_PX = 120;
 
@@ -64,6 +64,7 @@ export function AssistantChat({
   variant?: "panel" | "page";
 }) {
   const { profile } = useAssistant();
+  const suggestions = useTomIdeas().slice(0, SUGGESTION_COUNT);
   const { messages, ready, busy, send, stop, retry, reset } = useAssistantChat();
   const draft = useAssistantDraft();
   const [text, setText] = useState("");
@@ -113,7 +114,7 @@ export function AssistantChat({
 
   const chips = (
     <div className={cn("flex flex-wrap gap-2", variant === "page" && "justify-center")}>
-      {SUGGESTIONS.map(({ title, prompt, icon: Icon }) => (
+      {suggestions.map(({ title, prompt, icon: Icon }) => (
         <button
           key={title}
           type="button"

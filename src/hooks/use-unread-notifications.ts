@@ -9,6 +9,9 @@ import {
 } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
 
+/** AG LABS: how often a visible tab recounts even without Realtime events. */
+const UNREAD_RESYNC_MS = 60_000;
+
 /**
  * Count of unread notifications for the current user. Used by the
  * sidebar to surface a badge on the Notifications nav entry.
@@ -62,10 +65,29 @@ export function useUnreadNotifications(): number {
           }
         },
       )
-      .subscribe();
+      // AG LABS: Realtime does not replay what happened while the socket
+      // was down (laptop asleep, tab in the background, network blip), so
+      // recount whenever the channel (re)subscribes.
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") void loadCount();
+      });
+
+    // AG LABS: and whenever the tab comes back, plus a slow safety net while
+    // it is visible, so a handoff never waits for a page reload to show up.
+    const resync = () => {
+      if (document.visibilityState === "visible") void loadCount();
+    };
+    document.addEventListener("visibilitychange", resync);
+    window.addEventListener("focus", resync);
+    window.addEventListener("online", resync);
+    const timer = window.setInterval(resync, UNREAD_RESYNC_MS);
 
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", resync);
+      window.removeEventListener("focus", resync);
+      window.removeEventListener("online", resync);
+      window.clearInterval(timer);
       supabase.removeChannel(channel);
     };
   }, [accountId]);

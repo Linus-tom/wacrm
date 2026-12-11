@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUp,
   Bot,
+  CalendarSync,
   ContactRound,
   MessageSquareText,
   Smartphone,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAssistant } from '@/aglabs/assistant/context';
 import { useAssistantChat } from '@/aglabs/assistant/chat';
-import { TOM_IDEAS } from '@/aglabs/tom-ideas';
+import { useAccountModules } from '@/aglabs/modules/use-modules';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
@@ -28,6 +29,7 @@ import {
 import { AssistantAvatar } from './assistant-avatar';
 import { useOnboardingStatus } from './onboarding-gate';
 import { TomSpeech } from './sales-briefing';
+import { useTomIdeas } from './use-tom-ideas';
 
 type OverviewState =
   | { status: 'loading' }
@@ -146,6 +148,8 @@ function HomeActivity({
     status: 'loading',
   });
   const [attempt, setAttempt] = useState(0);
+  const ideas = useTomIdeas();
+  const google = useGoogleAgendaSetup(canConnect);
 
   useEffect(() => {
     if (!accountId) return;
@@ -185,6 +189,17 @@ function HomeActivity({
       icon: Bot,
     });
   }
+  if (google) {
+    shortcuts.push({
+      href: '/agenda',
+      title: google === 'reconnect' ? 'Reconectar o Google Agenda' : 'Conectar o Google Agenda',
+      detail:
+        google === 'reconnect'
+          ? 'A conexão expirou e os horários pararam de sincronizar'
+          : 'Os agendamentos aparecem nas duas agendas',
+      icon: CalendarSync,
+    });
+  }
   if (waiting > 0) {
     shortcuts.push({
       href: '/inbox?filter=waiting',
@@ -204,7 +219,7 @@ function HomeActivity({
       icon: ContactRound,
     });
   }
-  for (const idea of TOM_IDEAS) {
+  for (const idea of ideas) {
     if (shortcuts.length >= MAX_SHORTCUTS) break;
     shortcuts.push(idea);
   }
@@ -309,4 +324,33 @@ function Metric({ label, value }: { label: string; value: number }) {
       </dd>
     </div>
   );
+}
+
+/**
+ * With the Agenda, whether the admin still has to connect Google Agenda
+ * (null when it is connected, not offered, or the person cannot manage it).
+ */
+function useGoogleAgendaSetup(canManage: boolean): 'connect' | 'reconnect' | null {
+  const hasAgenda = useAccountModules().includes('agenda');
+  const [state, setState] = useState<'connect' | 'reconnect' | null>(null);
+
+  useEffect(() => {
+    if (!hasAgenda || !canManage) return;
+    let live = true;
+    fetch('/api/aglabs/agenda/google', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { configured?: boolean; canManage?: boolean; connection?: { status?: string } } | null) => {
+        if (!live || !body?.configured || !body.canManage) return;
+        const status = body.connection?.status;
+        setState(status === 'active' ? null : status === 'reconnect_required' ? 'reconnect' : 'connect');
+      })
+      .catch(() => {
+        /* a tip, not a blocker: say nothing when it cannot be read */
+      });
+    return () => {
+      live = false;
+    };
+  }, [hasAgenda, canManage]);
+
+  return hasAgenda && canManage ? state : null;
 }

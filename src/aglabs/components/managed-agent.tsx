@@ -6,18 +6,16 @@
 // pauses or resumes it. AI, instructions and name are set by AG LABS; the
 // company changes the avatar and its Transferências.
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { AlertTriangle, Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { AttendantSummary } from "@/aglabs/attendant/config";
-import { MODULE_NAV } from "@/aglabs/nav";
 import { AgentAvatar } from "./assistant-avatar";
 import { AssistantStudioPanel } from "./assistant-studio";
 import { SidePanel } from "./side-panel";
-import { Group, PanelHeader, Row } from "./settings-rows";
+import { PanelHeader } from "./settings-rows";
 import { HandoffTimingGroup } from "./agent-controls";
 import { AgentTestChat, type TestTurn } from "./agent-test-chat";
 
@@ -105,12 +103,14 @@ export function ManagedAgent({
   );
 }
 
-/** The panel: avatar (the pencil opens the studio), what it does, Transferências. */
+/**
+ * The panel: avatar (the pencil opens the studio) and Transferências. What a
+ * managed agent does is the scope contracted with AG LABS, so there is
+ * nothing else to configure here.
+ */
 function ManagedAgentSettings({ attendant, onClose }: { attendant: AttendantSummary; onClose: () => void }) {
-  const router = useRouter();
   const [view, setView] = useState<"main" | "look">("main");
   const name = attendant.name;
-  const modules = attendant.modules.filter((m) => MODULE_NAV[m]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -137,14 +137,6 @@ function ManagedAgentSettings({ attendant, onClose }: { attendant: AttendantSumm
             <p className="text-xs text-muted-foreground">Atende seus clientes no WhatsApp</p>
           </div>
 
-          {modules.length > 0 && (
-            <Group title="Módulos da empresa">
-              {modules.map((m) => {
-                const item = MODULE_NAV[m]!;
-                return <Row key={m} icon={item.icon} label={item.label} onClick={() => router.push(item.href)} />;
-              })}
-            </Group>
-          )}
           <HandoffTimingGroup agentName={name} />
         </div>
       ) : (
