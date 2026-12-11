@@ -6,6 +6,12 @@ import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { runAgentTools } from '@/aglabs/agent/run-tools' // AG LABS
+import { isAttendantActive, loadAttendant } from '@/aglabs/attendant/config' // AG LABS
+import { attendantSystemPrompt, finishAttendantHandoff } from '@/aglabs/attendant/turn' // AG LABS
+import { safeAttendantReply } from '@/aglabs/attendant/guard' // AG LABS
+import { autoResumeIfIdle } from '@/aglabs/attendant/auto-resume' // AG LABS
+import { loadHandoffSettings } from '@/aglabs/attendant/handoff-settings' // AG LABS
+import { withCompanyName } from '@/aglabs/ai/company' // AG LABS
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -62,7 +68,11 @@ export async function dispatchInboundToAiReply(
   try {
     const db = supabaseAdmin()
 
-    const config = await loadAiConfig(db, accountId)
+    // AG LABS: a company with an agent managed by AG LABS (Bia, Jasmim…)
+    // answers only through it; ai_configs stays Tom's and the native agent's.
+    const attendant = await loadAttendant(db, accountId)
+    if (attendant && !attendant.active) return
+    const config = attendant ? attendant.ai : await loadAiConfig(db, accountId)
     if (!config || !config.autoReplyEnabled) return
 
     // Deterministic, user-configured responders win over the LLM — the
@@ -88,6 +98,20 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
+    // AG LABS: a handoff the team left idle comes back to the AI (native or
+    // managed), after the company's Transferências time (9036).
+    if (
+      conv.ai_autoreply_disabled &&
+      (await autoResumeIfIdle(db, {
+        accountId,
+        conversationId,
+        autoResumeMinutes: (await loadHandoffSettings(db, accountId)).autoResumeMinutes,
+      }))
+    ) {
+      conv.assigned_agent_id = null
+      conv.ai_autoreply_disabled = false
+      conv.ai_reply_count = 0
+    }
     if (conv.assigned_agent_id) return // a human owns this thread
     if (conv.ai_autoreply_disabled) return // handed off / turned off here
     // Cheap early-out; the authoritative cap check is the atomic claim
@@ -113,7 +137,11 @@ export async function dispatchInboundToAiReply(
       return
     }
 
-    const stillEnabled = () => isAutoReplyConnectionCurrent(db, accountId, config.id)
+    // AG LABS: a managed agent is gated by its own switch, not ai_configs.
+    const stillEnabled = () =>
+      attendant
+        ? isAttendantActive(db, accountId)
+        : isAutoReplyConnectionCurrent(db, accountId, config.id)
     if (!(await stillEnabled())) return
 
     // Every gate has passed — we're committed to attempting a reply, so
@@ -127,26 +155,35 @@ export async function dispatchInboundToAiReply(
     }
 
     // Ground the reply in the account's knowledge base (best-effort).
-    const knowledge = await retrieveKnowledge(
-      db,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
-
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    // AG LABS: a managed agent brings its own knowledge and behaviour; the
+    // CRM only adds who is talking, the time and how to reach its tools.
+    const systemPrompt = attendant
+      ? await attendantSystemPrompt(db, attendant, conversationId, contactId)
+      : buildSystemPrompt({
+          userPrompt: await withCompanyName(db, accountId, config.systemPrompt), // AG LABS
+          mode: 'auto_reply',
+          knowledge: await retrieveKnowledge(
+            db,
+            accountId,
+            config,
+            latestUserMessage(messages),
+          ),
+        })
 
     if (!(await stillEnabled())) return
 
-    const { text, handoff, usage } = await generateReply({
+    const generated = await generateReply({
       config,
       systemPrompt,
       messages,
     })
+    const { handoff, usage } = generated
+    // AG LABS: a managed agent's plumbing (errors, tool calls, slash
+    // commands) never reaches the customer; the turn hands off instead.
+    const text = attendant ? (safeAttendantReply(generated.text) ?? '') : generated.text
+    if (attendant && generated.text?.trim() && !text) {
+      console.warn('[aglabs attendant] reply blocked by guard; handing off', { conversationId })
+    }
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -167,7 +204,35 @@ export async function dispatchInboundToAiReply(
     if (!(await stillEnabled())) return
 
     // AG LABS: the agent's tools (Funil, contact card), alongside the send.
-    void runAgentTools({ db, accountId, conversationId, contactId, userId: configOwnerUserId, config, messages, reply: text })
+    // With a managed agent they run on Tom's AI, never on the agent's.
+    void (async () => {
+      const toolConfig = attendant
+        ? await loadAiConfig(db, accountId).catch(() => null)
+        : config
+      if (toolConfig) {
+        await runAgentTools({ db, accountId, conversationId, contactId, userId: configOwnerUserId, config: toolConfig, messages, reply: text })
+      }
+    })().catch(() => undefined)
+
+    // AG LABS: the managed agent says goodbye before handing off.
+    if (attendant && (handoff || !text)) {
+      if (text) {
+        const { data: claimed } = await db.rpc('claim_ai_reply_slot', {
+          conversation_id: conversationId,
+          max_replies: config.autoReplyMaxPerConversation,
+        })
+        if (claimed === true && (await isAttendantActive(db, accountId))) {
+          await engineSendText({ accountId, userId: configOwnerUserId, conversationId, contactId, text, aiGenerated: true })
+        }
+      }
+      await finishAttendantHandoff(db, attendant, {
+        conversationId,
+        contactId,
+        messages,
+        replyCount: conv.ai_reply_count ?? 0,
+      })
+      return
+    }
 
     if (handoff || !text) {
       // The model can't (or shouldn't) answer — stop auto-replying on

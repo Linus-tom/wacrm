@@ -4,6 +4,7 @@ import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
 import { markRegisteredFromInbound } from '@/lib/whatsapp/registration-from-inbound'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
+import { transcribeInboundAudio } from '@/aglabs/transcribe/stt'
 import { normalizePhone } from '@/lib/whatsapp/phone-utils'
 import {
   hasUsableIdentity,
@@ -1082,7 +1083,22 @@ async function processMessage(
   // the account has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+  // AG LABS: a voice message is transcribed once (issue #106); the team
+  // reads the text under the audio and the AI gets it as the customer's
+  // words. Best-effort and bounded by its own timeouts.
+  let aiText = inboundText
+  if (contentType === 'audio' && insertedRows[0]?.id) {
+    const transcript = await transcribeInboundAudio(supabaseAdmin(), {
+      accountId,
+      conversationId: conversation.id,
+      messageRowId: insertedRows[0].id,
+      mediaUrl,
+      mediaType,
+    })
+    if (transcript) aiText = transcript
+  }
+
+  if (!contentConsumed && !interactiveReplyId && aiText.trim()) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,

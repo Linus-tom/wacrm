@@ -123,7 +123,6 @@ export function AssistenteHome() {
         accountId={accountId}
         onboardingPending={onboarding.pending}
         agentNeedsInstructions={onboarding.agentNeedsInstructions}
-        agentName={assistant.agent.name}
         ask={ask}
       />
     </div>
@@ -134,13 +133,11 @@ function HomeActivity({
   accountId,
   onboardingPending,
   agentNeedsInstructions,
-  agentName,
   ask,
 }: {
   accountId: string | null;
   onboardingPending: boolean;
   agentNeedsInstructions: boolean;
-  agentName: string;
   ask: (prompt: string) => void;
 }) {
   const canSend = useCan('send-messages');
@@ -183,8 +180,8 @@ function HomeActivity({
   if (agentNeedsInstructions) {
     shortcuts.push({
       href: '/agente',
-      title: `Terminar o ${agentName}`,
-      detail: 'Falta dizer como ele deve atender',
+      title: 'Terminar o atendimento',
+      detail: 'Falta dizer como atender os clientes',
       icon: Bot,
     });
   }

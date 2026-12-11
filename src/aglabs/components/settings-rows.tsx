@@ -2,10 +2,16 @@
 
 // AG LABS: the settings panel pieces shared by Tom and the customer-service
 // agent (Rakazo style): a header with back and close, titled groups and
-// compact rows that open a view or hold a control in place.
+// compact rows that open a view or hold a control in place. Explanations go
+// in a tooltip on the row's label, never in long captions.
 import type { ComponentType, ReactNode } from "react";
 import { ArrowLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+/** Free-text fields (Sobre a empresa, instruções): start small and grow
+ *  with the text up to a limit, then scroll. Same in every screen. */
+export const COMPACT_TEXTAREA = "min-h-24 max-h-72 shrink-0 resize-none";
 
 export function PanelHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose: () => void }) {
   return (
@@ -47,19 +53,41 @@ export function Row({
   icon: Icon,
   label,
   value,
+  hint,
   onClick,
   children,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
   value?: string;
+  /** Shown on hover or focus of the label (rows that hold a control). */
+  hint?: string;
   onClick?: () => void;
   children?: ReactNode;
 }) {
+  const labelCls = "min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground";
   const body = (
     <>
       <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{label}</span>
+      {hint && !onClick ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span
+                tabIndex={0}
+                className={cn(labelCls, "cursor-help rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50")}
+              />
+            }
+          >
+            {label}
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-64 text-left leading-snug">
+            {hint}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        <span className={labelCls}>{label}</span>
+      )}
       {children ?? (
         <>
           {value && <span className="max-w-32 truncate text-xs text-muted-foreground">{value}</span>}

@@ -11,12 +11,22 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/use-auth";
 import { useAssistant } from "@/aglabs/assistant/context";
 import { isConnected, loadAiConfigState, PROVIDER_NAMES, type AiConfigState } from "@/aglabs/agent/ai-config-client";
 import { AssistantAvatar } from "./assistant-avatar";
 import { AssistantStudioPanel } from "./assistant-studio";
 import { AiConnect } from "./ai-connect";
-import { Group, PanelHeader, Row } from "./settings-rows";
+import { COMPACT_TEXTAREA, Group, PanelHeader, Row } from "./settings-rows";
+import {
+  ABOUT_LABEL,
+  ABOUT_MAX,
+  ABOUT_PLACEHOLDER,
+  COMPANY_NAME_LABEL,
+  COMPANY_NAME_MAX,
+  COMPANY_NAME_PLACEHOLDER,
+} from "@/aglabs/company-copy";
 
 type View = "main" | "look" | "ia" | "empresa";
 
@@ -27,11 +37,15 @@ const TITLES: Record<Exclude<View, "main">, string> = {
 };
 
 export function TomSettings({ onClose }: { onClose: () => void }) {
-  const { profile, save } = useAssistant();
+  const { profile, save, attendant, agentName } = useAssistant();
   const [view, setView] = useState<View>("main");
   const [config, setConfig] = useState<AiConfigState | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // The company name from the signup: the agents and Tom use it.
+  const { account, canEditSettings, refreshProfile } = useAuth();
+  const [companyName, setCompanyName] = useState<string | null>(null);
+  const canRename = canEditSettings;
 
   // The AI row, read again whenever the panel comes back to its rows.
   useEffect(() => {
@@ -50,10 +64,14 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
   const summarySaved = profile.businessSummary;
   const summaryValue = summary ?? summarySaved;
   const summaryDirty = summaryValue.trim() !== summarySaved.trim();
+  const nameSaved = account?.name ?? "";
+  const nameValue = companyName ?? nameSaved;
+  const nameDirty = canRename && nameValue.trim() !== nameSaved.trim() && nameValue.trim().length > 0;
   const autonomous = profile.autonomy === "internal";
 
   const back = () => {
     setSummary(null);
+    setCompanyName(null);
     setView("main");
   };
 
@@ -66,6 +84,29 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
     } catch (err) {
       console.error("[aglabs/assistant] settings save failed", err);
       toast.error("Não foi possível salvar. Tente de novo.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renameCompany = async (name: string) => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: string } | null;
+        toast.error(j?.error ?? "Não foi possível salvar o nome.");
+        return false;
+      }
+      await refreshProfile();
+      return true;
+    } catch {
+      toast.error("Sem conexão. Tente de novo.");
       return false;
     } finally {
       setSaving(false);
@@ -127,7 +168,11 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
 
       {view === "ia" && (
         <div className="aglabs-scroll min-h-0 flex-1 overflow-y-auto p-4">
-          <p className="mb-3 text-xs text-muted-foreground">A mesma IA atende {profile.agent.name} e {profile.name}.</p>
+          <p className="mb-3 text-xs text-muted-foreground">
+            {attendant.status === "managed"
+              ? `${profile.name} usa esta IA. ${agentName} tem a própria, configurada pela AG LABS.`
+              : `A mesma IA atende ${agentName} e ${profile.name}.`}
+          </p>
           <AiConnect compact onConnected={() => void loadAiConfigState().then(setConfig).catch(() => undefined)} onDone={back} />
         </div>
       )}
@@ -135,31 +180,54 @@ export function TomSettings({ onClose }: { onClose: () => void }) {
       {view === "empresa" && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="aglabs-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-            <Label htmlFor="aglabs-tom-about">O que a empresa faz</Label>
+            <Label htmlFor="aglabs-company-name">{COMPANY_NAME_LABEL}</Label>
+            <Input
+              id="aglabs-company-name"
+              value={nameValue}
+              maxLength={COMPANY_NAME_MAX}
+              disabled={!canRename}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder={COMPANY_NAME_PLACEHOLDER}
+              className="shrink-0"
+            />
+            <p className="mb-2 text-xs text-muted-foreground">
+              O nome que os clientes conhecem{canRename ? "" : " (só administradores mudam)"}.
+            </p>
+            <Label htmlFor="aglabs-tom-about">{ABOUT_LABEL}</Label>
             <Textarea
               id="aglabs-tom-about"
               rows={3}
               value={summaryValue}
-              maxLength={1000}
+              maxLength={ABOUT_MAX}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="Ex.: barbearia em Goiânia, cortes e barba, atendimento com hora marcada."
-              className="min-h-24 shrink-0 resize-none"
+              placeholder={ABOUT_PLACEHOLDER}
+              className={COMPACT_TEXTAREA}
             />
             <p className="text-xs text-muted-foreground">
               {profile.name} usa isso para sugerir respostas, menus e mensagens no tom do seu negócio.
             </p>
           </div>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
-            {summaryDirty && (
-              <Button variant="ghost" size="sm" onClick={() => setSummary(null)}>
+            {(summaryDirty || nameDirty) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSummary(null);
+                  setCompanyName(null);
+                }}
+              >
                 Desfazer
               </Button>
             )}
             <Button
               size="sm"
-              disabled={!summaryDirty || saving}
+              disabled={!(summaryDirty || nameDirty) || saving}
               onClick={async () => {
-                if (await persist({ businessSummary: summaryValue.trim() }, "Salvo")) back();
+                if (nameDirty && !(await renameCompany(nameValue.trim()))) return;
+                if (summaryDirty && !(await persist({ businessSummary: summaryValue.trim() }))) return;
+                toast.success("Salvo");
+                back();
               }}
             >
               {saving ? "Salvando…" : "Salvar"}

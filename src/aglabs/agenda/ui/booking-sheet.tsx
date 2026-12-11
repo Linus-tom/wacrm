@@ -1,0 +1,432 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CalendarClock, Search, Trash2, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const durationLabel = (m: number) =>
+  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { localInstant, localParts } from '@/aglabs/agenda/time';
+import type { Booking } from './types';
+
+type Contact = { id: string; name: string | null; phone: string | null };
+
+export type BookingTarget =
+  | { mode: 'new'; date: string; time?: string }
+  | { mode: 'edit'; booking: Booking };
+
+const durations = [15, 20, 30, 40, 45, 60, 90, 120, 180, 240];
+
+function contactLabel(c: Contact) {
+  return c.name ? (c.phone ? `${c.name} · ${c.phone}` : c.name) : (c.phone ?? 'Contato');
+}
+
+function ContactPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Contact | null;
+  onChange: (c: Contact | null) => void;
+  disabled: boolean;
+}) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Contact[]>([]);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/aglabs/agenda/reservations?contacts=${encodeURIComponent(q)}`, {
+        cache: 'no-store',
+        signal: abort.signal,
+      })
+        .then((r) => (r.ok ? r.json() : { contacts: [] }))
+        .then((data: { contacts: Contact[] }) => setResults(data.contacts))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [query]);
+  if (value)
+    return (
+      <div className="bg-muted/50 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+        <span className="min-w-0 truncate">{contactLabel(value)}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Remover contato"
+          disabled={disabled}
+          onClick={() => onChange(null)}
+        >
+          <X className="size-3.5" />
+        </Button>
+      </div>
+    );
+  const shown = query.trim().length >= 2 ? results : [];
+  return (
+    <div className="relative">
+      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+      <Input
+        aria-label="Buscar contato"
+        placeholder="Buscar por nome ou telefone (opcional)"
+        className="pl-8"
+        value={query}
+        disabled={disabled}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {shown.length > 0 && (
+        <ul
+          role="listbox"
+          className="bg-popover absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-md border shadow-md"
+        >
+          {shown.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                className="hover:bg-muted w-full px-3 py-2 text-left text-sm"
+                onClick={() => {
+                  onChange(c);
+                  setQuery('');
+                  setResults([]);
+                }}
+              >
+                {contactLabel(c)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function BookingSheet({
+  target,
+  professionalId,
+  professionalName,
+  timeZone,
+  defaultDuration,
+  googleCalendar,
+  onClose,
+  onSaved,
+}: {
+  target: BookingTarget | null;
+  professionalId: string;
+  professionalName: string;
+  timeZone: string;
+  defaultDuration: number;
+  googleCalendar: string | null;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const [form, setForm] = useState({
+    title: '',
+    note: '',
+    date: '',
+    time: '',
+    duration: defaultDuration,
+    contact: null as Contact | null,
+  });
+  const [requestId, setRequestId] = useState('');
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [openedFor, setOpenedFor] = useState<BookingTarget | null>(null);
+
+  // Reset the form whenever a different booking/day is opened.
+  if (target !== openedFor) {
+    setOpenedFor(target);
+    setStatus('');
+    setConfirmCancel(false);
+    setRequestId(typeof crypto !== 'undefined' ? crypto.randomUUID() : '');
+    if (target?.mode === 'edit') {
+      const b = target.booking;
+      const start = Date.parse(b.starts_at);
+      const minutes = Math.round((Date.parse(b.ends_at) - start) / 60_000);
+      const parts = localParts(start, timeZone);
+      setForm({
+        title: b.title ?? '',
+        note: b.note ?? '',
+        date: parts.date,
+        time: parts.time,
+        duration: minutes,
+        contact: b.contact,
+      });
+    } else if (target) {
+      setForm({
+        title: '',
+        note: '',
+        date: target.date,
+        time: target.time ?? '',
+        duration: defaultDuration,
+        contact: null,
+      });
+    }
+  }
+
+  const editing = target?.mode === 'edit' ? target.booking : null;
+  const fromGoogle = editing?.source === 'google';
+  const durationOptions = Array.from(new Set([...durations, form.duration])).sort(
+    (a, b) => a - b
+  );
+
+  async function send(method: 'POST' | 'PATCH' | 'DELETE', body: object) {
+    setSaving(true);
+    setStatus('');
+    try {
+      const response = await fetch('/api/aglabs/agenda/reservations', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setStatus(data.error ?? 'Não foi possível salvar. Tente novamente.');
+        return false;
+      }
+      return true;
+    } catch {
+      setStatus('Sem conexão. Seus dados continuam aqui; tente novamente.');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const sync = googleCalendar ? ` Enviando ao Google Agenda (${googleCalendar}).` : '';
+
+  return (
+    <Sheet
+      open={target !== null}
+      disablePointerDismissal
+      onOpenChange={(next, event) => {
+        if (saving) {
+          event.cancel();
+          return;
+        }
+        if (!next) onClose();
+      }}
+    >
+      <SheetContent
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[30rem]"
+        showCloseButton={false}
+        initialFocus={title}
+      >
+        <div className="border-b px-4 py-4 pr-14 sm:px-5">
+          <SheetTitle ref={title} tabIndex={-1} className="text-lg font-semibold outline-none">
+            {editing ? 'Agendamento' : 'Novo agendamento'}
+          </SheetTitle>
+          <SheetDescription>
+            {professionalName}
+            {fromGoogle && ' · criado no Google Agenda'}
+          </SheetDescription>
+          <SheetClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute top-4 right-4"
+                aria-label="Fechar agendamento"
+                disabled={saving}
+              />
+            }
+          >
+            <X className="size-4" />
+          </SheetClose>
+        </div>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (saving) return;
+            const start = localInstant(form.date, form.time, timeZone);
+            if (!Number.isFinite(start) || !(form.duration >= 5)) {
+              setStatus('Informe data, horário e duração.');
+              return;
+            }
+            const body = {
+              professional: professionalId,
+              title: form.title,
+              note: form.note,
+              contactId: form.contact?.id ?? null,
+              startsAt: new Date(start).toISOString(),
+              endsAt: new Date(start + form.duration * 60_000).toISOString(),
+            };
+            const ok = editing
+              ? await send('PATCH', { ...body, id: editing.id })
+              : await send('POST', { ...body, requestId });
+            if (ok) onSaved((editing ? 'Agendamento atualizado.' : 'Agendamento criado.') + sync);
+          }}
+        >
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+            {editing?.conflict && (
+              <p className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                Este horário foi marcado no Google por cima de outro agendamento. Remarque um
+                dos dois para resolver.
+              </p>
+            )}
+            {editing?.sync_state === 'error' && (
+              <p role="alert" className="text-destructive text-xs">
+                Não foi possível enviar ao Google: {editing.sync_error ?? 'erro desconhecido'}
+              </p>
+            )}
+            <fieldset disabled={saving} className="space-y-4">
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                {fromGoogle ? 'Título (no Google)' : 'Serviço ou título'}
+                <Input
+                  maxLength={200}
+                  placeholder="Ex.: Avaliação"
+                  value={form.title}
+                  readOnly={fromGoogle}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+              </label>
+              <div className="flex flex-col gap-1.5 text-sm font-medium">
+                Contato
+                <ContactPicker
+                  value={form.contact}
+                  disabled={saving}
+                  onChange={(contact) => setForm({ ...form, contact })}
+                />
+              </div>
+              <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  Data
+                  <Input
+                    type="date"
+                    required
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
+                  Início
+                  <Input
+                    type="time"
+                    required
+                    step={300}
+                    value={form.time}
+                    onChange={(e) => setForm({ ...form, time: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="flex flex-col gap-1.5 text-sm font-medium">
+                <span id="booking-duration">Duração</span>
+                <Select
+                  value={String(form.duration)}
+                  onValueChange={(v) => v && setForm({ ...form, duration: Number(v) })}
+                >
+                  <SelectTrigger aria-labelledby="booking-duration" className="w-full">
+                    <SelectValue>{durationLabel(form.duration)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {durationOptions.map((m) => (
+                      <SelectItem key={m} value={String(m)}>
+                        {durationLabel(m)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Observações
+                <Textarea
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="Visível só para a equipe e no Google Agenda"
+                  value={form.note}
+                  onChange={(e) => setForm({ ...form, note: e.target.value })}
+                />
+              </label>
+              <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                <CalendarClock className="size-3.5" /> Horários em {timeZone}.
+                {googleCalendar ? ` Sincroniza com ${googleCalendar}.` : ''}
+              </p>
+            </fieldset>
+          </div>
+          <div className="bg-popover border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+            {status && (
+              <p role="alert" className="text-destructive mb-2 text-xs">
+                {status}
+              </p>
+            )}
+            {confirmCancel ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <span className="mr-auto text-sm">Desmarcar este agendamento?</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => setConfirmCancel(false)}
+                >
+                  Voltar
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={saving}
+                  onClick={async () => {
+                    if (editing && (await send('DELETE', { id: editing.id })))
+                      onSaved(
+                        'Agendamento cancelado.' +
+                          (googleCalendar ? ' Removendo do Google Agenda.' : '')
+                      );
+                  }}
+                >
+                  {saving ? 'Desmarcando…' : 'Desmarcar'}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-2">
+                {editing && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="text-destructive mr-auto"
+                    disabled={saving}
+                    onClick={() => setConfirmCancel(true)}
+                  >
+                    <Trash2 className="size-4" /> Desmarcar
+                  </Button>
+                )}
+                <SheetClose
+                  render={<Button type="button" variant="outline" disabled={saving} />}
+                >
+                  Fechar
+                </SheetClose>
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Salvando…' : editing ? 'Salvar' : 'Agendar'}
+                </Button>
+              </div>
+            )}
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

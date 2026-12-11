@@ -55,6 +55,9 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { notifyTyping } from "@/aglabs/inbox/typing"; // AG LABS
+import { AssistantComposerAction } from "@/aglabs/components/assistant-composer-action"; // AG LABS
+import { useUiMode } from "@/aglabs/ui-mode"; // AG LABS
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -148,6 +151,7 @@ export function MessageComposer({
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const assistantMode = useUiMode().uiMode === "assistente"; // AG LABS
 
   // Enter-to-send only on devices with a mouse/keyboard (fine pointer).
   // On touch devices (phones) Enter inserts a newline and the Send button
@@ -230,9 +234,12 @@ export function MessageComposer({
   const adjustHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
+    // scrollHeight excludes the borders; using it alone clips a single line.
+    el.style.overflowY = "hidden";
     el.style.height = "auto";
-    // Max 4 lines (~96px)
-    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+    const naturalHeight = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.min(naturalHeight, 96)}px`;
+    if (naturalHeight > 96) el.style.overflowY = "auto";
   }, []);
 
   const handleSend = useCallback(async () => {
@@ -245,6 +252,7 @@ export function MessageComposer({
       setText("");
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
+        textareaRef.current.style.overflowY = "hidden";
       }
     } finally {
       setSending(false);
@@ -265,8 +273,9 @@ export function MessageComposer({
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       setText(e.target.value);
       adjustHeight();
+      notifyTyping(conversationId, e.target.value); // AG LABS: "digitando…" for the customer
     },
-    [adjustHeight]
+    [adjustHeight, conversationId]
   );
 
   // Ask the AI assistant for a suggested reply and drop it into the
@@ -683,10 +692,12 @@ export function MessageComposer({
                 <FileText className="mr-2 h-4 w-4" />
                 {t("document")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void startRecording()}>
-                <Mic className="mr-2 h-4 w-4" />
-                {t("voiceNote")}
-              </DropdownMenuItem>
+              {!assistantMode && (
+                <DropdownMenuItem onClick={() => void startRecording()}>
+                  <Mic className="mr-2 h-4 w-4" />
+                  {t("voiceNote")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -767,21 +778,37 @@ export function MessageComposer({
             // The placeholder text also surfaces the read-only state.
             title={readOnly ? t("readOnlyTitle") : undefined}
             className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
+              "order-1 min-w-0 flex-1 resize-none overflow-y-hidden rounded-xl border border-border bg-muted px-4 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
+              assistantMode ? "aglabs-scroll min-h-9 rounded-lg py-[7px]" : "py-2.5",
               (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
 
-          <GatedButton
-            size="sm"
-            canAct={!readOnly}
-            gateReason={tGate("reasons.sendMessages")}
-            disabled={!text.trim() || sessionExpired || sending}
-            onClick={handleSend}
-            className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
-          >
-            <Send className="h-4 w-4" />
-          </GatedButton>
+          {/* AG LABS: only the Assistente mode swaps mic and Send. */}
+          {assistantMode ? (
+            <AssistantComposerAction
+              hasText={Boolean(text.trim())}
+              canSend={!readOnly}
+              sendDisabled={sessionExpired || sending}
+              micDisabled={inputsDisabled || busy}
+              gateReason={tGate("reasons.sendMessages")}
+              sendLabel={t("send")}
+              micLabel={t("voiceNote")}
+              onSend={handleSend}
+              onRecord={() => void startRecording()}
+            />
+          ) : (
+            <GatedButton
+              size="sm"
+              canAct={!readOnly}
+              gateReason={tGate("reasons.sendMessages")}
+              disabled={!text.trim() || sessionExpired || sending}
+              onClick={handleSend}
+              className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+            >
+              <Send className="h-4 w-4" />
+            </GatedButton>
+          )}
         </div>
       )}
 

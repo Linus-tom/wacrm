@@ -917,7 +917,7 @@ export async function sendTypingIndicator(
   args: SendTypingIndicatorArgs
 ): Promise<void> {
   const { phoneNumberId, accessToken, messageId } = args
-  if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendTyping() // AG LABS
+  if (isEvolutionPhoneNumberId(phoneNumberId)) return evolution.evolutionSendTyping(args) // AG LABS
   await postToMessagesEndpoint(phoneNumberId, accessToken, {
     messaging_product: 'whatsapp',
     status: 'read',

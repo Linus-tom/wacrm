@@ -86,12 +86,59 @@ export async function evolutionSendReaction(
   return { messageId: res.messageId };
 }
 
-/**
- * Meta's typing indicator is keyed by the inbound message id, which does
- * not identify the chat on Evolution. It is cosmetic, so it is skipped.
- */
-export async function evolutionSendTyping(): Promise<void> {}
+/** The customer's number for an inbound message id (Evolution key id). */
+export type MessageRecipientLookup = (messageId: string) => Promise<string | null>;
 
+async function recipientOfInbound(messageId: string): Promise<string | null> {
+  const { supabaseAdmin } = await import('@/lib/flows/admin-client');
+  const { data } = await supabaseAdmin()
+    .from('messages')
+    .select('conversation:conversations(contact:contacts(phone))')
+    .eq('message_id', messageId)
+    .eq('sender_type', 'customer')
+    .limit(1)
+    .maybeSingle();
+  const phone = (data as { conversation?: { contact?: { phone?: string | null } | null } | null } | null)
+    ?.conversation?.contact?.phone;
+  return phone ?? null;
+}
+
+/** How long "digitando…" shows while the AI writes; the reply clears it. */
+export const AI_TYPING_MS = 20_000;
+
+/**
+ * Meta keys its typing indicator by the inbound message id; Evolution needs
+ * the chat, looked up from that message. Marks the message read (as Meta's
+ * indicator does) and shows "digitando…". Best-effort: the presence request
+ * is held open by Evolution for its delay, so it is not awaited.
+ */
+export async function evolutionSendTyping(
+  args: Base & { messageId: string },
+  client: EvolutionClient | null = evolutionClientFromEnv(),
+  lookup: MessageRecipientLookup = recipientOfInbound
+): Promise<void> {
+  const t = target(args.phoneNumberId, client);
+  const to = await lookup(args.messageId);
+  if (!to) return;
+  const digits = to.replace(/\D/g, '');
+  await t.client
+    .markRead(t.instance, args.accessToken, { remoteJid: `${digits}@s.whatsapp.net`, messageId: args.messageId })
+    .catch(() => undefined);
+  void t.client
+    .sendPresence(t.instance, args.accessToken, { to, presence: 'composing', delayMs: AI_TYPING_MS })
+    .catch(() => undefined);
+}
+
+/** "digitando…" while a person types in the inbox (no read receipt). */
+export async function evolutionSendComposing(
+  args: Base & { to: string; delayMs: number },
+  client: EvolutionClient | null = evolutionClientFromEnv()
+): Promise<void> {
+  const t = target(args.phoneNumberId, client);
+  void t.client
+    .sendPresence(t.instance, args.accessToken, { to: args.to, presence: 'composing', delayMs: args.delayMs })
+    .catch(() => undefined);
+}
 
 /**
  * Interactive buttons and lists are not reliably delivered to regular

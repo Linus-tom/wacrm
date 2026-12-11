@@ -14,6 +14,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { COMPACT_TEXTAREA } from "./settings-rows";
+import {
+  ABOUT_LABEL,
+  ABOUT_MAX,
+  ABOUT_PLACEHOLDER,
+  COMPANY_NAME_LABEL,
+  COMPANY_NAME_MAX,
+  COMPANY_NAME_PLACEHOLDER,
+} from "@/aglabs/company-copy";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { createClient } from "@/lib/supabase/client";
@@ -175,25 +184,29 @@ export function Onboarding() {
           {step === "empresa" && (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="aglabs-company">Nome da empresa</Label>
+                <Label htmlFor="aglabs-company">{COMPANY_NAME_LABEL}</Label>
                 <Input
                   id="aglabs-company"
                   autoFocus
                   value={companyValue}
-                  maxLength={80}
+                  maxLength={COMPANY_NAME_MAX}
                   onChange={(e) => setCompany(e.target.value)}
-                  placeholder="Ex.: Barbearia do Zé"
+                  placeholder={COMPANY_NAME_PLACEHOLDER}
                 />
+                <p className="text-xs text-muted-foreground">O nome que os clientes conhecem.</p>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="aglabs-summary">Em uma frase, o que vocês fazem? (opcional)</Label>
+                <Label htmlFor="aglabs-summary">
+                  {ABOUT_LABEL} <span className="font-normal text-muted-foreground">(opcional)</span>
+                </Label>
                 <Textarea
                   id="aglabs-summary"
                   value={summaryValue}
-                  maxLength={1000}
+                  maxLength={ABOUT_MAX}
                   rows={3}
                   onChange={(e) => setSummary(e.target.value)}
-                  placeholder="Ex.: Barbearia em Rio Verde, corte e barba com hora marcada."
+                  placeholder={ABOUT_PLACEHOLDER}
+                  className={COMPACT_TEXTAREA}
                 />
               </div>
             </div>

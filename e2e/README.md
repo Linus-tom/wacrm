@@ -2,6 +2,7 @@
 
 Abrem o app publicado num navegador de verdade e conferem o caminho inteiro:
 
+- **agenda.spec.mjs**: com `E2E_AGENDA=1`, verifica que o painel de expediente não desloca a semana e que cancelar descarta alterações; usa uma conta de teste com Agenda habilitada e uma profissional ativa, sem salvar dados.
 - **telas.spec.mjs**: cada tela principal abre sem erro, sem erro de servidor e sem rolagem para o lado, nos dois modos (Assistente e Avançado), no computador e no celular.
 - **mensagem.spec.mjs**: uma mensagem de cliente entra pelo webhook da Evolution, como o servidor da Evolution enviaria, e aparece em Conversas uma vez só (o reenvio do mesmo id é ignorado). O contato de teste (DDD 00, que não existe) é apagado no fim.
 

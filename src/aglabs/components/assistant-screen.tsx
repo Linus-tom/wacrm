@@ -7,7 +7,7 @@
 // one already shows it.
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { Loader2, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useAssistant } from "@/aglabs/assistant/context";
@@ -17,10 +17,46 @@ import { AssistantChat } from "./assistant-chat";
 import { SalesBriefing } from "./sales-briefing";
 import { TomSettings } from "./tom-settings";
 import { SidePanel } from "./side-panel";
+import { TomConnect } from "./tom-connect";
+import { AI_CONNECTED_EVENT, isConnected, loadAiConfigState } from "@/aglabs/agent/ai-config-client";
+
+/** Whether the company's AI is connected: null while unknown. A failed
+ *  check counts as connected, so the chat (and its own notice) shows. */
+function useTomAiConnected(): [boolean | null, (v: boolean) => void] {
+  const [connected, setConnected] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    const check = () => {
+      loadAiConfigState()
+        .then((config) => live && setConnected(isConnected(config)))
+        .catch(() => live && setConnected(true));
+    };
+    check();
+    window.addEventListener(AI_CONNECTED_EVENT, check);
+    return () => {
+      live = false;
+      window.removeEventListener(AI_CONNECTED_EVENT, check);
+    };
+  }, []);
+  return [connected, setConnected];
+}
 
 export const TOM_SETTINGS_PATH = "/assistente?painel=1";
 
 export function AssistantScreen() {
+  const [connected, setConnected] = useTomAiConnected();
+  if (connected === null) {
+    return (
+      <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Carregando…
+      </div>
+    );
+  }
+  if (!connected) return <TomConnect onDone={() => setConnected(true)} />;
+  return <TomScreen />;
+}
+
+function TomScreen() {
   const { canEditSettings } = useAuth();
   const { profile } = useAssistant();
   const { busy, messages } = useAssistantChat();
