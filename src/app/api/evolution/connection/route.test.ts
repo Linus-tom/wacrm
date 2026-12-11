@@ -36,6 +36,10 @@ vi.mock('@/lib/whatsapp/evolution/connection', async (orig) => ({
   restartEvolution: (...a: unknown[]) => service.restartEvolution(...a),
   disconnectEvolution: (...a: unknown[]) => service.disconnectEvolution(...a),
 }));
+// whatsapp_config is server-only (migration 067): the route must write with
+// the service role, never the caller's session client.
+const adminDb = { service: true };
+vi.mock('@/lib/ai/admin-client', () => ({ supabaseAdmin: () => adminDb }));
 vi.mock('@/lib/whatsapp/evolution/client', () => ({
   evolutionClientFromEnv: () => ({}),
 }));
@@ -96,6 +100,19 @@ describe('/api/evolution/connection', () => {
     expect(service.disconnectEvolution.mock.calls[0][0]).toMatchObject({
       accountId: 'acct-1',
     });
+  });
+
+  it('uses the service-role client for every method', async () => {
+    for (const f of Object.values(service)) f.mockResolvedValue({ available: false });
+    await GET();
+    await post();
+    await PUT();
+    await PATCH();
+    await DELETE();
+    for (const f of Object.values(service)) {
+      expect(f).toHaveBeenCalledTimes(1);
+      expect(f.mock.calls[0][0].db).toBe(adminDb);
+    }
   });
 
   it('builds the webhook URL from the request origin or the override', async () => {
