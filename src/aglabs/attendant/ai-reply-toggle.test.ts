@@ -4,7 +4,7 @@ import { toggleHint } from './ai-reply-toggle';
 describe('toggleHint', () => {
   it('explains Assumir while the agent answers', () => {
     expect(toggleHint({ paused: false, agentName: 'Bia', autoResumeMinutes: 60 })).toBe(
-      'Bia está respondendo esta conversa sozinha. Assumir pausa a IA aqui e passa a conversa para você.'
+      'Bia está atendendo esta conversa. Assumir pausa a IA aqui e passa a conversa para você.'
     );
   });
 
@@ -12,13 +12,13 @@ describe('toggleHint', () => {
     expect(
       toggleHint({ paused: true, agentName: 'Bia', autoResumeMinutes: 60, handoffSummary: 'Pedido para hoje.' })
     ).toBe(
-      'Bia está pausada nesta conversa. Pedido para hoje. Volta a responder sozinha se a equipe ficar 1 h sem escrever e o cliente mandar mensagem. Retomar devolve agora.'
+      'Bia em pausa nesta conversa. Pedido para hoje. Volta a atender se a equipe ficar 1 h sem escrever e o cliente mandar mensagem. Retomar IA devolve a conversa agora.'
     );
   });
 
-  it('native AI never comes back on its own', () => {
-    expect(toggleHint({ paused: true, agentName: null, autoResumeMinutes: null })).toBe(
-      'A IA está pausada nesta conversa. Retomar IA devolve a conversa agora.'
+  it('without automatic return, only Retomar brings it back', () => {
+    expect(toggleHint({ paused: true, agentName: 'Atendimento', autoResumeMinutes: 0 })).toBe(
+      'Atendimento em pausa nesta conversa. Retomar IA devolve a conversa agora.'
     );
   });
 });

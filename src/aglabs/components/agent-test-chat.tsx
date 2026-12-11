@@ -27,7 +27,7 @@ export function AgentTestChat({
   onTeach,
   autoReply,
   suggestions = SUGGESTIONS,
-  pausedHint = " Quando gostar das respostas, ligue Responder sozinho.",
+  pausedHint = " Quando gostar das respostas, ligue a chave no topo.",
 }: {
   turns: TestTurn[];
   setTurns: (turns: TestTurn[]) => void;

@@ -17,6 +17,7 @@ import { PROMPT_TEMPLATES, fillTemplate, templateBlanks } from "@/aglabs/agent/p
 import { AgentAvatar, AVATAR_HERO_SIZE } from "./assistant-avatar";
 import { AiConnect } from "./ai-connect";
 import { HandoffSelect } from "./agent-controls";
+import { COMPACT_TEXTAREA } from "./settings-rows";
 
 const TITLES: Record<AgentStep, string> = {
   ia: "Vamos montar o seu atendimento",
@@ -142,8 +143,8 @@ export function AgentSetup({
               <Textarea
                 id="aglabs-agent-prompt"
                 autoFocus
-                rows={7}
-                className="min-h-40"
+                rows={3}
+                className={COMPACT_TEXTAREA}
                 maxLength={8000}
                 value={promptValue}
                 onChange={(e) => setPrompt(e.target.value)}

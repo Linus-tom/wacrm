@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Hand, Loader2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { useAssistant } from "@/aglabs/assistant/context";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchAutoReplyInfo, type AutoReplyInfo } from "./reply-status";
@@ -28,24 +29,24 @@ interface Props {
 }
 
 /** Tooltip text for each state. Exported for tests. */
+// Neutral wording: the name is the company's (Atendimento, Bia, Jasmim…).
 export function toggleHint(args: {
   paused: boolean;
-  agentName: string | null;
-  autoResumeMinutes: number | null;
+  agentName: string;
+  autoResumeMinutes: number;
   handoffSummary?: string | null;
 }): string {
-  const who = args.agentName ?? "A IA";
+  const who = args.agentName;
   if (!args.paused) {
-    return `${who} está respondendo esta conversa sozinha. Assumir pausa a IA aqui e passa a conversa para você.`;
+    return `${who} está atendendo esta conversa. Assumir pausa a IA aqui e passa a conversa para você.`;
   }
-  const parts = [`${who} está pausada nesta conversa.`];
+  const parts = [`${who} em pausa nesta conversa.`];
   const note = args.handoffSummary?.trim();
   if (note) parts.push(note.length > 220 ? `${note.slice(0, 219)}…` : note);
-  parts.push(
-    args.autoResumeMinutes
-      ? `Volta a responder sozinha se a equipe ficar ${minutesLabel(args.autoResumeMinutes)} sem escrever e o cliente mandar mensagem. Retomar devolve agora.`
-      : "Retomar IA devolve a conversa agora."
-  );
+  if (args.autoResumeMinutes) {
+    parts.push(`Volta a atender se a equipe ficar ${minutesLabel(args.autoResumeMinutes)} sem escrever e o cliente mandar mensagem.`);
+  }
+  parts.push("Retomar IA devolve a conversa agora.");
   return parts.join(" ");
 }
 
@@ -58,6 +59,7 @@ export function AiReplyToggle({
   onChange,
 }: Props) {
   const { accountId } = useAuth();
+  const { agentName, profile } = useAssistant();
   const [info, setInfo] = useState<AutoReplyInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(disabled);
@@ -91,21 +93,26 @@ export function AiReplyToggle({
           ai_autoreply_disabled: pause,
           ...(pause ? (currentUserId ? { assigned_agent_id: currentUserId } : {}) : { assigned_agent_id: null }),
         });
-        toast.success(pause ? "Você assumiu esta conversa." : `${info?.agentName ?? "A IA"} voltou a responder aqui.`);
+        toast.success(pause ? "Você assumiu esta conversa." : `${info?.agentName ?? agentName} voltou a atender aqui.`);
       } catch {
         toast.error("Não foi possível conectar ao servidor.");
       } finally {
         setBusy(false);
       }
     },
-    [conversationId, currentUserId, info?.agentName, onChange]
+    [conversationId, currentUserId, info?.agentName, agentName, onChange]
   );
 
   if (!info?.autoReplyOn) return null;
   // Active, but a person already owns it: the AI will not answer here.
   if (!paused && assignedAgentId) return null;
 
-  const hint = toggleHint({ paused, agentName: info.agentName, autoResumeMinutes: info.autoResumeMinutes, handoffSummary });
+  const hint = toggleHint({
+    paused,
+    agentName: info.agentName ?? agentName,
+    autoResumeMinutes: profile.handoff.autoResumeMinutes,
+    handoffSummary,
+  });
   const label = paused ? "Retomar IA" : "Assumir";
   const Icon = busy ? Loader2 : paused ? Undo2 : Hand;
 

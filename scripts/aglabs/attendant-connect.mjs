@@ -7,6 +7,10 @@
 //     --account <uuid> --name Bia --url https://bia.example/atendimento/v1 --model atendimento \
 //     --notice-hours 24 [--paused] [--new-tools-key]
 //
+// Back to the native agent (the company keeps its modules, conversations and
+// Transferências; the agent's tools key is revoked):
+//   docker exec -i <app> node - < scripts/aglabs/attendant-connect.mjs --account <uuid> --disconnect
+//
 // The agent's tools follow the company's modules (scripts/aglabs/modules.mjs,
 // docs/aglabs/MODULOS.md); --modules here is a shortcut that grants them.
 //
@@ -32,8 +36,7 @@ const url = opt('url');
 const model = opt('model');
 const agentKey = (process.env.AGENT_KEY ?? '').trim();
 if (!SB || !SK || !EK) throw new Error('Run inside the CRM (Supabase and encryption env missing).');
-if (!/^[\da-f-]{36}$/i.test(account ?? '') || !name || !/^https:\/\//.test(url ?? '') || !model)
-  throw new Error('Use --account <uuid> --name <nome> --url https://… --model <modelo>.');
+if (!/^[\da-f-]{36}$/i.test(account ?? '')) throw new Error('Use --account <uuid>.');
 
 const headers = { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' };
 async function rest(path, init = {}) {
@@ -42,6 +45,30 @@ async function rest(path, init = {}) {
   if (!res.ok) throw new Error(`${res.status} ${path}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : null;
 }
+const revokeToolsKeys = () =>
+  rest(`api_keys?account_id=eq.${account}&scopes=cs.{aglabs:attendant}&revoked_at=is.null`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ revoked_at: new Date().toISOString() }),
+  });
+
+if (flag('disconnect')) {
+  const [acc] = await rest(`accounts?id=eq.${account}&select=id,name`);
+  if (!acc) throw new Error('Empresa não encontrada.');
+  await rest(`aglabs_attendants?account_id=eq.${account}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  await revokeToolsKeys();
+  // The native agent answers again under the default name (renamed in Personalizar).
+  await rest(`aglabs_assistant?account_id=eq.${account}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ agent_name: 'Atendimento' }),
+  });
+  console.log(`Empresa "${acc.name}" voltou ao atendimento nativo (ligue-o em Atendimento quando a IA estiver configurada).`);
+  process.exit(0);
+}
+
+if (!name || !/^https:\/\//.test(url ?? '') || !model)
+  throw new Error('Use --account <uuid> --name <nome> --url https://… --model <modelo>.');
 function encrypt(text) {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', Buffer.from(EK, 'hex'), iv);
@@ -89,12 +116,7 @@ await rest(`aglabs_assistant?account_id=eq.${account}`, {
 console.log(`Atendente ${name} conectado à empresa "${acc.name}" (${row.paused ? 'pausado' : 'respondendo'}).`);
 
 if (flag('new-tools-key')) {
-  const now = new Date().toISOString();
-  await rest(`api_keys?account_id=eq.${account}&scopes=cs.{aglabs:attendant}&revoked_at=is.null`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ revoked_at: now }),
-  });
+  await revokeToolsKeys();
   const body = crypto.randomBytes(32).toString('base64url');
   const plaintext = `wacrm_live_${body}`;
   await rest('api_keys', {

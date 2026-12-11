@@ -9,13 +9,12 @@ export const MANAGED_STATUS_TTL_MS = 30_000;
 
 /** What the inbox shows about the AI that answers this company. */
 export interface AutoReplyInfo extends AiAccountStatus {
-  /** Managed agent's name (Bia…); null for the native AI. */
+  /** Managed agent's name (Bia…); null for the native agent, whose name
+   *  the dashboard already has (useAssistant().agentName). */
   agentName: string | null;
-  /** Minutes after which a forgotten handoff comes back (0 = never); null for the native AI. */
-  autoResumeMinutes: number | null;
 }
 
-type Managed = { on: boolean; name: string; autoResumeMinutes: number };
+type Managed = { on: boolean; name: string };
 
 const cache = new Map<string, { value: Managed | null; expiresAt: number }>();
 
@@ -34,7 +33,6 @@ async function managedAgent(accountId: string, fetchImpl: typeof fetch, now: () 
       name?: string;
       enabled?: boolean;
       paused?: boolean;
-      autoResumeMinutes?: number;
       blockingAutomations?: string[];
     } | null;
   };
@@ -44,7 +42,6 @@ async function managedAgent(accountId: string, fetchImpl: typeof fetch, now: () 
     ? {
         on: !!(a.enabled && !a.paused && !(a.blockingAutomations ?? []).length),
         name: a.name || 'IA',
-        autoResumeMinutes: typeof a.autoResumeMinutes === 'number' ? a.autoResumeMinutes : 0,
       }
     : null;
   cache.set(accountId, { value, expiresAt: now() + MANAGED_STATUS_TTL_MS });
@@ -58,14 +55,12 @@ export async function fetchAutoReplyInfo(
   now: () => number = Date.now,
 ): Promise<AutoReplyInfo> {
   const native = await fetchAiAccountStatus(accountId, fetchImpl, now);
-  if (native.autoReplyOn) return { autoReplyOn: true, agentName: null, autoResumeMinutes: null };
+  if (native.autoReplyOn) return { autoReplyOn: true, agentName: null };
   try {
     const managed = await managedAgent(accountId, fetchImpl, now);
-    return managed?.on
-      ? { autoReplyOn: true, agentName: managed.name, autoResumeMinutes: managed.autoResumeMinutes }
-      : { autoReplyOn: false, agentName: null, autoResumeMinutes: null };
+    return managed?.on ? { autoReplyOn: true, agentName: managed.name } : { autoReplyOn: false, agentName: null };
   } catch {
-    return { autoReplyOn: false, agentName: null, autoResumeMinutes: null };
+    return { autoReplyOn: false, agentName: null };
   }
 }
 
