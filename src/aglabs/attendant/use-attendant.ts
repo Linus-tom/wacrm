@@ -3,6 +3,7 @@
 // The company's managed agent (AG LABS) as the dashboard sees it.
 import { useCallback, useEffect, useState } from "react";
 import type { AttendantSummary } from "./config";
+import { invalidateManagedAgentStatus } from "./reply-status";
 
 export type AttendantState =
   | { status: "loading" }
@@ -36,6 +37,7 @@ export function useAttendant() {
     const data = (await res.json().catch(() => null)) as { attendant?: AttendantSummary; error?: string } | null;
     if (!res.ok || !data?.attendant) return data?.error ?? "Não foi possível salvar.";
     setState({ status: "managed", attendant: data.attendant });
+    invalidateManagedAgentStatus();
     return null;
   }, []);
 

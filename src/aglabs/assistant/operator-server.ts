@@ -99,12 +99,17 @@ export async function prepareOperation(actor: Actor, op: Operation, turns: ChatT
   const message = (reply: string) => ({ reply, actions: [] });
   if (!canUse(actor, op.kind)) return message(op.kind === 'tag' && actor.role !== 'viewer'
     ? 'Só um administrador pode criar tags.' : 'Seu acesso é somente para leitura.');
-  const auto = await automaticAllowed(actor, op.kind);
+  const allowed = await automaticAllowed(actor, op.kind);
   if (op.kind === 'tag') {
+    const auto = allowed;
     return card(actor, op, auto ? 'Vou salvar essa tag, ou usar a que já existe.' : 'Confira o nome da tag antes de salvar.', auto);
   }
   const needsContact = op.kind === 'send' || !!op.who || !op.title;
-  const target = !needsContact ? {} : isReference(op.who) ? await lastReference(actor, turns) : await exactContact(actor, op.who);
+  // "Envie para ele": the contact is inferred from earlier turns, which can
+  // pick the wrong person, so an inferred target always asks for confirmation.
+  const inferred = needsContact && isReference(op.who);
+  const auto = allowed && !inferred;
+  const target = !needsContact ? {} : inferred ? await lastReference(actor, turns) : await exactContact(actor, op.who);
   if (target.ambiguous) return message('Pode me passar o telefone ou o nome completo? Encontrei mais de um contato com essa referência.');
   if (needsContact && !target.contact) return message('Não identifiquei o contato. Me passe o nome completo ou o número salvo no CRM.');
   if (op.kind === 'send') {
