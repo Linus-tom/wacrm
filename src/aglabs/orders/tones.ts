@@ -7,12 +7,12 @@
 import type { OrderStatus } from "./domain";
 
 export type OrderTone =
-  | "new" | "payment" | "accepted" | "production" | "ready" | "delivery" | "done" | "cancelled" | "change";
+  | "new" | "production" | "ready" | "delivery" | "done" | "cancelled" | "change";
 
 export const STATUS_TONE: Record<OrderStatus, OrderTone> = {
   recebido: "new",
-  pagamento_pendente: "payment",
-  confirmado: "accepted",
+  pagamento_pendente: "new",
+  confirmado: "production",
   em_producao: "production",
   pronto: "ready",
   saiu_para_entrega: "delivery",
@@ -34,16 +34,6 @@ export const TONES: Record<OrderTone, ToneClasses> = {
     badge: "bg-violet-500/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300",
     button: "bg-violet-600 text-white hover:bg-violet-700 dark:bg-violet-500 dark:hover:bg-violet-400",
     stripe: "bg-violet-500",
-  },
-  payment: {
-    badge: "bg-pink-500/15 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300",
-    button: "bg-pink-600 text-white hover:bg-pink-700 dark:bg-pink-500 dark:hover:bg-pink-400",
-    stripe: "bg-pink-500",
-  },
-  accepted: {
-    badge: "bg-blue-500/15 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300",
-    button: "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400",
-    stripe: "bg-blue-500",
   },
   production: {
     badge: "bg-orange-500/15 text-orange-700 dark:bg-orange-400/15 dark:text-orange-300",

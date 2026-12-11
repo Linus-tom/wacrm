@@ -6,11 +6,12 @@ export const ORDER_UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{
 
 export const ORDER_STATUSES = {
   recebido: "Novo",
-  pagamento_pendente: "Pagamento pendente",
-  confirmado: "Aceito",
+  // Legacy values remain readable for existing orders and external connectors.
+  pagamento_pendente: "Novo",
+  confirmado: "Em produção",
   em_producao: "Em produção",
   pronto: "Pronto",
-  saiu_para_entrega: "Em entrega",
+  saiu_para_entrega: "Saiu para entrega",
   concluido: "Concluído",
   cancelado: "Cancelado",
 } as const;
@@ -18,14 +19,15 @@ export type OrderStatus = keyof typeof ORDER_STATUSES;
 export const TERMINAL_STATUSES = ["concluido", "cancelado"] as const;
 export const QUEUE_STAGES = {
   novos: ["recebido", "pagamento_pendente"],
-  aceitos: ["confirmado"],
-  producao: ["em_producao"],
-  entrega: ["pronto", "saiu_para_entrega"],
+  producao: ["em_producao", "confirmado"],
+  prontos: ["pronto"],
+  entrega: ["saiu_para_entrega"],
 } as const satisfies Record<string, readonly OrderStatus[]>;
 export type QueueStage = keyof typeof QUEUE_STAGES;
 export const ACTIVE_STATUSES = Object.values(QUEUE_STAGES).flat();
 
 export function asQueueStage(value: string | undefined): QueueStage | undefined {
+  if (value === "aceitos") return "producao"; // Existing links.
   return value && Object.hasOwn(QUEUE_STAGES, value) ? value as QueueStage : undefined;
 }
 
@@ -77,9 +79,8 @@ export function nextOrderStatus(status: OrderStatus, fulfillment: "delivery" | "
   switch (status) {
     case "recebido":
     case "pagamento_pendente":
-      return "confirmado";
-    case "confirmado":
       return "em_producao";
+    case "confirmado":
     case "em_producao":
       return "pronto";
     case "pronto":
@@ -93,7 +94,7 @@ export function nextOrderStatus(status: OrderStatus, fulfillment: "delivery" | "
 
 /** Message keys (Orders.*) of each stage's name. */
 export const STATUS_LABEL_KEY = {
-  recebido: "received", pagamento_pendente: "pending", confirmado: "accepted", em_producao: "production",
+  recebido: "received", pagamento_pendente: "received", confirmado: "production", em_producao: "production",
   pronto: "ready", saiu_para_entrega: "inDelivery", concluido: "completed", cancelado: "cancelled",
 } as const satisfies Record<OrderStatus, string>;
 
@@ -104,7 +105,6 @@ export function nextActionKey(status: OrderStatus, fulfillment: "delivery" | "pi
     case "pagamento_pendente":
       return "actionAccept";
     case "confirmado":
-      return "actionStart";
     case "em_producao":
       return "actionReady";
     case "pronto":

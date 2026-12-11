@@ -18,9 +18,11 @@ beforeEach(() => {
 
 describe("Tom reads Pedidos", () => {
   it.each([
-    ["Quais pedidos estão em preparação?", { kind: "list", status: "em_producao" }],
-    ["Pedidos em entrega", { kind: "list", status: "saiu_para_entrega" }],
-    ["pedidos prontos", { kind: "list", status: "pronto" }],
+    ["Quais pedidos estão em preparação?", { kind: "list", stage: "producao" }],
+    ["Pedidos em entrega", { kind: "list", stage: "entrega" }],
+    ["Pedidos aceitos", { kind: "list", stage: "producao" }],
+    ["Pedidos saíram para entrega", { kind: "list", stage: "entrega" }],
+    ["pedidos prontos", { kind: "list", stage: "prontos" }],
     ["Qual é o status do pedido #syn-123?", { kind: "reference", reference: "SYN-123" }],
     ["/pedido ABC", { kind: "reference", reference: "ABC" }],
     ["pedidos desta conversa", { kind: "conversation" }],

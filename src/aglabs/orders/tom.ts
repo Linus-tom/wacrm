@@ -30,13 +30,12 @@ export function parseOrderQuestion(text: string): OrderQuestion | null {
   if (/^(?:\/pedidos|pedidos|listar pedidos|quais (?:sao )?os pedidos(?: abertos)?|pedidos abertos)$/.test(query)) return { kind: "list" };
   if (/^(?:pedidos desta conversa|quais (?:sao )?os pedidos desta conversa)$/.test(query)) return { kind: "conversation" };
   if (/^(?:historico de pedidos de hoje|pedidos finalizados hoje)$/.test(query)) return { kind: "history" };
-  const stageQuery = /^(?:(?:quais (?:sao )?(?:os )?)?pedidos(?: estao)?) (novos|aceitos|confirmados|em preparacao|em producao|prontos|em entrega)$/.exec(query)?.[1];
-  if (stageQuery === "novos") return { kind: "list", stage: "novos" };
-  const statuses: Record<string, OrderStatus> = {
-    aceitos: "confirmado", confirmados: "confirmado", "em preparacao": "em_producao",
-    "em producao": "em_producao", prontos: "pronto", "em entrega": "saiu_para_entrega",
+  const stageQuery = /^(?:(?:quais (?:sao )?(?:os )?)?pedidos(?: estao)?) (novos|aceitos|confirmados|em preparacao|em producao|prontos|em entrega|sairam para entrega)$/.exec(query)?.[1];
+  const stages: Record<string, QueueStage> = {
+    novos: "novos", aceitos: "producao", confirmados: "producao", "em preparacao": "producao",
+    "em producao": "producao", prontos: "prontos", "em entrega": "entrega", "sairam para entrega": "entrega",
   };
-  if (stageQuery && statuses[stageQuery]) return { kind: "list", status: statuses[stageQuery] };
+  if (stageQuery && stages[stageQuery]) return { kind: "list", stage: stages[stageQuery] };
   const count = /^quantos pedidos(?: (?:tivemos|temos|recebemos|entraram|chegaram|tem|teve|foram feitos|fizemos|vendemos))?(?: (?:de |do |no |na )?(hoje|ontem|(?:essa|esta|nessa|nesta|na|da) semana|semana|(?:esse|este|nesse|neste|no|do) mes|mes))?(?: ate agora)?$/.exec(query);
   if (count) return { kind: "count", period: PERIOD_WORDS[count[1] ?? "hoje"] };
   const customer = /^(?:(?:qual (?:e |eh )?|como (?:esta|ta) )?(?:o |os |a )?(?:ultimo |status do )?pedidos? (?:da|do|de) (?:cliente )?([a-z][a-z' -]{1,39}?))(?: (?:e|eh|vai ser|sera|foi|esta) (?:pra|para|de) (entrega|entregar|retirada|retirar))?$/.exec(query);

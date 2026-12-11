@@ -17,7 +17,7 @@ const control = buttonVariants({ variant: "outline", size: "lg" });
 type T = Awaited<ReturnType<typeof getTranslations<"Orders">>>;
 type Text = { t: T; locale: string };
 const stageLabels = {
-  novos: "stageNew", aceitos: "stageAccepted", producao: "stageProduction", entrega: "stageDelivery",
+  novos: "stageNew", producao: "stageProduction", prontos: "stageReady", entrega: "stageDelivery",
 } as const satisfies Record<QueueStage, string>;
 
 export function ordersHref(view: OrdersView, cursor?: string) {

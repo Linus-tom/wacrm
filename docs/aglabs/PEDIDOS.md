@@ -8,7 +8,7 @@ Os pedidos têm duas origens, que não se misturam (migração 9038, coluna `ori
 
 | Origem | Quem grava | No painel |
 |---|---|---|
-| **Tom CRM** (`crm`, padrão para clientes novos) | A equipe, em **Novo pedido**, e o atendente da AG LABS pela ferramenta `pedidos_registrar`. Referências `P-0001`, `P-0002`… por empresa. | Editar, mudar de etapa e **Avançar** para a etapa seguinte (Novo → Aceito → Em produção → Pronto → Em entrega → Concluído; retirada pula Em entrega). |
+| **Tom CRM** (`crm`, padrão para clientes novos) | A equipe, em **Novo pedido**, e o atendente da AG LABS pela ferramenta `pedidos_registrar`. Referências `P-0001`, `P-0002`… por empresa. | Editar, mudar de etapa e **Avançar** para a etapa seguinte (Novo → Em produção → Pronto → Saiu para entrega → Concluído; retirada pula Saiu para entrega). |
 | **Sistema externo** (`external`) | Um conector interno, pelas RPCs de projeção (contrato abaixo). | Consulta apenas. |
 
 - Pedido registrado pelo atendente entra como **Novo**, marcado "Registrado pelo atendimento com IA", e avisa a equipe no sino (aviso `order_created`).
@@ -20,15 +20,15 @@ Genérico para qualquer comércio (padaria, restaurante, floricultura, loja, ser
 
 - **Itens**: quantidade, descrição, valor unitário (opcional) e observação do item. Com todos os itens com preço, o total é a soma mais a taxa de entrega; senão, a equipe ou o agente informa o total.
 - **Entrega ou retirada**, com **data** e **horário** (texto livre: "14:00", "manhã", "14h às 16h"), **endereço** e **taxa** na entrega.
-- **Pagamento**: Pix, cartão, dinheiro ou outro, e se já foi pago.
+- **Pagamento**: Pix, cartão, dinheiro ou outro, e se já foi pago. É informação opcional, não é etapa e não bloqueia o fluxo; integração de pagamento depende do agente contratado.
 - **Observações** e **motivo do cancelamento**.
 - **Histórico** (`aglabs_order_events`): criado, cada etapa, edições e alterações, com quem fez.
 
 ### Fila
 
 - O card inteiro abre o pedido; embaixo ficam só a ação da etapa e a impressão. Cards da mesma altura, nome e resumo cortados com reticências.
-- **Uma cor por etapa**, a mesma na faixa do card, no selo e no botão: Novo violeta, Pagamento rosa, Aceito azul, Em produção laranja, Pronto verde, Em entrega ciano, Concluído cinza, Cancelado vermelho. Alteração pendente é âmbar e vem antes da etapa. Testadas nos temas claro e escuro.
-- O botão diz o que fazer: Aceitar pedido, Iniciar produção, Marcar como pronto, Saiu para entrega / Confirmar retirada, Confirmar entrega. Mudar a etapa nunca reescreve os outros dados.
+- **Uma cor por etapa**, a mesma na faixa do card, no selo e no botão: Novo violeta, Em produção laranja, Pronto verde, Saiu para entrega ciano, Concluído cinza, Cancelado vermelho. Alteração pendente é âmbar e vem antes da etapa. Testadas nos temas claro e escuro.
+- O botão diz o que fazer: Aceitar pedido (já manda para produção), Marcar como pronto, Saiu para entrega / Confirmar retirada, Confirmar entrega. Mudar a etapa nunca reescreve os outros dados.
 - Pedidos agendados para depois de hoje vão para o fim da fila. Busca por nome ou número (`p12` = `P-0012`) em todas as etapas.
 
 ### Alteração pedida pelo cliente

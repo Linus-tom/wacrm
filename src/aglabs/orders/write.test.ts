@@ -90,6 +90,7 @@ describe("fieldsFromStored", () => {
 describe("nextActionKey", () => {
   it("diz o que fazer em cada etapa", () => {
     expect(nextActionKey("recebido", null)).toBe("actionAccept");
+    expect(nextActionKey("confirmado", null)).toBe("actionReady");
     expect(nextActionKey("pronto", "pickup")).toBe("actionPickedUp");
     expect(nextActionKey("pronto", "delivery")).toBe("actionOut");
     expect(nextActionKey("saiu_para_entrega", "delivery")).toBe("actionDelivered");
@@ -99,9 +100,9 @@ describe("nextActionKey", () => {
 
 describe("nextOrderStatus", () => {
   it("segue o fluxo da cozinha/ateliê até a entrega", () => {
-    expect(nextOrderStatus("recebido", null)).toBe("confirmado");
-    expect(nextOrderStatus("pagamento_pendente", null)).toBe("confirmado");
-    expect(nextOrderStatus("confirmado", null)).toBe("em_producao");
+    expect(nextOrderStatus("recebido", null)).toBe("em_producao");
+    expect(nextOrderStatus("pagamento_pendente", null)).toBe("em_producao");
+    expect(nextOrderStatus("confirmado", null)).toBe("pronto");
     expect(nextOrderStatus("em_producao", null)).toBe("pronto");
     expect(nextOrderStatus("pronto", "delivery")).toBe("saiu_para_entrega");
     expect(nextOrderStatus("pronto", "pickup")).toBe("concluido");

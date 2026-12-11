@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { nextActionKey, nextOrderStatus, ORDER_STATUSES, orderAmount, STATUS_LABEL_KEY, type OrderStatus } from "./domain";
+import { nextActionKey, nextOrderStatus, orderAmount, STATUS_LABEL_KEY, TERMINAL_STATUSES, type OrderStatus } from "./domain";
 import type { OrderSnapshot } from "./store";
 import { TONES, type OrderTone } from "./tones";
 
@@ -98,8 +98,7 @@ function OrderSheet({ open, onClose, order, conversationId, customerName }: {
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setItem = (key: number, patch: Partial<ItemRow>) =>
     setForm((f) => ({ ...f, items: f.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) }));
-  const statuses = (Object.keys(ORDER_STATUSES) as OrderStatus[])
-    .filter((s) => order || (s !== "concluido" && s !== "cancelado"));
+  const canCancel = order && !TERMINAL_STATUSES.some((status) => status === order.status);
   const delivery = form.fulfillment === "delivery";
 
   // Live total: the sum when every described item has a price.
@@ -202,7 +201,7 @@ function OrderSheet({ open, onClose, order, conversationId, customerName }: {
           </section>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className={label}>{t("fulfillmentLabel")}
+            <label className={cn(label, !canCancel && "col-span-2")}>{t("fulfillmentLabel")}
               <select className={field} value={form.fulfillment}
                 onChange={(e) => set("fulfillment", e.target.value as Form["fulfillment"])}>
                 <option value="">{t("notInformed")}</option>
@@ -210,11 +209,12 @@ function OrderSheet({ open, onClose, order, conversationId, customerName }: {
                 <option value="pickup">{t("pickup")}</option>
               </select>
             </label>
-            <label className={label}>{t("stage")}
+            {canCancel && <label className={label}>{t("stage")}
               <select className={field} value={form.status} onChange={(e) => set("status", e.target.value as OrderStatus)}>
-                {statuses.map((s) => <option key={s} value={s}>{t(STATUS_LABEL_KEY[s])}</option>)}
+                <option value={order.status}>{t(STATUS_LABEL_KEY[order.status])}</option>
+                <option value="cancelado">{t("cancelled")}</option>
               </select>
-            </label>
+            </label>}
             <label className={label}>{t("scheduledDate")}
               <input type="date" className={field} value={form.scheduledDate} onChange={(e) => set("scheduledDate", e.target.value)} />
             </label>
