@@ -1,0 +1,60 @@
+[
+  {
+    "name": "pedidos_registrar",
+    "description": "Registra o pedido que o cliente desta conversa confirmou. Só chame depois de repetir o pedido ao cliente e ele confirmar. O pedido entra como Novo e a equipe é avisada.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "conversa": {
+          "type": "string",
+          "description": "Referência da conversa enviada no contexto do Tom CRM (começa com \"c.\")."
+        },
+        "itens": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Itens, quantidades e observações combinados (ex.: \"2 buquês de rosas vermelhas, cartão: Feliz aniversário\")."
+        },
+        "entrega_ou_retirada": {
+          "type": "string",
+          "enum": [
+            "entrega",
+            "retirada"
+          ],
+          "description": "Como o cliente vai receber."
+        },
+        "valor": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Valor total em reais, se já foi informado ao cliente."
+        },
+        "nome": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nome do cliente, como ele informou na conversa."
+        }
+      },
+      "required": [
+        "conversa",
+        "itens"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "pedidos_do_cliente",
+    "description": "Lista os pedidos mais recentes do cliente desta conversa, com a etapa de cada um. Use quando o cliente perguntar pelo pedido.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "conversa": {
+          "type": "string",
+          "description": "Referência da conversa enviada no contexto do Tom CRM (começa com \"c.\")."
+        }
+      },
+      "required": [
+        "conversa"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

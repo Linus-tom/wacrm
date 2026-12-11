@@ -53,10 +53,20 @@ export function buildAttendantContext(args: {
       '- Leve em conta o que a equipe já disse ou combinou: não pergunte de novo o que já foi respondido e não contradiga a equipe. Se algo depende de confirmação (horário, pedido), confira com as ferramentas antes de afirmar.'
     );
   }
-  if (args.modules.includes('agenda')) {
+  const agenda = args.modules.includes('agenda');
+  const orders = args.modules.includes('orders');
+  if (agenda || orders) {
+    const names = [agenda && 'da Agenda', orders && 'de Pedidos'].filter(Boolean).join(' e ');
+    lines.push(`- Referência da conversa para as ferramentas ${names}: ${args.ref}`);
+  }
+  if (agenda) {
     lines.push(
-      `- Referência da conversa para as ferramentas da Agenda: ${args.ref}`,
       '- Use as ferramentas da Agenda para ver horários livres, marcar, remarcar e desmarcar. Só ofereça horários que a ferramenta devolver e só confirme ao cliente depois que ela responder com sucesso.'
+    );
+  }
+  if (orders) {
+    lines.push(
+      '- Use as ferramentas de Pedidos para registrar o pedido que o cliente confirmou e para consultar a etapa dos pedidos dele. Antes de registrar, repita itens, entrega ou retirada e valor e espere a confirmação. Só diga que o pedido foi registrado depois que a ferramenta responder com sucesso.'
     );
   }
   lines.push(

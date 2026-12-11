@@ -71,3 +71,22 @@ export function orderAmount(cents: number, currency: string, locale = "pt-BR"): 
   return new Intl.NumberFormat(locale === "pt" ? "pt-BR" : locale, { style: "currency", currency,
     minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
 }
+
+/** The usual next stage of an open order (the panel's "Avançar"), or null. */
+export function nextOrderStatus(status: OrderStatus, fulfillment: "delivery" | "pickup" | null): OrderStatus | null {
+  switch (status) {
+    case "recebido":
+    case "pagamento_pendente":
+      return "confirmado";
+    case "confirmado":
+      return "em_producao";
+    case "em_producao":
+      return "pronto";
+    case "pronto":
+      return fulfillment === "delivery" ? "saiu_para_entrega" : "concluido";
+    case "saiu_para_entrega":
+      return "concluido";
+    default:
+      return null;
+  }
+}

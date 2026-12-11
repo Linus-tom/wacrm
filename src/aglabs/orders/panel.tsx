@@ -3,9 +3,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowLeft, BellRing, Clock3, MessageSquare, Package } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { Wordmark } from "@/aglabs/components/wordmark";
 import { orderAmount, orderDate, type OrderStatus, type QueueStage } from "./domain";
 import { ORDERS_PATH } from "./paths";
+import { AdvanceOrderButton, EditOrderButton, NewOrderButton } from "./order-editor";
 import { OrdersRefresh } from "./refresh";
 import type { OrderHandoff, OrderSnapshot, OrdersView } from "./store";
 
@@ -72,6 +72,7 @@ function OrderCard({ order, t, locale }: { order: OrderSnapshot } & Text) {
     <OrderSummary order={order} t={t} locale={locale} />
     {order.agent_closed && <p className="text-xs text-muted-foreground">{t("agentClosed")}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
+      <AdvanceOrderButton order={order} className="w-full" />
       <Link href={`${ORDERS_PATH}/${order.id}`} prefetch={false}
         aria-label={t("detailsLabel", { reference: order.reference })} className={cn(control, "flex-1 border-primary/25 bg-primary/10")}>
         {t("details")}
@@ -120,15 +121,15 @@ export async function OrdersPanel({ view, orders, handoffs, hasCursor }: {
   const [t, locale] = await Promise.all([getTranslations("Orders"), getLocale()]);
   return <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-5">
     <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
-      <div className="space-y-2">
-        <div className="flex items-center gap-3 text-xs text-muted-foreground"><Wordmark height={28} /> {t("tagline")}</div>
-        <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">{t("service")}</p>
+      <div className="min-w-0">
         <h1 className="text-2xl font-bold">{t(view.kind === "history" ? "history" : view.kind === "conversation" ? "conversationOrders" : "page")}</h1>
+        <p className="mt-1 hidden text-sm text-muted-foreground sm:block">{t("subtitle")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {view.kind === "queue" ? <Link href={ordersHref({ kind: "history" })} prefetch={false} className={control}><Clock3 className="size-4" aria-hidden /> {t("history")}</Link>
           : <Link href={ORDERS_PATH} prefetch={false} className={control}><ArrowLeft className="size-4" aria-hidden /> {t("backQueue")}</Link>}
         <OrdersRefresh label={t("refresh")} auto={view.kind === "queue" && !hasCursor} />
+        {view.kind !== "history" && <NewOrderButton conversationId={view.kind === "conversation" ? view.conversationId : undefined} />}
       </div>
     </header>
     {handoffs?.ok ? <OrderStickers rows={handoffs.rows} more={handoffs.more} t={t} locale={locale} />
@@ -165,8 +166,15 @@ export async function OrderDetail({ order }: { order: OrderSnapshot }) {
       {order.customer_name && <p className="font-medium [overflow-wrap:anywhere]">{order.customer_name}</p>}
       <OrderSummary order={order} t={t} locale={locale} />
       {order.summary && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{order.summary}</p>}
-      <p className="text-sm text-muted-foreground">{t("readOnly", { when: orderDate(order.source_updated_at, locale) })}</p>
-      {order.conversation_id && <Link href={conversationHref(order.conversation_id)} prefetch={false} className={control}><MessageSquare className="size-4" aria-hidden /> {t("openConversation")}</Link>}
+      <p className="text-sm text-muted-foreground">{order.origin === "crm"
+        ? t("updatedAt", { when: orderDate(order.source_updated_at, locale) })
+        : t("readOnly", { when: orderDate(order.source_updated_at, locale) })}</p>
+      {order.agent_closed && <p className="text-xs text-muted-foreground">{t("agentClosed")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <AdvanceOrderButton order={order} />
+        {order.origin === "crm" && <EditOrderButton order={order} />}
+        {order.conversation_id && <Link href={conversationHref(order.conversation_id)} prefetch={false} className={control}><MessageSquare className="size-4" aria-hidden /> {t("openConversation")}</Link>}
+      </div>
     </div>
   </article>;
 }

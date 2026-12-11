@@ -5,7 +5,7 @@ import {
   orderBusinessDay, writeOrderCursor,
 } from "./domain";
 
-const ORDER_COLUMNS = "id,reference,conversation_id,status,customer_name,summary,fulfillment,amount_cents,currency,agent_closed,placed_at,source_updated_at,finalized_at";
+const ORDER_COLUMNS = "id,reference,conversation_id,status,customer_name,summary,fulfillment,amount_cents,currency,agent_closed,placed_at,source_updated_at,finalized_at,source_revision,origin";
 
 export interface OrderSnapshot {
   id: string;
@@ -21,6 +21,10 @@ export interface OrderSnapshot {
   placed_at: string;
   finalized_at: string | null;
   source_updated_at: string;
+  /** Optimistic lock for edits of native orders. */
+  source_revision: number;
+  /** "crm": created in Tom CRM (editable); "external": imported (read-only). */
+  origin: "crm" | "external";
 }
 
 export interface OrderHandoff {

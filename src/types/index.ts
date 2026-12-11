@@ -204,7 +204,7 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned' | 'ai_handoff' | 'agent_handoff_requested';
+export type NotificationType = 'conversation_assigned' | 'ai_handoff' | 'agent_handoff_requested' | 'order_created';
 
 export interface Notification {
   id: string;
