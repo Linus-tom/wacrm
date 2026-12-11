@@ -29,4 +29,5 @@ No Hermes, o perfil do atendente usa o plugin `tomcrm-agenda` (código em [integ
 ## Regras
 - A Agenda só oferece e marca horários do expediente, com a antecedência e o horizonte configurados, e só para o cliente da conversa (referência assinada).
 - Passar para a equipe: o agente termina a resposta com `[[HANDOFF]]`; a conversa pausa para ele e a equipe recebe notificação.
+- Voltar para o agente: na conversa, **Retomar IA** (o aviso aparece também com agente gerenciado). Ao **encerrar** a conversa, ela volta sozinha para o agente: a próxima mensagem do cliente é atendida por ele (migração 9034). Com responsável humano na conversa, o agente não responde.
 - Pausado, ninguém responde no lugar dele.
